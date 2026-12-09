@@ -1,0 +1,384 @@
+package de.miqu.launcher
+
+import android.Manifest
+import android.app.Activity
+import android.app.ActivityOptions
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Rect
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.Toast
+
+class MainActivity : Activity() {
+
+    private lateinit var prefs: Prefs
+    private val handler = Handler(Looper.getMainLooper())
+    private val holders = arrayOfNulls<FrameLayout>(Prefs.SLOT_COUNT)
+    private val tiles = arrayOfNulls<Tile>(Prefs.SLOT_COUNT)
+    private lateinit var favBox: LinearLayout
+    private var started = false
+
+    private val navRunnable = Runnable { launchNav() }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = Prefs(this)
+        setContentView(buildUi())
+        for (i in 0 until Prefs.SLOT_COUNT) bindSlot(i)
+        refreshFavorites()
+        requestLocationIfNeeded()
+        scheduleNavLaunch(1500)
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        // Home-Taste gedrueckt: Karte wieder an ihren Platz holen
+        scheduleNavLaunch(600)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        started = true
+        tiles.forEach { it?.onStart() }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        started = false
+        tiles.forEach { it?.onStop() }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        // Launcher bleibt stehen
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        tiles.forEach {
+            it?.onStop()
+            it?.onStart()
+        }
+    }
+
+    // ------------------------------------------------------------ Aufbau
+
+    private fun lp(
+        w: Int, h: Int, weight: Float = 0f,
+        l: Int = 0, t: Int = 0, r: Int = 0, b: Int = 0
+    ): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(w, h, weight).apply { setMargins(l, t, r, b) }
+
+    private fun buildUi(): View {
+        val m = dp(12)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Colors.BG)
+        }
+
+        val content = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        content.addView(makeHolder(0), lp(0, MATCH, 1.3f, r = m))
+
+        val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row1.addView(makeHolder(1), lp(0, MATCH, 1f, r = m))
+        row1.addView(makeHolder(2), lp(0, MATCH, 1f))
+        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row2.addView(makeHolder(3), lp(0, MATCH, 1f, r = m))
+        row2.addView(makeHolder(4), lp(0, MATCH, 1f))
+        right.addView(row1, lp(MATCH, 0, 1f, b = m))
+        right.addView(row2, lp(MATCH, 0, 1f))
+        content.addView(right, lp(0, MATCH, 1f))
+
+        root.addView(content, lp(MATCH, 0, 1f, m, m, m, 0))
+        root.addView(buildDock(), lp(MATCH, dp(84), 0f, m, m, m, m))
+        return root
+    }
+
+    private fun makeHolder(i: Int): FrameLayout {
+        val h = FrameLayout(this)
+        holders[i] = h
+        h.setOnClickListener {
+            if (prefs.slot(i) == TileType.NAVI) launchNav()
+        }
+        h.setOnLongClickListener {
+            chooseTile(i)
+            true
+        }
+        return h
+    }
+
+    private fun buildDock(): View {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = roundedBg(Colors.DOCK, dp(32).toFloat())
+            setPadding(dp(16), dp(6), dp(16), dp(6))
+        }
+        bar.addView(dockButton(R.drawable.ic_apps) { showAllApps() })
+
+        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        favBox = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        scroll.addView(favBox, FrameLayout.LayoutParams(WRAP, MATCH))
+        bar.addView(scroll, lp(0, MATCH, 1f, l = dp(12), r = dp(12)))
+
+        bar.addView(dockButton(android.R.drawable.ic_input_add) { addFavorite() })
+        bar.addView(dockButton(android.R.drawable.ic_menu_preferences) { showSettings() },
+            lp(dp(56), dp(56), 0f, l = dp(10)))
+        return bar
+    }
+
+    private fun dockButton(res: Int, onClick: () -> Unit): ImageButton =
+        ImageButton(this).apply {
+            setImageResource(res)
+            setColorFilter(Color.WHITE)
+            background = roundedBg(Colors.WHITE_20, dp(28).toFloat())
+            setOnClickListener { onClick() }
+            layoutParams = LinearLayout.LayoutParams(dp(56), dp(56))
+        }
+
+    // ------------------------------------------------------------ Kacheln
+
+    private fun createTile(type: TileType): Tile = when (type) {
+        TileType.NAVI -> NaviTile(this, prefs)
+        TileType.CLOCK -> ClockTile(this)
+        TileType.WEATHER -> WeatherTile(this)
+        TileType.MEDIA -> MediaTile(this)
+        TileType.SPEED -> SpeedTile(this)
+        TileType.EMPTY -> EmptyTile(this)
+    }
+
+    private fun bindSlot(i: Int) {
+        tiles[i]?.onStop()
+        val tile = createTile(prefs.slot(i))
+        tiles[i] = tile
+        val holder = holders[i] ?: return
+        holder.removeAllViews()
+        holder.addView(tile.view, FrameLayout.LayoutParams(MATCH, MATCH))
+        if (started) tile.onStart()
+    }
+
+    private fun chooseTile(i: Int) {
+        val types = TileType.values()
+        AlertDialog.Builder(this)
+            .setTitle("Kachel wählen")
+            .setItems(types.map { it.label }.toTypedArray()) { _, which ->
+                val type = types[which]
+                if (type == TileType.NAVI) {
+                    // Es kann nur ein Navi-Fenster geben
+                    for (j in 0 until Prefs.SLOT_COUNT) {
+                        if (j != i && prefs.slot(j) == TileType.NAVI) {
+                            prefs.setSlot(j, TileType.EMPTY)
+                            bindSlot(j)
+                        }
+                    }
+                }
+                prefs.setSlot(i, type)
+                bindSlot(i)
+                if (type == TileType.NAVI) scheduleNavLaunch(800, force = true)
+            }
+            .show()
+    }
+
+    // ------------------------------------------------------------ Navi-Fenster
+
+    private fun navHolder(): FrameLayout? {
+        for (i in 0 until Prefs.SLOT_COUNT) {
+            if (prefs.slot(i) == TileType.NAVI) return holders[i]
+        }
+        return null
+    }
+
+    private fun scheduleNavLaunch(delayMs: Long, force: Boolean = false) {
+        handler.removeCallbacks(navRunnable)
+        if (force || prefs.autoStartNav) handler.postDelayed(navRunnable, delayMs)
+    }
+
+    /**
+     * Startet die Navi-App mit den Bildschirmkoordinaten der Navi-Kachel als Fenstergroesse.
+     * Das wirkt nur, wenn Freeform-Fenster aktiv sind; sonst oeffnet die App im Vollbild.
+     */
+    private fun launchNav() {
+        val holder = navHolder() ?: return
+        val pkg = prefs.navPackage ?: NavApps.default(this)
+        if (pkg == null) {
+            chooseNavApp()
+            return
+        }
+        val intent = packageManager.getLaunchIntentForPackage(pkg)
+        if (intent == null) {
+            chooseNavApp()
+            return
+        }
+        if (holder.width == 0 || holder.height == 0) return
+
+        val loc = IntArray(2)
+        holder.getLocationOnScreen(loc)
+        val bounds = Rect(loc[0], loc[1], loc[0] + holder.width, loc[1] + holder.height)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            val options = ActivityOptions.makeBasic().setLaunchBounds(bounds)
+            startActivity(intent, options.toBundle())
+        } catch (e: Exception) {
+            Toast.makeText(this, "Navi konnte nicht gestartet werden", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun chooseNavApp() {
+        showAppPicker(this, "Navigations-App wählen") { app ->
+            prefs.navPackage = app.pkg
+            for (i in 0 until Prefs.SLOT_COUNT) {
+                if (prefs.slot(i) == TileType.NAVI) bindSlot(i)
+            }
+            scheduleNavLaunch(300, force = true)
+        }
+    }
+
+    // ------------------------------------------------------------ Dock
+
+    private fun refreshFavorites() {
+        favBox.removeAllViews()
+        for (pkg in prefs.favorites) {
+            val icon = try {
+                packageManager.getApplicationIcon(pkg)
+            } catch (e: Exception) {
+                continue
+            }
+            val iv = ImageView(this)
+            iv.setImageDrawable(icon)
+            iv.setPadding(dp(6), dp(6), dp(6), dp(6))
+            iv.setOnClickListener { launchApp(pkg) }
+            iv.setOnLongClickListener {
+                confirmRemove(pkg)
+                true
+            }
+            favBox.addView(iv, lp(dp(64), dp(64), 0f, dp(6), 0, dp(6), 0))
+        }
+    }
+
+    private fun launchApp(pkg: String) {
+        val intent = packageManager.getLaunchIntentForPackage(pkg)
+        if (intent != null) startActivity(intent)
+    }
+
+    private fun addFavorite() {
+        showAppPicker(this, "Favorit hinzufügen") { app ->
+            val list = prefs.favorites.toMutableList()
+            if (!list.contains(app.pkg)) {
+                list.add(app.pkg)
+                prefs.favorites = list
+                refreshFavorites()
+            }
+        }
+    }
+
+    private fun confirmRemove(pkg: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Aus dem Dock entfernen?")
+            .setPositiveButton("Entfernen") { _, _ ->
+                prefs.favorites = prefs.favorites.filter { it != pkg }
+                refreshFavorites()
+            }
+            .setNegativeButton("Abbrechen", null)
+            .show()
+    }
+
+    private fun showAllApps() {
+        showAppPicker(this, "Alle Apps") { app -> launchApp(app.pkg) }
+    }
+
+    // ------------------------------------------------------------ Einstellungen
+
+    private fun showSettings() {
+        val items = arrayOf(
+            "Navigations-App wählen",
+            "Navi automatisch starten: " + if (prefs.autoStartNav) "An" else "Aus",
+            "Freeform aktivieren (Neustart nötig)",
+            "Freeform-Status anzeigen",
+            "Musik: Benachrichtigungszugriff öffnen",
+            "Standort-Berechtigung anfordern",
+            "Standard-Launcher wählen"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Einstellungen")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> chooseNavApp()
+                    1 -> prefs.autoStartNav = !prefs.autoStartNav
+                    2 -> enableFreeform()
+                    3 -> showFreeformStatus()
+                    4 -> startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    5 -> requestLocationIfNeeded()
+                    6 -> startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                }
+            }
+            .show()
+    }
+
+    private fun hasSecureSettingsPermission(): Boolean =
+        checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun enableFreeform() {
+        try {
+            Settings.Global.putInt(contentResolver, "enable_freeform_support", 1)
+            Settings.Global.putInt(contentResolver, "force_resizable_activities", 1)
+            message("Freeform", "Freeform wurde aktiviert. Bitte die Head Unit jetzt neu starten.")
+        } catch (e: SecurityException) {
+            message(
+                "Berechtigung fehlt",
+                "Einmalig dieses Recht vergeben (ADB oder Root-Terminal):\n\n" +
+                    "adb shell pm grant de.miqu.launcher android.permission.WRITE_SECURE_SETTINGS\n\n" +
+                    "Danach diesen Menüpunkt noch einmal wählen."
+            )
+        }
+    }
+
+    private fun showFreeformStatus() {
+        val feature = packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
+        val ff = Settings.Global.getInt(contentResolver, "enable_freeform_support", 0)
+        val resizable = Settings.Global.getInt(contentResolver, "force_resizable_activities", 0)
+        message(
+            "Freeform-Status",
+            "System-Funktion Freeform: " + (if (feature) "ja" else "nein") + "\n" +
+                "enable_freeform_support: " + ff + "\n" +
+                "force_resizable_activities: " + resizable + "\n" +
+                "Recht WRITE_SECURE_SETTINGS: " + (if (hasSecureSettingsPermission()) "ja" else "nein")
+        )
+    }
+
+    private fun message(title: String, text: String) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(text)
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    private fun requestLocationIfNeeded() {
+        val need = arrayOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ).filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (need.isNotEmpty()) requestPermissions(need.toTypedArray(), 1)
+    }
+}
