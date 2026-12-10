@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -334,6 +335,14 @@ class MainActivity : Activity() {
             }
             startActivity(intent, options.toBundle())
             Logger.log(this, "startActivity: ok")
+            if (prefs.a11yPlace) {
+                val service = WindowPlacerService.instance
+                if (service != null) {
+                    handler.postDelayed({ service.placeWindow(pkg, bounds) }, 1500)
+                } else {
+                    Logger.log(this, "Bedienungshilfe nicht aktiv: Fenster wird nicht ausgerichtet")
+                }
+            }
         } catch (e: Exception) {
             Logger.log(this, "startActivity: Fehler " + e.javaClass.simpleName + " " + e.message)
             Toast.makeText(this, "Navi konnte nicht gestartet werden", Toast.LENGTH_SHORT).show()
@@ -427,7 +436,11 @@ class MainActivity : Activity() {
     private fun showSettings() {
         val items = listOf(
             MenuItemDef("Anordnung ändern") { chooseLayout() },
-            MenuItemDef("Navigations-App wählen") { chooseNavApp() },
+            MenuItemDef("Navi-Fenster ausrichten (Bedienungshilfe): " + if (prefs.a11yPlace) "An" else "Aus") {
+                prefs.a11yPlace = !prefs.a11yPlace
+                showSettings()
+            },
+            MenuItemDef("Bedienungshilfe einschalten") { showA11yHelp() },            MenuItemDef("Navigations-App wählen") { chooseNavApp() },
             MenuItemDef("Musik-App wählen (für Tipp auf Musik-Kachel)") { chooseMediaApp() },
             MenuItemDef("Navi-Fenster automatisch starten (nur mit Freeform): " + if (prefs.autoStartNav) "An" else "Aus") {
                 prefs.autoStartNav = !prefs.autoStartNav
@@ -448,6 +461,29 @@ class MainActivity : Activity() {
             }
         )
         showBigMenu(this, "Einstellungen", items)
+    }
+
+    private fun showA11yHelp() {
+        val status = if (WindowPlacerService.instance != null) "Aktiv. " else "Noch nicht aktiv. "
+        showBigMenu(
+            this, "Bedienungshilfe",
+            listOf(
+                MenuItemDef("Bedienungshilfe-Einstellungen öffnen", accent = true) {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                },
+                MenuItemDef("App-Info öffnen (eingeschränkte Einstellungen)") {
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:$packageName")
+                        )
+                    )
+                }
+            ),
+            message = status + "Schalte „MiQu Launcher“ in der Liste ein. Ist der Schalter grau, " +
+                "wähle in der App-Info über die drei Punkte „Eingeschränkte Einstellungen zulassen“. " +
+                "Der Dienst liest nur, welche App in welchem Fenster läuft, und verschiebt das Navi-Fenster."
+        )
     }
 
     /** Versucht mehrere Wege, die Entwickleroptionen direkt zu oeffnen. */
@@ -558,6 +594,7 @@ class MainActivity : Activity() {
         for (i in 0 until Prefs.SLOT_COUNT) sb.append(prefs.slot(i).id).append(if (i < Prefs.SLOT_COUNT - 1) ", " else "\n")
         sb.append("Standort-Recht: ${yesNo(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)}\n")
         sb.append("Benachrichtigungszugriff: ${yesNo(NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName))}\n")
+        sb.append("Bedienungshilfe aktiv: ${yesNo(WindowPlacerService.instance != null)}, Ausrichten an: ${yesNo(prefs.a11yPlace)}\n")
         sb.append("\n--- Ereignisse ---\n")
         sb.append(Logger.read(this).takeLast(8000))
         return sb.toString()

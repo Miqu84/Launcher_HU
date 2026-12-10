@@ -27,6 +27,13 @@ class Prefs(ctx: Context) {
             sp.edit().putInt("layout_mode", v).apply()
         }
 
+    /** Navi-Fenster per Bedienungshilfe an die Kachel schieben */
+    var a11yPlace: Boolean
+        get() = sp.getBoolean("a11y_place", true)
+        set(v) {
+            sp.edit().putBoolean("a11y_place", v).apply()
+        }
+
     var mediaPackage: String?
         get() = sp.getString("media_pkg", null)
         set(v) {
