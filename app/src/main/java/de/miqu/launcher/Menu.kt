@@ -72,8 +72,11 @@ fun styledDialog(
     root.addView(content, LinearLayout.LayoutParams(MATCH, 0, 1f))
     if (showClose) {
         val close = bigButton(activity, "Schließen") { dialog.dismiss() }
-        root.addView(close, LinearLayout.LayoutParams(MATCH, activity.dp(64)).apply {
+        close.gravity = Gravity.CENTER
+        // Schließen-Taste mittig und nicht über die ganze Breite
+        root.addView(close, LinearLayout.LayoutParams(activity.dp(280), activity.dp(64)).apply {
             topMargin = activity.dp(16)
+            gravity = Gravity.CENTER_HORIZONTAL
         })
     }
 

@@ -618,5 +618,8 @@ object Dict {
         e("Wenn die Navi nicht in der Kachel erscheint, andere Startarten probieren und danach das Protokoll teilen.",
           "If the navigation does not appear in the tile, try other launch modes and then share the log.",
           "Si la navegación no aparece en el mosaico, prueba otros modos de inicio y comparte el registro.")
+        e("Keine Telefon-App gefunden",
+          "No phone app found",
+          "No se encontró ninguna app de teléfono")
     }
 }

@@ -251,7 +251,12 @@ class SpeedGauge(ctx: Context) : View(ctx) {
         // Striche und Zahlen
         val st = step()
         val max = maxValue.toInt()
-        tick.color = Colors.WHITE_70
+        // Große Striche in einem etwas dunkleren Ton der Zeigerfarbe, kleine neutral
+        val majorColor = Color.rgb(
+            (Color.red(needleColor) * 0.72f).toInt(),
+            (Color.green(needleColor) * 0.72f).toInt(),
+            (Color.blue(needleColor) * 0.72f).toInt()
+        )
         labelPaint.color = Colors.WHITE_70
         labelPaint.textSize = big * 0.115f
         var v = 0
@@ -259,9 +264,10 @@ class SpeedGauge(ctx: Context) : View(ctx) {
             val deg = 135f + 270f * (v / maxValue)
             val a = pos(cx, cy, big * 0.80f, deg)
             val b = pos(cx, cy, big * 0.74f, deg)
-            tick.strokeWidth = big * 0.025f
+            tick.color = majorColor
+            tick.strokeWidth = big * 0.03f
             canvas.drawLine(a.first, a.second, b.first, b.second, tick)
-            val t = pos(cx, cy, big * 0.60f, deg)
+            val t = pos(cx, cy, big * 0.62f, deg)
             canvas.drawText(
                 v.toString(), t.first,
                 t.second - (labelPaint.ascent() + labelPaint.descent()) / 2f, labelPaint
@@ -272,6 +278,7 @@ class SpeedGauge(ctx: Context) : View(ctx) {
                 val dm = 135f + 270f * (half / maxValue)
                 val c = pos(cx, cy, big * 0.80f, dm)
                 val d = pos(cx, cy, big * 0.77f, dm)
+                tick.color = Colors.WHITE_70
                 tick.strokeWidth = big * 0.015f
                 canvas.drawLine(c.first, c.second, d.first, d.second, tick)
             }
@@ -288,11 +295,11 @@ class SpeedGauge(ctx: Context) : View(ctx) {
 
         // Zahl und Einheit in der Mitte
         numberPaint.color = Colors.TEXT
-        numberPaint.textSize = big * 0.34f
-        canvas.drawText(numberText, cx, cy + big * 0.14f, numberPaint)
+        numberPaint.textSize = big * 0.50f
+        canvas.drawText(numberText, cx, cy + big * 0.18f, numberPaint)
         unitPaint.color = needleColor
         unitPaint.textSize = big * 0.115f
-        canvas.drawText(unitText.uppercase(), cx, cy + big * 0.34f, unitPaint)
+        canvas.drawText(unitText.uppercase(), cx, cy + big * 0.40f, unitPaint)
     }
 }
 

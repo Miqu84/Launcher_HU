@@ -248,6 +248,8 @@ class MainActivity : Activity() {
         }
         val btn = (dp(prefs.dockIcon) * 0.88f).toInt()
         bar.addView(dockButton(R.drawable.ic_apps, btn) { showAllApps() })
+        // Telefon-App (Standard-Telefon des Geräts)
+        bar.addView(dockButton(R.drawable.ic_phone, btn) { openPhone() }, lp(btn, btn, 0f, l = dp(10)))
 
         val scroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -261,7 +263,7 @@ class MainActivity : Activity() {
         scroll.addView(favBox, FrameLayout.LayoutParams(MATCH, MATCH))
         // Links sitzt eine Taste, rechts zwei: der linke Rand gleicht das aus,
         // damit die Mitte des Bereichs genau die Dock-Mitte ist.
-        bar.addView(scroll, lp(0, MATCH, 1f, l = btn + dp(22), r = dp(12)))
+        bar.addView(scroll, lp(0, MATCH, 1f, l = dp(12), r = dp(12)))
 
         bar.addView(dockButton(android.R.drawable.ic_input_add, btn) { addFavorite() }.apply { alpha = 0.45f })
         val gear = dockButton(R.drawable.ic_gear, btn) { showSettings() }
@@ -276,6 +278,23 @@ class MainActivity : Activity() {
         }
         bar.addView(gear, lp(btn, btn, 0f, l = dp(10)))
         return bar
+    }
+
+    /** Öffnet die Standard-Telefon-App des Geräts. */
+    private fun openPhone() {
+        try {
+            val tm = getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager
+            val pkg = tm.defaultDialerPackage
+            val intent = pkg?.let { packageManager.getLaunchIntentForPackage(it) }
+                ?: Intent(Intent.ACTION_DIAL)
+            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            try {
+                startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (e2: Exception) {
+                Toast.makeText(this, tr("Keine Telefon-App gefunden"), Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun dockButton(res: Int, size: Int, onClick: () -> Unit): ImageButton =
