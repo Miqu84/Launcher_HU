@@ -64,7 +64,7 @@ fun showAppPicker(
 ) {
     val apps = source ?: loadApps(activity)
     val grid = GridView(activity)
-    grid.numColumns = 5
+    grid.numColumns = (activity.dialogWidth(820) / activity.dp(130)).coerceIn(3, 6)
     grid.adapter = AppAdapter(activity, apps)
     val dialog = styledDialog(activity, title, grid, 820)
     grid.setOnItemClickListener { _, _, position, _ ->

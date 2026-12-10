@@ -73,6 +73,53 @@ class Prefs(ctx: Context) {
             sp.edit().putString("background", v).apply()
         }
 
+    /** "auto", "de", "en", "es" */
+    var language: String
+        get() = sp.getString("language", "auto") ?: "auto"
+        set(v) {
+            sp.edit().putString("language", v).apply()
+        }
+
+    /** "dark", "light", "auto" (System), "time" (Tag/Nacht nach Uhrzeit) */
+    var themeMode: String
+        get() = sp.getString("theme_mode", "dark") ?: "dark"
+        set(v) {
+            sp.edit().putString("theme_mode", v).apply()
+        }
+
+    /** Statusleiste ausblenden */
+    var fullscreen: Boolean
+        get() = sp.getBoolean("fullscreen", false)
+        set(v) {
+            sp.edit().putBoolean("fullscreen", v).apply()
+        }
+
+    var clockAnalog: Boolean
+        get() = sp.getBoolean("clock_analog", false)
+        set(v) {
+            sp.edit().putBoolean("clock_analog", v).apply()
+        }
+
+    var clock24: Boolean
+        get() = sp.getBoolean("clock_24", true)
+        set(v) {
+            sp.edit().putBoolean("clock_24", v).apply()
+        }
+
+    /** Datumsformat als Muster-Kürzel (siehe DateFormats), "off" = kein Datum */
+    var dateFormat: String
+        get() = sp.getString("date_format", "EEEEdMMMM") ?: "EEEEdMMMM"
+        set(v) {
+            sp.edit().putString("date_format", v).apply()
+        }
+
+    /** "metno", "openmeteo", "brightsky" */
+    var weatherProvider: String
+        get() = sp.getString("weather_provider", "metno") ?: "metno"
+        set(v) {
+            sp.edit().putString("weather_provider", v).apply()
+        }
+
     companion object {
         // Slot 0 = grosse Kachel links, Slot 1-4 = 2x2 rechts
         val DEFAULT_SLOTS = listOf("map", "clock", "weather", "media", "speed")

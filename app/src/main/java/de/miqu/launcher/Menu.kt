@@ -12,9 +12,23 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
+/** Lineares Layout mit Höchsthöhe, damit Dialoge auf kleinen Displays nicht überlaufen. */
+class CappedLinearLayout(ctx: android.content.Context, private val maxH: Int) : LinearLayout(ctx) {
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val mode = View.MeasureSpec.getMode(heightMeasureSpec)
+        val size = View.MeasureSpec.getSize(heightMeasureSpec)
+        val h = if (mode == View.MeasureSpec.EXACTLY) {
+            heightMeasureSpec
+        } else {
+            View.MeasureSpec.makeMeasureSpec(minOf(if (size == 0) maxH else size, maxH), View.MeasureSpec.AT_MOST)
+        }
+        super.onMeasure(widthMeasureSpec, h)
+    }
+}
+
 class MenuItemDef(val text: String, val accent: Boolean = false, val action: () -> Unit)
 
-private fun pressableBg(activity: Activity, normal: Int, pressed: Int): StateListDrawable {
+fun pressableBg(activity: Activity, normal: Int, pressed: Int): StateListDrawable {
     val r = activity.dp(20).toFloat()
     return StateListDrawable().apply {
         addState(intArrayOf(android.R.attr.state_pressed), roundedBg(pressed, r))
@@ -23,13 +37,13 @@ private fun pressableBg(activity: Activity, normal: Int, pressed: Int): StateLis
 }
 
 fun bigButton(activity: Activity, text: String, accent: Boolean = false, onClick: () -> Unit): TextView {
-    val tv = activity.label(text, 22f, if (accent) Colors.BG else Color.WHITE, bold = accent)
+    val tv = activity.label(text, 22f, if (accent) Colors.ON_ACCENT else Colors.TEXT, bold = accent)
     tv.gravity = Gravity.CENTER_VERTICAL
     tv.setPadding(activity.dp(24), 0, activity.dp(24), 0)
     tv.background = if (accent) {
         pressableBg(activity, Colors.TEAL, 0xFF7FF2DF.toInt())
     } else {
-        pressableBg(activity, Colors.CARD, 0xFF2B3B48.toInt())
+        pressableBg(activity, Colors.CARD, Colors.CARD_PRESSED)
     }
     tv.isClickable = true
     tv.setOnClickListener { onClick() }
@@ -47,7 +61,7 @@ fun styledDialog(
     val dialog = Dialog(activity)
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
 
-    val root = LinearLayout(activity)
+    val root = CappedLinearLayout(activity, (activity.resources.displayMetrics.heightPixels * 0.92f).toInt())
     root.orientation = LinearLayout.VERTICAL
     root.background = roundedBg(Colors.DOCK, activity.dp(28).toFloat())
     root.setPadding(activity.dp(24), activity.dp(20), activity.dp(24), activity.dp(20))
@@ -66,7 +80,7 @@ fun styledDialog(
     dialog.setContentView(root)
     dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
     dialog.show()
-    dialog.window?.setLayout(activity.dp(widthDp), WRAP)
+    dialog.window?.setLayout(activity.dialogWidth(widthDp), WRAP)
     return dialog
 }
 

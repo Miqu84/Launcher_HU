@@ -8,7 +8,9 @@ import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.app.Dialog
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Rect
 import android.net.Uri
@@ -19,13 +21,16 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
+import java.util.Calendar
 
 class MainActivity : Activity() {
 
@@ -41,9 +46,21 @@ class MainActivity : Activity() {
 
     private val navRunnable = Runnable { launchNav() }
 
+    private val themeTicker = object : Runnable {
+        override fun run() {
+            checkTheme()
+            handler.postDelayed(this, 60000L)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        I18n.lang = I18n.resolve(prefs.language)
+        UiScale.update(this)
+        Colors.apply(isLightNow())
+        styleSystemBars()
+        applyFullscreen()
         setContentView(buildUi())
         for (i in 0 until Prefs.SLOT_COUNT) bindSlot(i)
         refreshFavorites()
@@ -62,10 +79,14 @@ class MainActivity : Activity() {
         super.onStart()
         started = true
         tiles.forEach { it?.onStart() }
+        handler.removeCallbacks(themeTicker)
+        handler.postDelayed(themeTicker, 60000L)
     }
 
     override fun onResume() {
         super.onResume()
+        checkTheme()
+        applyFullscreen()
         wizard?.refresh()
         settings?.refresh()
     }
@@ -74,6 +95,7 @@ class MainActivity : Activity() {
         super.onStop()
         started = false
         tiles.forEach { it?.onStop() }
+        handler.removeCallbacks(themeTicker)
     }
 
     @Deprecated("Deprecated in Java")
@@ -134,10 +156,7 @@ class MainActivity : Activity() {
         root.addView(buildDock(), lp(MATCH, dp(84), 0f, m, m, m, m))
 
         val frame = FrameLayout(this)
-        val bg = ImageView(this)
-        bg.scaleType = ImageView.ScaleType.CENTER_CROP
-        bg.setImageDrawable(Backgrounds.drawable(this, prefs))
-        frame.addView(bg, FrameLayout.LayoutParams(MATCH, MATCH))
+        frame.addView(Backgrounds.createView(this, prefs), FrameLayout.LayoutParams(MATCH, MATCH))
         frame.addView(root, FrameLayout.LayoutParams(MATCH, MATCH))
         return frame
     }
@@ -165,19 +184,35 @@ class MainActivity : Activity() {
     }
 
     fun chooseLayout() {
-        val names = listOf(
-            "Große Kachel links (wie bisher)",
-            "Große Kachel rechts",
-            "Große Kachel in der Mitte"
-        )
-        val items = names.mapIndexed { i, name ->
+        val names = listOf("Große Kachel links", "Große Kachel rechts", "Große Kachel in der Mitte")
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        var dialog: Dialog? = null
+        names.forEachIndexed { i, name ->
             val active = prefs.layoutMode == i
-            MenuItemDef(if (active) "$name (aktiv)" else name, accent = active) {
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.setPadding(dp(16), dp(10), dp(16), dp(10))
+            row.background = pressableBg(this, Colors.CARD, Colors.CARD_PRESSED)
+            row.isClickable = true
+            row.addView(LayoutPreview(this, i), LinearLayout.LayoutParams(dp(132), dp(76)))
+            val text = tr(name) + if (active) " (" + tr("aktiv") + ")" else ""
+            val tv = label(text, 22f, if (active) Colors.TEAL else Colors.TEXT, active)
+            tv.setPadding(dp(24), 0, 0, 0)
+            row.addView(tv, LinearLayout.LayoutParams(0, WRAP, 1f))
+            row.setOnClickListener {
+                dialog?.dismiss()
                 prefs.layoutMode = i
                 applyLayout()
             }
+            val lp = LinearLayout.LayoutParams(MATCH, dp(96))
+            lp.bottomMargin = dp(10)
+            box.addView(row, lp)
         }
-        showBigMenu(this, "Anordnung ändern", items)
+        val scroll = ScrollView(this)
+        scroll.addView(box)
+        dialog = styledDialog(this, "Anordnung ändern", scroll, 640)
     }
 
     /** Baut die Oberfläche mit der gewählten Anordnung neu auf. */
@@ -226,7 +261,7 @@ class MainActivity : Activity() {
         // damit die Mitte des Bereichs genau die Dock-Mitte ist.
         bar.addView(scroll, lp(0, MATCH, 1f, l = dp(78), r = dp(12)))
 
-        bar.addView(dockButton(android.R.drawable.ic_input_add) { addFavorite() })
+        bar.addView(dockButton(android.R.drawable.ic_input_add) { addFavorite() }.apply { alpha = 0.45f })
         bar.addView(dockButton(android.R.drawable.ic_menu_preferences) { showSettings() },
             lp(dp(56), dp(56), 0f, l = dp(10)))
         return bar
@@ -235,7 +270,7 @@ class MainActivity : Activity() {
     private fun dockButton(res: Int, onClick: () -> Unit): ImageButton =
         ImageButton(this).apply {
             setImageResource(res)
-            setColorFilter(Color.WHITE)
+            setColorFilter(Colors.TEXT)
             background = roundedBg(Colors.WHITE_20, dp(28).toFloat())
             setOnClickListener { onClick() }
             layoutParams = LinearLayout.LayoutParams(dp(56), dp(56))
@@ -363,7 +398,7 @@ class MainActivity : Activity() {
             }
         } catch (e: Exception) {
             Logger.log(this, "startActivity: Fehler " + e.javaClass.simpleName + " " + e.message)
-            Toast.makeText(this, "Navi konnte nicht gestartet werden", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, tr("Navi konnte nicht gestartet werden"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -463,7 +498,7 @@ class MainActivity : Activity() {
                 MenuItemDef("Aus der Übersicht verstecken") {
                     prefs.hidden = prefs.hidden + app.pkg
                     settings?.refresh()
-                    Toast.makeText(this, app.label + " versteckt", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, tr("%s versteckt").format(app.label), Toast.LENGTH_SHORT).show()
                     showAllApps()
                 },
                 MenuItemDef("Zurück zur Übersicht") { showAllApps() }
@@ -486,7 +521,7 @@ class MainActivity : Activity() {
         showAppPicker(this, "Versteckte Apps: Tippen zum Einblenden", hiddenApps) { app ->
             prefs.hidden = prefs.hidden - app.pkg
             settings?.refresh()
-            Toast.makeText(this, app.label + " wird wieder angezeigt", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, tr("%s wird wieder angezeigt").format(app.label), Toast.LENGTH_SHORT).show()
             if (hiddenApps.size > 1) showHiddenApps()
         }
     }
@@ -507,7 +542,7 @@ class MainActivity : Activity() {
         try {
             startActivityForResult(intent, 42)
         } catch (e: Exception) {
-            Toast.makeText(this, "Keine Bilderauswahl gefunden", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, tr("Keine Bilderauswahl gefunden"), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -520,9 +555,72 @@ class MainActivity : Activity() {
                 prefs.background = Backgrounds.CUSTOM
                 applyBackground()
             } else {
-                Toast.makeText(this, "Bild konnte nicht geladen werden", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, tr("Bild konnte nicht geladen werden"), Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    fun isLightNow(): Boolean = when (prefs.themeMode) {
+        "light" -> true
+        "dark" -> false
+        "auto" -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) !=
+            Configuration.UI_MODE_NIGHT_YES
+        else -> Calendar.getInstance().get(Calendar.HOUR_OF_DAY) in 7..18
+    }
+
+    private fun checkTheme() {
+        if (isLightNow() != Colors.light) applyTheme()
+    }
+
+    /** Stellt das gewählte Design (hell/dunkel) um und baut alles neu auf. */
+    fun applyTheme() {
+        Colors.apply(isLightNow())
+        styleSystemBars()
+        rebuildAll()
+    }
+
+    /** Wendet die gewählte Sprache an und baut alles neu auf. */
+    fun applyLanguage() {
+        I18n.lang = I18n.resolve(prefs.language)
+        rebuildAll()
+    }
+
+    /** Baut Startseite und geöffnete Einstellungen neu auf (nach Design- oder Sprachwechsel). */
+    private fun rebuildAll() {
+        applyBackground()
+        val s = settings
+        if (s != null) {
+            val p = s.page
+            s.close()
+            showSettings(p)
+        }
+    }
+
+    private fun styleSystemBars() {
+        window.statusBarColor = Colors.BG
+        window.navigationBarColor = Colors.BG
+        val mask = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        var f = window.decorView.systemUiVisibility
+        f = if (Colors.light) f or mask else f and mask.inv()
+        window.decorView.systemUiVisibility = f
+    }
+
+    /** Statusleiste ein- oder ausblenden */
+    fun applyFullscreen() {
+        if (prefs.fullscreen) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Auflösung, Dichte oder Systemdesign haben sich geändert
+        UiScale.update(this)
+        Colors.apply(isLightNow())
+        styleSystemBars()
+        rebuildAll()
     }
 
     fun refreshSettings() {
@@ -537,14 +635,14 @@ class MainActivity : Activity() {
 
     // ------------------------------------------------------------ Einstellungen
 
-    fun showSettings() {
-        val page = SettingsPage(this)
+    fun showSettings(startPage: Int = 0) {
+        val page = SettingsPage(this, startPage)
         settings = page
         page.show()
     }
 
     fun showA11yHelp() {
-        val status = if (WindowPlacerService.instance != null) "Aktiv. " else "Noch nicht aktiv. "
+        val status = (if (WindowPlacerService.instance != null) tr("Aktiv") else tr("Noch nicht aktiv")) + ". "
         showBigMenu(
             this, "Bedienungshilfe",
             listOf(
@@ -560,9 +658,9 @@ class MainActivity : Activity() {
                     )
                 }
             ),
-            message = status + "Schalte „MiQu Launcher“ in der Liste ein. Ist der Schalter grau, " +
+            message = status + tr("Schalte „MiQu Launcher“ in der Liste ein. Ist der Schalter grau, " +
                 "wähle in der App-Info über die drei Punkte „Eingeschränkte Einstellungen zulassen“. " +
-                "Der Dienst liest nur, welche App in welchem Fenster läuft, und verschiebt das Navi-Fenster."
+                "Der Dienst liest nur, welche App in welchem Fenster läuft, und verschiebt das Navi-Fenster.")
         )
     }
 
@@ -592,7 +690,7 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))
             Toast.makeText(
                 this,
-                "Entwickleroptionen nicht direkt erreichbar. Hier mehrmals auf die Build-Nummer tippen.",
+                tr("Entwickleroptionen nicht direkt erreichbar. Hier mehrmals auf die Build-Nummer tippen."),
                 Toast.LENGTH_LONG
             ).show()
         } catch (e: Exception) {
@@ -683,7 +781,7 @@ class MainActivity : Activity() {
     fun copyLog() {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("MiQu Launcher Protokoll", buildReport()))
-        Toast.makeText(this, "Protokoll kopiert", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, tr("Protokoll kopiert"), Toast.LENGTH_SHORT).show()
     }
 
     fun shareLog() {
@@ -695,7 +793,7 @@ class MainActivity : Activity() {
             startActivity(Intent.createChooser(send, "Protokoll teilen"))
         } catch (e: Exception) {
             copyLog()
-            Toast.makeText(this, "Kein Teilen-Ziel gefunden, Protokoll wurde kopiert", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, tr("Kein Teilen-Ziel gefunden, Protokoll wurde kopiert"), Toast.LENGTH_LONG).show()
         }
     }
 

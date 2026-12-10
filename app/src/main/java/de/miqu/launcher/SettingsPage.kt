@@ -14,13 +14,23 @@ import android.widget.Switch
 import android.widget.TextView
 
 /** Einstellungen als Vollbildseite: Kategorien links, Optionen rechts. */
-class SettingsPage(private val a: MainActivity) {
+class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
 
-    private val names = listOf("Einrichtung", "Startbildschirm", "Hintergründe", "Apps", "Navi-Fenster", "Hilfe")
+    private val names = listOf(
+        "Einrichtung", "Startbildschirm", "Darstellung", "Hintergründe",
+        "Uhr & Wetter", "Apps", "Navi-Fenster", "Hilfe"
+    )
     private val navItems = ArrayList<TextView>()
     private lateinit var dialog: Dialog
     private lateinit var content: LinearLayout
-    private var current = 0
+    private var current = startPage
+
+    /** Aktuell gezeigte Kategorie */
+    val page: Int get() = current
+
+    fun close() {
+        if (::dialog.isInitialized) dialog.dismiss()
+    }
 
     private val red = 0xFFFF6B6B.toInt()
 
@@ -41,7 +51,7 @@ class SettingsPage(private val a: MainActivity) {
         back.isClickable = true
         back.setOnClickListener { d.dismiss() }
         header.addView(back)
-        header.addView(a.label("Einstellungen", 30f, Color.WHITE, true))
+        header.addView(a.label("Einstellungen", 30f, Colors.TEXT, true))
         val headerLp = LinearLayout.LayoutParams(MATCH, WRAP)
         headerLp.bottomMargin = a.dp(12)
         root.addView(header, headerLp)
@@ -63,7 +73,7 @@ class SettingsPage(private val a: MainActivity) {
         }
         val navScroll = ScrollView(a)
         navScroll.addView(navBox)
-        val navLp = LinearLayout.LayoutParams(a.dp(260), MATCH)
+        val navLp = LinearLayout.LayoutParams(minOf(a.dp(260), (a.resources.displayMetrics.widthPixels * 0.3f).toInt()), MATCH)
         navLp.rightMargin = a.dp(20)
         body.addView(navScroll, navLp)
 
@@ -81,14 +91,14 @@ class SettingsPage(private val a: MainActivity) {
         d.window?.setBackgroundDrawable(ColorDrawable(Colors.BG))
         d.show()
         d.window?.setLayout(MATCH, MATCH)
-        select(0)
+        select(current)
     }
 
     private fun select(i: Int) {
         current = i
         navItems.forEachIndexed { idx, tv ->
             val on = idx == i
-            tv.setTextColor(if (on) Colors.TEAL else Color.WHITE)
+            tv.setTextColor(if (on) Colors.TEAL else Colors.TEXT)
             tv.background = if (on) roundedBg(0x332EE6C5, a.dp(24).toFloat()) else null
         }
         render()
@@ -104,9 +114,11 @@ class SettingsPage(private val a: MainActivity) {
         when (current) {
             0 -> pageSetup()
             1 -> pageHome()
-            2 -> pageBackgrounds()
-            3 -> pageApps()
-            4 -> pageNavi()
+            2 -> pageLook()
+            3 -> pageBackgrounds()
+            4 -> pageClockWeather()
+            5 -> pageApps()
+            6 -> pageNavi()
             else -> pageHelp()
         }
     }
@@ -225,7 +237,7 @@ class SettingsPage(private val a: MainActivity) {
         note("Tipp: Lange auf eine Kachel tippen, um sie zu tauschen.")
         section("Kacheln")
         for (i in 0 until Prefs.SLOT_COUNT) {
-            val name = if (i == 0) "Große Kachel" else "Kachel $i"
+            val name = if (i == 0) tr("Große Kachel") else tr("Kachel %d").format(i)
             row(name, a.prefs.slot(i).label) { a.chooseTile(i) }
         }
     }
@@ -255,13 +267,91 @@ class SettingsPage(private val a: MainActivity) {
         note("Die mitgelieferten Hintergründe sind selbst erzeugte Farbverläufe und frei von Lizenzen. Eigene Bilder bleiben auf diesem Gerät.")
     }
 
+    private fun choose(title: String, options: List<Pair<String, String>>, current: String, onPick: (String) -> Unit) {
+        val items = options.map { (id, name) ->
+            val on = id == current
+            MenuItemDef(if (on) tr(name) + " (" + tr("aktiv") + ")" else tr(name), accent = on) { onPick(id) }
+        }
+        showBigMenu(a, title, items)
+    }
+
+    private fun pageLook() {
+        section("Darstellung")
+        val themes = listOf(
+            "dark" to "Dunkel",
+            "light" to "Hell",
+            "auto" to "Automatisch (System)",
+            "time" to "Nach Uhrzeit (Tag/Nacht)"
+        )
+        val themeName = themes.firstOrNull { it.first == a.prefs.themeMode }?.second ?: "Dunkel"
+        row("Design", themeName) {
+            choose("Design", themes, a.prefs.themeMode) {
+                a.prefs.themeMode = it
+                a.applyTheme()
+            }
+        }
+        note("Nach Uhrzeit: hell von 7 bis 19 Uhr, sonst dunkel. Automatisch folgt dem Design des Systems.")
+        val langs = listOf(
+            "auto" to "Automatisch (System)",
+            "de" to "Deutsch",
+            "en" to "English",
+            "es" to "Español"
+        )
+        val langName = langs.firstOrNull { it.first == a.prefs.language }?.second ?: "Automatisch (System)"
+        row("Sprache", langName) {
+            choose("Sprache", langs, a.prefs.language) {
+                a.prefs.language = it
+                a.applyLanguage()
+            }
+        }
+        switchRow("Vollbildmodus", "Statusleiste ausblenden", a.prefs.fullscreen) {
+            a.prefs.fullscreen = it
+            a.applyFullscreen()
+        }
+    }
+
+    private fun pageClockWeather() {
+        section("Uhr")
+        val modes = listOf("digital" to "Digital", "analog" to "Analog")
+        row("Anzeige", if (a.prefs.clockAnalog) "Analog" else "Digital") {
+            choose("Anzeige", modes, if (a.prefs.clockAnalog) "analog" else "digital") {
+                a.prefs.clockAnalog = it == "analog"
+                a.applyBackground()
+            }
+        }
+        val locale = I18n.locale()
+        val dates = DateFormats.SKELETONS.map { sk ->
+            sk to (if (sk == "off") "Kein Datum" else DateFormats.example(sk, locale))
+        }
+        val curDate = dates.firstOrNull { it.first == a.prefs.dateFormat }?.second ?: dates[0].second
+        row("Datumsformat", curDate) {
+            choose("Datumsformat", dates, a.prefs.dateFormat) {
+                a.prefs.dateFormat = it
+                a.applyBackground()
+            }
+        }
+        switchRow("24-Stunden-Anzeige", "Gilt für die digitale Uhr", a.prefs.clock24) {
+            a.prefs.clock24 = it
+            a.applyBackground()
+        }
+        section("Wetter")
+        val providers = WeatherProviders.IDS.map { it to WeatherProviders.name(it) }
+        row("Wetteranbieter", WeatherProviders.name(a.prefs.weatherProvider)) {
+            choose("Wetteranbieter", providers, a.prefs.weatherProvider) {
+                a.prefs.weatherProvider = it
+                a.applyBackground()
+            }
+        }
+        note("Alle Anbieter sind kostenlos und brauchen keinen Schlüssel. Bright Sky nutzt Daten des Deutschen Wetterdienstes.")
+    }
+
     private fun pageApps() {
         section("Apps")
         val nav = a.prefs.navPackage ?: NavApps.default(a)
         row("Navigation", a.appLabel(nav)) { a.chooseNavApp() }
         row("Musik", a.appLabel(a.prefs.mediaPackage)) { a.chooseMediaApp() }
         val n = a.prefs.hidden.size
-        row("Versteckte Apps", if (n == 0) "Keine" else "$n versteckt, tippen zum Einblenden") {
+        row("Versteckte Apps", if (n == 0) "Keine" else tr("%d versteckt, tippen zum Einblenden").format(n)) {
             a.showHiddenApps()
         }
         note("Tipp: In der App-Übersicht lange auf eine App tippen, um sie zu verstecken oder die App-Info zu öffnen.")

@@ -121,9 +121,9 @@ class SetupWizard(private val a: MainActivity) {
         val sb = StringBuilder()
         for (s in steps) {
             val c = s.check ?: continue
-            sb.append(if (c()) "Erledigt: " else "Offen: ").append(s.title).append("\n")
+            sb.append(tr(if (c()) "Erledigt" else "Offen")).append(": ").append(tr(s.title)).append("\n")
         }
-        sb.append("\nAlles Offene findest du jederzeit unter Einstellungen > Einrichtung.")
+        sb.append("\n").append(tr("Alles Offene findest du jederzeit unter Einstellungen > Einrichtung."))
         return sb.toString()
     }
 
@@ -155,7 +155,7 @@ class SetupWizard(private val a: MainActivity) {
         val s = steps[idx]
         val last = idx == steps.size - 1
 
-        val count = a.label("Schritt ${idx + 1} von ${steps.size}", 15f, Colors.WHITE_70)
+        val count = a.label(tr("Schritt %1\$d von %2\$d").format(idx + 1, steps.size), 15f, Colors.WHITE_70)
         count.setPadding(a.dp(8), 0, 0, a.dp(4))
         body.addView(count)
 
@@ -163,14 +163,14 @@ class SetupWizard(private val a: MainActivity) {
         title.setPadding(a.dp(8), 0, 0, a.dp(12))
         body.addView(title)
 
-        val text = a.label(s.text(), 18f, Color.WHITE)
+        val text = a.label(s.text(), 18f, Colors.TEXT)
         text.setPadding(a.dp(8), 0, a.dp(8), a.dp(16))
         body.addView(text)
 
         val ok = s.check?.invoke()
         if (ok != null && !last) {
             val st = a.label(
-                if (ok) "● Erledigt" else "● Noch offen", 20f,
+                "● " + tr(if (ok) "Erledigt" else "Noch offen"), 20f,
                 if (ok) Colors.TEAL else red, true
             )
             st.setPadding(a.dp(8), 0, 0, a.dp(16))
@@ -178,37 +178,43 @@ class SetupWizard(private val a: MainActivity) {
         }
 
         for ((label, act) in s.actions) {
-            val lp = LinearLayout.LayoutParams(MATCH, a.dp(64))
+            val lp = LinearLayout.LayoutParams(minOf(a.dp(440), a.dialogWidth(780) - a.dp(80)), a.dp(64))
             lp.bottomMargin = a.dp(10)
-            body.addView(bigButton(a, label) { act() }, lp)
+            lp.gravity = Gravity.CENTER_HORIZONTAL
+            val btn = bigButton(a, label) { act() }
+            btn.gravity = Gravity.CENTER
+            body.addView(btn, lp)
         }
 
         val nav = LinearLayout(a)
         nav.orientation = LinearLayout.HORIZONTAL
+        nav.gravity = Gravity.CENTER_HORIZONTAL
+        val navW = minOf(a.dp(210), (a.dialogWidth(780) - a.dp(100)) / 2)
         if (idx > 0) {
-            val lp = LinearLayout.LayoutParams(0, a.dp(64), 1f)
-            lp.rightMargin = a.dp(10)
-            nav.addView(bigButton(a, "Zurück") {
+            val lp = LinearLayout.LayoutParams(navW, a.dp(64))
+            lp.rightMargin = a.dp(12)
+            val backBtn = bigButton(a, "Zurück") {
                 idx--
                 render()
-            }, lp)
+            }
+            backBtn.gravity = Gravity.CENTER
+            nav.addView(backBtn, lp)
         }
         val nextLabel = when {
             last -> "Fertig"
             ok == false -> "Überspringen"
             else -> "Weiter"
         }
-        nav.addView(
-            bigButton(a, nextLabel, accent = ok != false) {
-                if (last) {
-                    finish()
-                } else {
-                    idx++
-                    render()
-                }
-            },
-            LinearLayout.LayoutParams(0, a.dp(64), 1f)
-        )
+        val nextBtn = bigButton(a, nextLabel, accent = ok != false) {
+            if (last) {
+                finish()
+            } else {
+                idx++
+                render()
+            }
+        }
+        nextBtn.gravity = Gravity.CENTER
+        nav.addView(nextBtn, LinearLayout.LayoutParams(navW, a.dp(64)))
         val navLp = LinearLayout.LayoutParams(MATCH, WRAP)
         navLp.topMargin = a.dp(10)
         body.addView(nav, navLp)

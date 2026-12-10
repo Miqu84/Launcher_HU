@@ -55,7 +55,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         }
 
     override val view: View = FrameLayout(ctx).apply {
-        background = roundedBg(Colors.CARD, ctx.dp(28).toFloat())
+        background = roundedBg(Colors.CARD, ctx.tileRadius())
         clipToOutline = true
         addView(map, FrameLayout.LayoutParams(MATCH, MATCH))
         addView(

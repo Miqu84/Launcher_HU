@@ -60,7 +60,7 @@ abstract class Tile(protected val ctx: Context) {
     open fun onStop() {}
     open fun onTap() {}
 
-    protected fun radius(): Float = ctx.dp(28).toFloat()
+    protected fun radius(): Float = ctx.tileRadius()
 }
 
 object Freeform {
@@ -76,7 +76,7 @@ object Freeform {
 
 class EmptyTile(ctx: Context) : Tile(ctx) {
     override val view: View = FrameLayout(ctx).apply {
-        background = roundedBg(Colors.TILE, ctx.dp(28).toFloat())
+        background = roundedBg(Colors.TILE, ctx.tileRadius())
         addView(
             ctx.label("Lange drücken zum Belegen", 16f, Colors.WHITE_70).apply {
                 gravity = Gravity.CENTER
@@ -99,7 +99,7 @@ class NaviTile(ctx: Context, prefs: Prefs) : Tile(ctx) {
     override val view: View = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
-        background = gradientBg(0xFF1B3A4B.toInt(), 0xFF0F1D26.toInt(), ctx.dp(28).toFloat())
+        background = gradientBg(0xFF1B3A4B.toInt(), 0xFF0F1D26.toInt(), ctx.tileRadius())
 
         val pkg = prefs.navPackage ?: NavApps.default(ctx)
         val icon = ImageView(ctx)
@@ -111,7 +111,7 @@ class NaviTile(ctx: Context, prefs: Prefs) : Tile(ctx) {
             }
         }
         addView(icon, LinearLayout.LayoutParams(ctx.dp(72), ctx.dp(72)))
-        addView(ctx.label("Navigation", 22f, bold = true).apply {
+        addView(ctx.label("Navigation", 22f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
             setPadding(0, ctx.dp(12), 0, ctx.dp(4))
         })
@@ -121,41 +121,11 @@ class NaviTile(ctx: Context, prefs: Prefs) : Tile(ctx) {
             else -> "Tippen: Karte hier öffnen"
         }
         addView(
-            ctx.label(hintText, 14f, Colors.WHITE_70).apply {
+            ctx.label(hintText, 14f, Colors.ON_TILE_70).apply {
                 gravity = Gravity.CENTER
                 setPadding(ctx.dp(16), 0, ctx.dp(16), 0)
             }
         )
-    }
-}
-
-// ---------------------------------------------------------------- Uhr
-
-class ClockTile(ctx: Context) : Tile(ctx) {
-    override val view: View = LinearLayout(ctx).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        background = gradientBg(0xFF7B4DFF.toInt(), 0xFF4A2BC2.toInt(), ctx.dp(28).toFloat())
-        setPadding(ctx.dp(16), ctx.dp(16), ctx.dp(16), ctx.dp(16))
-
-        addView(android.widget.TextClock(ctx).apply {
-            format24Hour = "HH:mm"
-            format12Hour = "HH:mm"
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-            gravity = Gravity.CENTER
-            maxLines = 1
-            // Schrift passt sich der Kachelbreite an, damit die Uhrzeit nie abgeschnitten wird
-            setAutoSizeTextTypeUniformWithConfiguration(24, 56, 2, TypedValue.COMPLEX_UNIT_SP)
-        })
-        addView(android.widget.TextClock(ctx).apply {
-            format24Hour = "EEEE, d. MMMM"
-            format12Hour = "EEEE, d. MMMM"
-            setTextColor(Colors.WHITE_70)
-            gravity = Gravity.CENTER
-            maxLines = 1
-            setAutoSizeTextTypeUniformWithConfiguration(11, 18, 1, TypedValue.COMPLEX_UNIT_SP)
-        })
     }
 }
 
@@ -183,7 +153,7 @@ class SpeedGauge(ctx: Context) : View(ctx) {
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
-        val stroke = context.dp(10).toFloat()
+        val stroke = context.dp(12).toFloat()
         track.strokeWidth = stroke
         arc.strokeWidth = stroke
         val size = minOf(w, h) - stroke
@@ -195,7 +165,7 @@ class SpeedGauge(ctx: Context) : View(ctx) {
 
 class SpeedTile(ctx: Context) : Tile(ctx) {
     private val gauge = SpeedGauge(ctx)
-    private val number = ctx.label("0", 44f, bold = true).apply { gravity = Gravity.CENTER }
+    private val number = ctx.label("0", 52f, bold = true).apply { gravity = Gravity.CENTER }
     private val unit = ctx.label("km/h", 16f, Colors.WHITE_70).apply { gravity = Gravity.CENTER }
     private val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
 
@@ -215,11 +185,11 @@ class SpeedTile(ctx: Context) : Tile(ctx) {
     }
 
     override val view: View = FrameLayout(ctx).apply {
-        background = roundedBg(Colors.TILE, ctx.dp(28).toFloat())
+        background = roundedBg(Colors.TILE, ctx.tileRadius())
         addView(
             gauge,
             FrameLayout.LayoutParams(MATCH, MATCH).apply {
-                setMargins(ctx.dp(16), ctx.dp(16), ctx.dp(16), ctx.dp(16))
+                setMargins(ctx.dp(4), ctx.dp(4), ctx.dp(4), ctx.dp(4))
             }
         )
         val col = LinearLayout(ctx).apply {
@@ -236,14 +206,14 @@ class SpeedTile(ctx: Context) : Tile(ctx) {
         if (ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
             != PackageManager.PERMISSION_GRANTED
         ) {
-            unit.text = "GPS-Recht fehlt"
+            unit.text = tr("GPS-Recht fehlt")
             return
         }
         unit.text = "km/h"
         try {
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, listener)
         } catch (e: Exception) {
-            unit.text = "Kein GPS"
+            unit.text = tr("Kein GPS")
         }
     }
 
@@ -253,146 +223,6 @@ class SpeedTile(ctx: Context) : Tile(ctx) {
         } catch (e: Exception) {
             // ignorieren
         }
-    }
-}
-
-// ---------------------------------------------------------------- Wetter
-
-class WeatherTile(ctx: Context) : Tile(ctx) {
-    private val temp = ctx.label("–", 40f, bold = true)
-    private val desc = ctx.label("Lade…", 18f)
-    private val hours = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-    private val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-    private val handler = Handler(Looper.getMainLooper())
-
-    private val task = object : Runnable {
-        override fun run() {
-            load()
-            handler.postDelayed(this, 30 * 60 * 1000L)
-        }
-    }
-
-    override val view: View = LinearLayout(ctx).apply {
-        orientation = LinearLayout.VERTICAL
-        background = gradientBg(0xFF3B8BEB.toInt(), 0xFF1E4FB5.toInt(), ctx.dp(28).toFloat())
-        setPadding(ctx.dp(20), ctx.dp(16), ctx.dp(20), ctx.dp(16))
-        addView(temp)
-        addView(desc)
-        addView(hours, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(14) })
-    }
-
-    override fun onStart() {
-        handler.removeCallbacks(task)
-        handler.post(task)
-    }
-
-    override fun onStop() {
-        handler.removeCallbacks(task)
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun lastLocation(): Location? {
-        val fine = ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-        val coarse = ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
-        if (fine != PackageManager.PERMISSION_GRANTED && coarse != PackageManager.PERMISSION_GRANTED) {
-            return null
-        }
-        return lm.getProviders(true)
-            .mapNotNull {
-                try {
-                    lm.getLastKnownLocation(it)
-                } catch (e: Exception) {
-                    null
-                }
-            }
-            .maxByOrNull { it.time }
-    }
-
-    private fun load() {
-        val loc = lastLocation()
-        if (loc == null) {
-            desc.text = "Kein Standort"
-            return
-        }
-        val lat = loc.latitude
-        val lon = loc.longitude
-        thread {
-            try {
-                val url = URL(
-                    String.format(
-                        Locale.US,
-                        "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=%.4f&lon=%.4f",
-                        lat, lon
-                    )
-                )
-                val con = url.openConnection() as HttpURLConnection
-                con.setRequestProperty("User-Agent", "MiQuLauncher/0.1 github.com/Miqu84/Launcher_Hu")
-                con.connectTimeout = 10000
-                con.readTimeout = 10000
-                val body = con.inputStream.bufferedReader().use { it.readText() }
-                con.disconnect()
-
-                val series = JSONObject(body).getJSONObject("properties").getJSONArray("timeseries")
-                val first = series.getJSONObject(0).getJSONObject("data")
-                val now = first.getJSONObject("instant").getJSONObject("details")
-                    .getDouble("air_temperature")
-                val symbol = first.optJSONObject("next_1_hours")
-                    ?.optJSONObject("summary")
-                    ?.optString("symbol_code") ?: ""
-
-                val rows = ArrayList<Pair<String, Double>>()
-                for (i in 1..3) {
-                    if (i >= series.length()) break
-                    val e = series.getJSONObject(i)
-                    val t = e.getJSONObject("data").getJSONObject("instant")
-                        .getJSONObject("details").getDouble("air_temperature")
-                    rows.add(Pair(e.getString("time"), t))
-                }
-                handler.post { show(now, symbol, rows) }
-            } catch (e: Exception) {
-                handler.post { desc.text = "Wetter offline" }
-            }
-        }
-    }
-
-    private fun show(now: Double, symbol: String, rows: List<Pair<String, Double>>) {
-        temp.text = "${now.roundToInt()}°"
-        desc.text = describe(symbol)
-        hours.removeAllViews()
-        for ((time, t) in rows) {
-            val col = LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                addView(ctx.label(formatHour(time), 13f, Colors.WHITE_70))
-                addView(ctx.label("${t.roundToInt()}°", 16f, bold = true))
-            }
-            hours.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
-        }
-    }
-
-    private fun formatHour(iso: String): String {
-        try {
-            val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
-            parser.timeZone = TimeZone.getTimeZone("UTC")
-            val date = parser.parse(iso) ?: return iso
-            return SimpleDateFormat("HH:mm", Locale.GERMANY).format(date)
-        } catch (e: Exception) {
-            return iso
-        }
-    }
-
-    private fun describe(symbol: String): String = when {
-        symbol.isEmpty() -> ""
-        symbol.startsWith("clearsky") -> "Klar"
-        symbol.startsWith("fair") -> "Heiter"
-        symbol.startsWith("partlycloudy") -> "Teils bewölkt"
-        symbol.startsWith("cloudy") -> "Bewölkt"
-        symbol.contains("thunder") -> "Gewitter"
-        symbol.contains("sleet") -> "Schneeregen"
-        symbol.contains("snow") -> "Schnee"
-        symbol.contains("rain") -> "Regen"
-        symbol.startsWith("fog") -> "Nebel"
-        else -> symbol
     }
 }
 
@@ -408,11 +238,11 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         scaleType = ImageView.ScaleType.CENTER_CROP
         alpha = 0.55f
     }
-    private val title = ctx.label("Keine Wiedergabe", 20f, bold = true).apply {
+    private val title = ctx.label("Keine Wiedergabe", 20f, Color.WHITE, true).apply {
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
     }
-    private val artist = ctx.label("", 15f, Colors.WHITE_70).apply {
+    private val artist = ctx.label("", 15f, Colors.ON_TILE_70).apply {
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
     }
@@ -439,7 +269,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         MediaSessionManager.OnActiveSessionsChangedListener { list -> pick(list) }
 
     override val view: View = FrameLayout(ctx).apply {
-        background = roundedBg(Colors.TILE, ctx.dp(28).toFloat())
+        background = roundedBg(0xFF18222B.toInt(), ctx.tileRadius())
         clipToOutline = true
         addView(art, FrameLayout.LayoutParams(MATCH, MATCH))
         addView(View(ctx).apply { setBackgroundColor(0x99000000.toInt()) },
@@ -512,8 +342,8 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         val c = controller
         val md = c?.metadata
         if (c == null || md == null) {
-            title.text = "Keine Wiedergabe"
-            artist.text = if (accessMissing) "Tippen: Benachrichtigungszugriff erlauben" else ""
+            title.text = tr("Keine Wiedergabe")
+            artist.text = if (accessMissing) tr("Tippen: Benachrichtigungszugriff erlauben") else ""
             art.setImageDrawable(null)
             play.setImageResource(android.R.drawable.ic_media_play)
             return

@@ -1,0 +1,469 @@
+package de.miqu.launcher
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.location.Location
+import android.location.LocationManager
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.concurrent.thread
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** Wetterlage, unabhängig vom Anbieter */
+enum class Wx { CLEAR, PARTLY, CLOUDY, FOG, RAIN, SNOW, SLEET, THUNDER }
+
+/** Kostenlose Wetteranbieter ohne Schlüssel */
+object WeatherProviders {
+    val IDS = listOf("metno", "openmeteo", "brightsky")
+
+    fun name(id: String): String = when (id) {
+        "openmeteo" -> "Open-Meteo"
+        "brightsky" -> "Bright Sky (DWD)"
+        else -> "MET Norway"
+    }
+}
+
+/** Gezeichnetes Wettersymbol: Sonne, Mond, Wolken, Regen, Schnee, Gewitter, Nebel. */
+class WeatherIcon(ctx: Context) : View(ctx) {
+    var wx: Wx = Wx.CLEAR
+        set(v) {
+            field = v
+            invalidate()
+        }
+    var night: Boolean = false
+        set(v) {
+            field = v
+            invalidate()
+        }
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private fun sun(c: Canvas, cx: Float, cy: Float, r: Float) {
+        paint.style = Paint.Style.FILL
+        paint.color = 0xFFFFC93C.toInt()
+        c.drawCircle(cx, cy, r, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeWidth = r * 0.24f
+        for (i in 0 until 8) {
+            val a = Math.toRadians(i * 45.0)
+            val x1 = cx + (cos(a) * r * 1.4f).toFloat()
+            val y1 = cy + (sin(a) * r * 1.4f).toFloat()
+            val x2 = cx + (cos(a) * r * 1.85f).toFloat()
+            val y2 = cy + (sin(a) * r * 1.85f).toFloat()
+            c.drawLine(x1, y1, x2, y2, paint)
+        }
+    }
+
+    private fun moon(c: Canvas, cx: Float, cy: Float, r: Float) {
+        val outer = Path()
+        outer.addCircle(cx, cy, r, Path.Direction.CW)
+        val cut = Path()
+        cut.addCircle(cx + r * 0.55f, cy - r * 0.3f, r * 0.85f, Path.Direction.CW)
+        outer.op(cut, Path.Op.DIFFERENCE)
+        paint.style = Paint.Style.FILL
+        paint.color = 0xFFF4F1D0.toInt()
+        c.drawPath(outer, paint)
+    }
+
+    private fun cloud(c: Canvas, cx: Float, cy: Float, w: Float, color: Int) {
+        paint.style = Paint.Style.FILL
+        paint.color = color
+        c.drawCircle(cx - 0.18f * w, cy + 0.02f * w, 0.2f * w, paint)
+        c.drawCircle(cx + 0.06f * w, cy - 0.08f * w, 0.27f * w, paint)
+        c.drawCircle(cx + 0.28f * w, cy + 0.06f * w, 0.17f * w, paint)
+        c.drawRoundRect(RectF(cx - 0.5f * w, cy, cx + 0.5f * w, cy + 0.28f * w), 0.14f * w, 0.14f * w, paint)
+    }
+
+    private fun drops(c: Canvas, cx: Float, y: Float, w: Float) {
+        paint.style = Paint.Style.STROKE
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeWidth = w * 0.055f
+        paint.color = 0xFF8EC9FF.toInt()
+        for (dx in floatArrayOf(-0.2f, 0f, 0.2f)) {
+            val x = cx + dx * w
+            c.drawLine(x, y, x - 0.06f * w, y + 0.2f * w, paint)
+        }
+    }
+
+    private fun flakes(c: Canvas, cx: Float, y: Float, w: Float) {
+        paint.style = Paint.Style.FILL
+        paint.color = 0xFFFFFFFF.toInt()
+        c.drawCircle(cx - 0.2f * w, y + 0.05f * w, 0.04f * w, paint)
+        c.drawCircle(cx, y + 0.17f * w, 0.04f * w, paint)
+        c.drawCircle(cx + 0.2f * w, y + 0.05f * w, 0.04f * w, paint)
+    }
+
+    private fun bolt(c: Canvas, cx: Float, y: Float, w: Float) {
+        val p = Path()
+        p.moveTo(cx + 0.05f * w, y)
+        p.lineTo(cx - 0.07f * w, y + 0.2f * w)
+        p.lineTo(cx, y + 0.2f * w)
+        p.lineTo(cx - 0.06f * w, y + 0.4f * w)
+        p.lineTo(cx + 0.1f * w, y + 0.14f * w)
+        p.lineTo(cx + 0.02f * w, y + 0.14f * w)
+        p.close()
+        paint.style = Paint.Style.FILL
+        paint.color = 0xFFFFD54F.toInt()
+        c.drawPath(p, paint)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val s = minOf(width, height).toFloat()
+        if (s <= 0f) return
+        val cx = width / 2f
+        val cy = height / 2f
+        val light = 0xFFF2F5F8.toInt()
+        when (wx) {
+            Wx.CLEAR -> if (night) moon(canvas, cx, cy, s * 0.32f) else sun(canvas, cx, cy, s * 0.24f)
+            Wx.PARTLY -> {
+                if (night) moon(canvas, cx - s * 0.12f, cy - s * 0.12f, s * 0.22f)
+                else sun(canvas, cx - s * 0.14f, cy - s * 0.14f, s * 0.17f)
+                cloud(canvas, cx + s * 0.05f, cy + s * 0.08f, s * 0.7f, light)
+            }
+            Wx.CLOUDY -> {
+                cloud(canvas, cx - s * 0.12f, cy - s * 0.06f, s * 0.5f, 0xFFB8C4D0.toInt())
+                cloud(canvas, cx + s * 0.04f, cy + s * 0.06f, s * 0.72f, light)
+            }
+            Wx.FOG -> {
+                cloud(canvas, cx, cy - s * 0.16f, s * 0.64f, 0xFFD0D8E0.toInt())
+                paint.style = Paint.Style.STROKE
+                paint.strokeCap = Paint.Cap.ROUND
+                paint.strokeWidth = s * 0.05f
+                paint.color = 0xFFE4EAF0.toInt()
+                for (i in 0 until 3) {
+                    val y = cy + s * (0.14f + i * 0.1f)
+                    canvas.drawLine(cx - s * 0.3f, y, cx + s * 0.3f, y, paint)
+                }
+            }
+            Wx.RAIN -> {
+                cloud(canvas, cx, cy - s * 0.2f, s * 0.7f, 0xFFDCE3EA.toInt())
+                drops(canvas, cx, cy + s * 0.2f, s * 0.7f)
+            }
+            Wx.SNOW -> {
+                cloud(canvas, cx, cy - s * 0.2f, s * 0.7f, 0xFFDCE3EA.toInt())
+                flakes(canvas, cx, cy + s * 0.2f, s * 0.7f)
+            }
+            Wx.SLEET -> {
+                cloud(canvas, cx, cy - s * 0.2f, s * 0.7f, 0xFFDCE3EA.toInt())
+                drops(canvas, cx - s * 0.1f, cy + s * 0.2f, s * 0.5f)
+                flakes(canvas, cx + s * 0.14f, cy + s * 0.2f, s * 0.5f)
+            }
+            Wx.THUNDER -> {
+                cloud(canvas, cx, cy - s * 0.22f, s * 0.7f, 0xFFA9B4C2.toInt())
+                bolt(canvas, cx, cy + s * 0.08f, s * 0.7f)
+            }
+        }
+    }
+}
+
+/** Wetterkachel mit Symbol, Temperatur, Vorschau und wählbarem Anbieter. */
+class WeatherTile(ctx: Context) : Tile(ctx) {
+    private class Result(
+        val temp: Double,
+        val wx: Wx,
+        val night: Boolean,
+        val rows: List<Pair<String, Double>>
+    )
+
+    private val prefs = Prefs(ctx)
+    private val temp = ctx.label("–", 40f, Colors.ON_TILE, true)
+    private val desc = ctx.label("Lade…", 18f, Colors.ON_TILE)
+    private val icon = WeatherIcon(ctx)
+    private val hours = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+    private val credit = ctx.label(WeatherProviders.name(prefs.weatherProvider), 11f, Colors.ON_TILE_70)
+        .apply { gravity = Gravity.END }
+    private val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val task = object : Runnable {
+        override fun run() {
+            load()
+            handler.postDelayed(this, 30 * 60 * 1000L)
+        }
+    }
+
+    private val root = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        background = gradientBg(0xFF3B8BEB.toInt(), 0xFF1E4FB5.toInt(), ctx.tileRadius())
+        setPadding(ctx.dp(18), ctx.dp(14), ctx.dp(18), ctx.dp(10))
+
+        val top = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            val texts = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(temp)
+                addView(desc)
+            }
+            addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(icon, LinearLayout.LayoutParams(ctx.dp(84), ctx.dp(84)))
+        }
+        addView(top, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        addView(hours, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(6) })
+        addView(credit, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(4) })
+    }
+
+    override val view: View = root
+
+    override fun onStart() {
+        handler.removeCallbacks(task)
+        handler.post(task)
+    }
+
+    override fun onStop() {
+        handler.removeCallbacks(task)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun lastLocation(): Location? {
+        val fine = ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+        val coarse = ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (fine != PackageManager.PERMISSION_GRANTED && coarse != PackageManager.PERMISSION_GRANTED) {
+            return null
+        }
+        return lm.getProviders(true)
+            .mapNotNull {
+                try {
+                    lm.getLastKnownLocation(it)
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            .maxByOrNull { it.time }
+    }
+
+    private fun load() {
+        val loc = lastLocation()
+        if (loc == null) {
+            desc.text = tr("Kein Standort")
+            return
+        }
+        val lat = loc.latitude
+        val lon = loc.longitude
+        val provider = prefs.weatherProvider
+        thread {
+            try {
+                val result = when (provider) {
+                    "openmeteo" -> fetchOpenMeteo(lat, lon)
+                    "brightsky" -> fetchBrightSky(lat, lon)
+                    else -> fetchMetNo(lat, lon)
+                }
+                handler.post { show(result) }
+            } catch (e: Exception) {
+                handler.post { desc.text = tr("Wetter offline") }
+            }
+        }
+    }
+
+    private fun httpGet(url: String): String {
+        val con = URL(url).openConnection() as HttpURLConnection
+        con.setRequestProperty("User-Agent", "MiQuLauncher/0.1 github.com/Miqu84/Launcher_Hu")
+        con.connectTimeout = 10000
+        con.readTimeout = 10000
+        try {
+            return con.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            con.disconnect()
+        }
+    }
+
+    // ------------------------------------------------------------ Anbieter
+
+    private fun fetchMetNo(lat: Double, lon: Double): Result {
+        val body = httpGet(
+            String.format(
+                Locale.US,
+                "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=%.4f&lon=%.4f",
+                lat, lon
+            )
+        )
+        val series = JSONObject(body).getJSONObject("properties").getJSONArray("timeseries")
+        val first = series.getJSONObject(0).getJSONObject("data")
+        val now = first.getJSONObject("instant").getJSONObject("details").getDouble("air_temperature")
+        val symbol = first.optJSONObject("next_1_hours")?.optJSONObject("summary")
+            ?.optString("symbol_code") ?: ""
+        val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+        parser.timeZone = TimeZone.getTimeZone("UTC")
+        val out = SimpleDateFormat("HH:mm", I18n.locale())
+        val rows = ArrayList<Pair<String, Double>>()
+        for (i in 1..3) {
+            if (i >= series.length()) break
+            val e = series.getJSONObject(i)
+            val t = e.getJSONObject("data").getJSONObject("instant")
+                .getJSONObject("details").getDouble("air_temperature")
+            val time = e.getString("time")
+            val label = try {
+                out.format(parser.parse(time)!!)
+            } catch (x: Exception) {
+                time
+            }
+            rows.add(Pair(label, t))
+        }
+        val wx = when {
+            symbol.contains("thunder") -> Wx.THUNDER
+            symbol.contains("sleet") -> Wx.SLEET
+            symbol.contains("snow") -> Wx.SNOW
+            symbol.contains("rain") || symbol.contains("drizzle") || symbol.contains("shower") -> Wx.RAIN
+            symbol.startsWith("fog") -> Wx.FOG
+            symbol.startsWith("partlycloudy") -> Wx.PARTLY
+            symbol.startsWith("cloudy") -> Wx.CLOUDY
+            else -> Wx.CLEAR
+        }
+        return Result(now, wx, symbol.endsWith("_night"), rows)
+    }
+
+    private fun fetchOpenMeteo(lat: Double, lon: Double): Result {
+        val body = httpGet(
+            String.format(
+                Locale.US,
+                "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" +
+                    "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m" +
+                    "&forecast_days=2&timezone=auto",
+                lat, lon
+            )
+        )
+        val json = JSONObject(body)
+        val cur = json.getJSONObject("current")
+        val code = cur.getInt("weather_code")
+        val curTime = cur.getString("time")
+        val times = json.getJSONObject("hourly").getJSONArray("time")
+        val temps = json.getJSONObject("hourly").getJSONArray("temperature_2m")
+        val rows = ArrayList<Pair<String, Double>>()
+        for (i in 0 until times.length()) {
+            val t = times.getString(i)
+            if (t > curTime && rows.size < 3) {
+                rows.add(Pair(t.substring(11, 16), temps.getDouble(i)))
+            }
+        }
+        val wx = when (code) {
+            0, 1 -> Wx.CLEAR
+            2 -> Wx.PARTLY
+            3 -> Wx.CLOUDY
+            45, 48 -> Wx.FOG
+            66, 67 -> Wx.SLEET
+            in 51..65, in 80..82 -> Wx.RAIN
+            in 71..77, 85, 86 -> Wx.SNOW
+            in 95..99 -> Wx.THUNDER
+            else -> Wx.CLOUDY
+        }
+        return Result(cur.getDouble("temperature_2m"), wx, cur.optInt("is_day", 1) == 0, rows)
+    }
+
+    private fun fetchBrightSky(lat: Double, lon: Double): Result {
+        val curBody = httpGet(
+            String.format(Locale.US, "https://api.brightsky.dev/current_weather?lat=%.4f&lon=%.4f", lat, lon)
+        )
+        val w = JSONObject(curBody).getJSONObject("weather")
+        val icon = w.optString("icon", "")
+        val cond = w.optString("condition", "")
+
+        val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        dayFmt.timeZone = TimeZone.getTimeZone("UTC")
+        val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+        val today = dayFmt.format(cal.time)
+        cal.add(Calendar.DAY_OF_MONTH, 1)
+        val tomorrow = dayFmt.format(cal.time)
+        val rows = ArrayList<Pair<String, Double>>()
+        try {
+            val fBody = httpGet(
+                String.format(
+                    Locale.US,
+                    "https://api.brightsky.dev/weather?lat=%.4f&lon=%.4f&date=%s&last_date=%s",
+                    lat, lon, today, tomorrow
+                )
+            )
+            val list = JSONObject(fBody).getJSONArray("weather")
+            val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US)
+            val out = SimpleDateFormat("HH:mm", I18n.locale())
+            val nowMs = System.currentTimeMillis()
+            for (i in 0 until list.length()) {
+                if (rows.size >= 3) break
+                val e = list.getJSONObject(i)
+                val d = parser.parse(e.getString("timestamp")) ?: continue
+                if (d.time > nowMs && !e.isNull("temperature")) {
+                    rows.add(Pair(out.format(d), e.getDouble("temperature")))
+                }
+            }
+        } catch (e: Exception) {
+            // Vorschau ist optional
+        }
+        val key = if (icon.isNotEmpty()) icon else cond
+        val wx = when {
+            key.contains("thunder") -> Wx.THUNDER
+            key.contains("sleet") || key.contains("hail") -> Wx.SLEET
+            key.contains("snow") -> Wx.SNOW
+            key.contains("rain") -> Wx.RAIN
+            key.contains("fog") -> Wx.FOG
+            key.contains("partly") -> Wx.PARTLY
+            key.contains("cloud") || key.contains("wind") -> Wx.CLOUDY
+            else -> Wx.CLEAR
+        }
+        return Result(w.getDouble("temperature"), wx, icon.endsWith("night"), rows)
+    }
+
+    // ------------------------------------------------------------ Anzeige
+
+    private fun show(r: Result) {
+        temp.text = "${r.temp.roundToInt()}°"
+        desc.text = tr(describe(r.wx))
+        icon.night = r.night
+        icon.wx = r.wx
+        root.background = gradientBg(colors(r.wx, r.night).first, colors(r.wx, r.night).second, ctx.tileRadius())
+        hours.removeAllViews()
+        for ((time, t) in r.rows) {
+            val col = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                addView(ctx.label(time, 13f, Colors.ON_TILE_70))
+                addView(ctx.label("${t.roundToInt()}°", 16f, Colors.ON_TILE, true))
+            }
+            hours.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+        }
+    }
+
+    private fun describe(wx: Wx): String = when (wx) {
+        Wx.CLEAR -> "Klar"
+        Wx.PARTLY -> "Teils bewölkt"
+        Wx.CLOUDY -> "Bewölkt"
+        Wx.FOG -> "Nebel"
+        Wx.RAIN -> "Regen"
+        Wx.SNOW -> "Schnee"
+        Wx.SLEET -> "Schneeregen"
+        Wx.THUNDER -> "Gewitter"
+    }
+
+    private fun colors(wx: Wx, night: Boolean): Pair<Int, Int> {
+        if (night && (wx == Wx.CLEAR || wx == Wx.PARTLY)) {
+            return Pair(0xFF1A2447.toInt(), 0xFF0B1230.toInt())
+        }
+        return when (wx) {
+            Wx.CLEAR -> Pair(0xFF3B8BEB.toInt(), 0xFF1E4FB5.toInt())
+            Wx.PARTLY -> Pair(0xFF4A86C8.toInt(), 0xFF2C5A94.toInt())
+            Wx.CLOUDY -> Pair(0xFF6B7C8F.toInt(), 0xFF46566A.toInt())
+            Wx.FOG -> Pair(0xFF7A8794.toInt(), 0xFF55616E.toInt())
+            Wx.RAIN -> Pair(0xFF3E5C7A.toInt(), 0xFF1F3347.toInt())
+            Wx.SNOW -> Pair(0xFF8FA6BF.toInt(), 0xFF5C7390.toInt())
+            Wx.SLEET -> Pair(0xFF71879F.toInt(), 0xFF445A73.toInt())
+            Wx.THUNDER -> Pair(0xFF3A3A5C.toInt(), 0xFF1A1A33.toInt())
+        }
+    }
+}

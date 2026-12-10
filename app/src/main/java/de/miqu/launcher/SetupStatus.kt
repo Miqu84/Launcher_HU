@@ -45,7 +45,7 @@ fun Context.openSafely(intent: Intent) {
         startActivity(intent)
     } catch (e: Exception) {
         Toast.makeText(
-            this, "Diese Einstellung ist auf dieser Head Unit nicht erreichbar",
+            this, tr("Diese Einstellung ist auf dieser Head Unit nicht erreichbar"),
             Toast.LENGTH_LONG
         ).show()
     }

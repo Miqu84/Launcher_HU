@@ -1,0 +1,526 @@
+package de.miqu.launcher
+
+/** Übersetzungen: deutscher Originaltext -> (Englisch, Spanisch). */
+object Dict {
+    val map: Map<String, Pair<String, String>> = HashMap<String, Pair<String, String>>().also { m ->
+        fun e(de: String, en: String, es: String) {
+            m[de] = Pair(en, es)
+        }
+        e("Große Kachel links",
+          "Large tile on the left",
+          "Mosaico grande a la izquierda")
+        e("Große Kachel rechts",
+          "Large tile on the right",
+          "Mosaico grande a la derecha")
+        e("Große Kachel in der Mitte",
+          "Large tile in the middle",
+          "Mosaico grande en el centro")
+        e("aktiv",
+          "active",
+          "activo")
+        e("Anordnung ändern",
+          "Change layout",
+          "Cambiar disposición")
+        e("Kachel wählen",
+          "Choose tile",
+          "Elegir mosaico")
+        e("Navi konnte nicht gestartet werden",
+          "Navigation could not be started",
+          "No se pudo iniciar la navegación")
+        e("Navigations-App wählen",
+          "Choose navigation app",
+          "Elegir app de navegación")
+        e("Musik-App wählen",
+          "Choose music app",
+          "Elegir app de música")
+        e("Favorit hinzufügen",
+          "Add favorite",
+          "Añadir favorito")
+        e("Aus dem Dock entfernen?",
+          "Remove from dock?",
+          "¿Quitar del dock?")
+        e("Entfernen",
+          "Remove",
+          "Quitar")
+        e("Abbrechen",
+          "Cancel",
+          "Cancelar")
+        e("Alle Apps",
+          "All apps",
+          "Todas las apps")
+        e("App-Info öffnen",
+          "Open app info",
+          "Abrir info de la app")
+        e("Aus der Übersicht verstecken",
+          "Hide from overview",
+          "Ocultar de la vista general")
+        e("Zurück zur Übersicht",
+          "Back to overview",
+          "Volver a la vista general")
+        e("Versteckte Apps",
+          "Hidden apps",
+          "Apps ocultas")
+        e("Es sind keine Apps versteckt. In der App-Übersicht lange auf eine App tippen, um sie zu verstecken.",
+          "No apps are hidden. Long-press an app in the app overview to hide it.",
+          "No hay apps ocultas. Mantén pulsada una app en la vista general para ocultarla.")
+        e("Versteckte Apps: Tippen zum Einblenden",
+          "Hidden apps: tap to show again",
+          "Apps ocultas: toca para mostrar")
+        e("Keine Bilderauswahl gefunden",
+          "No image picker found",
+          "No se encontró selector de imágenes")
+        e("Bild konnte nicht geladen werden",
+          "Image could not be loaded",
+          "No se pudo cargar la imagen")
+        e("Aktiv",
+          "Active",
+          "Activo")
+        e("Noch nicht aktiv",
+          "Not active yet",
+          "Aún no activo")
+        e("Bedienungshilfe",
+          "Accessibility",
+          "Accesibilidad")
+        e("Bedienungshilfe-Einstellungen öffnen",
+          "Open accessibility settings",
+          "Abrir ajustes de accesibilidad")
+        e("App-Info öffnen (eingeschränkte Einstellungen)",
+          "Open app info (restricted settings)",
+          "Abrir info de la app (ajustes restringidos)")
+        e("Schalte „MiQu Launcher“ in der Liste ein. Ist der Schalter grau, wähle in der App-Info über die drei Punkte „Eingeschränkte Einstellungen zulassen“. Der Dienst liest nur, welche App in welchem Fenster läuft, und verschiebt das Navi-Fenster.",
+          "Switch on “MiQu Launcher” in the list. If the switch is greyed out, open the app info, tap the three dots and choose “Allow restricted settings”. The service only reads which app is in which window and moves the navigation window.",
+          "Activa «MiQu Launcher» en la lista. Si el interruptor está en gris, abre la info de la app, toca los tres puntos y elige «Permitir ajustes restringidos». El servicio solo lee qué app está en qué ventana y mueve la ventana de navegación.")
+        e("Entwickleroptionen nicht direkt erreichbar. Hier mehrmals auf die Build-Nummer tippen.",
+          "Developer options are not directly reachable. Tap the build number here several times.",
+          "No se puede acceder directamente a las opciones de desarrollador. Toca varias veces el número de compilación aquí.")
+        e("Nicht erreichbar",
+          "Not reachable",
+          "No accesible")
+        e("Die Systemeinstellungen dieser Head Unit lassen den direkten Aufruf nicht zu.",
+          "This head unit's system settings do not allow direct access.",
+          "Los ajustes del sistema de esta unidad no permiten el acceso directo.")
+        e("Freeform wurde aktiviert. Bitte die Head Unit jetzt neu starten.",
+          "Freeform was enabled. Please restart the head unit now.",
+          "Freeform se activó. Reinicia ahora la unidad.")
+        e("Berechtigung fehlt",
+          "Permission missing",
+          "Falta el permiso")
+        e("Einmalig dieses Recht per ADB vom PC vergeben:\n\nadb shell pm grant de.miqu.launcher android.permission.WRITE_SECURE_SETTINGS\n\nDanach diesen Menüpunkt noch einmal wählen.",
+          "Grant this permission once via ADB from a PC:\n\nadb shell pm grant de.miqu.launcher android.permission.WRITE_SECURE_SETTINGS\n\nThen choose this menu item again.",
+          "Concede este permiso una vez por ADB desde un PC:\n\nadb shell pm grant de.miqu.launcher android.permission.WRITE_SECURE_SETTINGS\n\nDespués elige de nuevo esta opción.")
+        e("Protokoll kopiert",
+          "Log copied",
+          "Registro copiado")
+        e("Protokoll teilen",
+          "Share log",
+          "Compartir registro")
+        e("Kein Teilen-Ziel gefunden, Protokoll wurde kopiert",
+          "No share target found, log was copied",
+          "No hay destino para compartir, el registro se copió")
+        e("Protokoll",
+          "Log",
+          "Registro")
+        e("Einrichtung",
+          "Setup",
+          "Configuración")
+        e("Startbildschirm",
+          "Home screen",
+          "Pantalla de inicio")
+        e("Darstellung",
+          "Appearance",
+          "Apariencia")
+        e("Hintergründe",
+          "Backgrounds",
+          "Fondos")
+        e("Uhr & Wetter",
+          "Clock & weather",
+          "Reloj y tiempo")
+        e("Apps",
+          "Apps",
+          "Apps")
+        e("Navi-Fenster",
+          "Navigation window",
+          "Ventana de navegación")
+        e("Hilfe",
+          "Help",
+          "Ayuda")
+        e("Einstellungen",
+          "Settings",
+          "Ajustes")
+        e("Einrichtungs-Assistent starten",
+          "Start setup assistant",
+          "Iniciar asistente de configuración")
+        e("Führt Schritt für Schritt durch alle Rechte und Hilfen",
+          "Guides you step by step through all permissions and helpers",
+          "Te guía paso a paso por todos los permisos y ayudas")
+        e("Status",
+          "Status",
+          "Estado")
+        e("Standard-Startbildschirm",
+          "Default home screen",
+          "Pantalla de inicio predeterminada")
+        e("Nicht aktiv, tippen zum Auswählen",
+          "Not active, tap to choose",
+          "No activo, toca para elegir")
+        e("Standort",
+          "Location",
+          "Ubicación")
+        e("Erlaubt",
+          "Allowed",
+          "Permitido")
+        e("Nicht erlaubt, tippen zum Erlauben",
+          "Not allowed, tap to allow",
+          "No permitido, toca para permitir")
+        e("Benachrichtigungszugriff (Musik-Kachel)",
+          "Notification access (music tile)",
+          "Acceso a notificaciones (mosaico de música)")
+        e("Nicht aktiv, tippen zum Einschalten",
+          "Not active, tap to switch on",
+          "No activo, toca para activar")
+        e("Bedienungshilfe (Navi-Fenster ausrichten)",
+          "Accessibility (align navigation window)",
+          "Accesibilidad (alinear ventana de navegación)")
+        e("Freeform-Fenster (für schwebendes Navi-Fenster)",
+          "Freeform windows (for floating navigation window)",
+          "Ventanas flotantes (para la ventana de navegación flotante)")
+        e("An",
+          "On",
+          "Activado")
+        e("Aus, nur für das Navi-Fenster nötig",
+          "Off, only needed for the navigation window",
+          "Desactivado, solo necesario para la ventana de navegación")
+        e("Tipp: Lange auf eine Kachel tippen, um sie zu tauschen.",
+          "Tip: Long-press a tile to swap it.",
+          "Consejo: mantén pulsado un mosaico para cambiarlo.")
+        e("Kacheln",
+          "Tiles",
+          "Mosaicos")
+        e("Große Kachel",
+          "Large tile",
+          "Mosaico grande")
+        e("Kachel %d",
+          "Tile %d",
+          "Mosaico %d")
+        e("Eigenes Bild wählen",
+          "Choose your own image",
+          "Elegir imagen propia")
+        e("Aktiv, tippen zum Ändern",
+          "Active, tap to change",
+          "Activo, toca para cambiar")
+        e("Aus Galerie oder Dateien",
+          "From gallery or files",
+          "De la galería o archivos")
+        e("Zuletzt gewähltes Bild wieder nutzen",
+          "Use last chosen image again",
+          "Usar de nuevo la última imagen")
+        e("Die mitgelieferten Hintergründe sind selbst erzeugte Farbverläufe und frei von Lizenzen. Eigene Bilder bleiben auf diesem Gerät.",
+          "The included backgrounds are self-made patterns and gradients and free of licenses. Your own images stay on this device.",
+          "Los fondos incluidos son patrones y degradados propios, libres de licencias. Tus imágenes se quedan en este dispositivo.")
+        e("Dunkel",
+          "Dark",
+          "Oscuro")
+        e("Hell",
+          "Light",
+          "Claro")
+        e("Automatisch (System)",
+          "Automatic (system)",
+          "Automático (sistema)")
+        e("Nach Uhrzeit (Tag/Nacht)",
+          "By time of day (day/night)",
+          "Según la hora (día/noche)")
+        e("Design",
+          "Theme",
+          "Tema")
+        e("Nach Uhrzeit: hell von 7 bis 19 Uhr, sonst dunkel. Automatisch folgt dem Design des Systems.",
+          "By time of day: light from 7 am to 7 pm, otherwise dark. Automatic follows the system theme.",
+          "Según la hora: claro de 7 a 19 h, si no oscuro. Automático sigue el tema del sistema.")
+        e("Sprache",
+          "Language",
+          "Idioma")
+        e("Vollbildmodus",
+          "Fullscreen mode",
+          "Modo pantalla completa")
+        e("Statusleiste ausblenden",
+          "Hide the status bar",
+          "Ocultar la barra de estado")
+        e("Uhr",
+          "Clock",
+          "Reloj")
+        e("Digital",
+          "Digital",
+          "Digital")
+        e("Analog",
+          "Analog",
+          "Analógico")
+        e("Anzeige",
+          "Display",
+          "Visualización")
+        e("Kein Datum",
+          "No date",
+          "Sin fecha")
+        e("Datumsformat",
+          "Date format",
+          "Formato de fecha")
+        e("24-Stunden-Anzeige",
+          "24-hour display",
+          "Formato de 24 horas")
+        e("Gilt für die digitale Uhr",
+          "Applies to the digital clock",
+          "Vale para el reloj digital")
+        e("Wetter",
+          "Weather",
+          "Tiempo")
+        e("Wetteranbieter",
+          "Weather provider",
+          "Proveedor del tiempo")
+        e("Alle Anbieter sind kostenlos und brauchen keinen Schlüssel. Bright Sky nutzt Daten des Deutschen Wetterdienstes.",
+          "All providers are free and need no key. Bright Sky uses data from the German Weather Service.",
+          "Todos los proveedores son gratuitos y no necesitan clave. Bright Sky usa datos del Servicio Meteorológico Alemán.")
+        e("Navigation",
+          "Navigation",
+          "Navegación")
+        e("Musik",
+          "Music",
+          "Música")
+        e("Keine",
+          "None",
+          "Ninguna")
+        e("Tipp: In der App-Übersicht lange auf eine App tippen, um sie zu verstecken oder die App-Info zu öffnen.",
+          "Tip: Long-press an app in the app overview to hide it or open its app info.",
+          "Consejo: mantén pulsada una app en la vista general para ocultarla o abrir su info.")
+        e("%d versteckt, tippen zum Einblenden",
+          "%d hidden, tap to show",
+          "%d ocultas, toca para mostrar")
+        e("%s versteckt",
+          "%s hidden",
+          "%s oculta")
+        e("%s wird wieder angezeigt",
+          "%s is shown again",
+          "%s se muestra de nuevo")
+        e("Fenster ausrichten",
+          "Align window",
+          "Alinear ventana")
+        e("Die Bedienungshilfe schiebt das Navi-Fenster auf die Kachel",
+          "Accessibility moves the navigation window onto the tile",
+          "Accesibilidad mueve la ventana de navegación al mosaico")
+        e("Automatisch starten",
+          "Start automatically",
+          "Iniciar automáticamente")
+        e("Navi-Fenster beim Öffnen des Launchers starten (nur mit Freeform)",
+          "Start the navigation window when the launcher opens (Freeform only)",
+          "Iniciar la ventana de navegación al abrir el launcher (solo con Freeform)")
+        e("Freeform aktivieren",
+          "Enable Freeform",
+          "Activar Freeform")
+        e("Braucht einmalig ein ADB-Recht",
+          "Needs a one-time ADB permission",
+          "Necesita un permiso ADB una sola vez")
+        e("Freeform-Status anzeigen",
+          "Show Freeform status",
+          "Mostrar estado de Freeform")
+        e("Entwickleroptionen öffnen",
+          "Open developer options",
+          "Abrir opciones de desarrollador")
+        e("Diagnose an den Entwickler schicken",
+          "Send diagnostics to the developer",
+          "Enviar diagnóstico al desarrollador")
+        e("Protokoll kopieren",
+          "Copy log",
+          "Copiar registro")
+        e("Protokoll anzeigen",
+          "Show log",
+          "Mostrar registro")
+        e("Info",
+          "Info",
+          "Info")
+        e("Willkommen",
+          "Welcome",
+          "Bienvenido")
+        e("In wenigen Schritten richtest du alle Rechte und Hilfen ein. Alles geht ohne Root. Jeden Schritt kannst du überspringen und später unter Einstellungen > Einrichtung nachholen.",
+          "In a few steps you set up all permissions and helpers. Everything works without root. You can skip any step and catch up later under Settings > Setup.",
+          "En pocos pasos configuras todos los permisos y ayudas. Todo funciona sin root. Puedes omitir cualquier paso y completarlo luego en Ajustes > Configuración.")
+        e("Damit die Home-Taste den MiQu Launcher öffnet, wähle ihn als Startbildschirm und dann „Immer“.",
+          "So the Home button opens MiQu Launcher, choose it as the home screen and then “Always”.",
+          "Para que el botón Inicio abra MiQu Launcher, elígelo como pantalla de inicio y luego «Siempre».")
+        e("Startbildschirm wählen",
+          "Choose home screen",
+          "Elegir pantalla de inicio")
+        e("Für den Tacho (km/h), die eingebaute Karte und das Wetter.",
+          "For the speedometer (km/h), the built-in map and the weather.",
+          "Para el velocímetro (km/h), el mapa integrado y el tiempo.")
+        e("Standort erlauben",
+          "Allow location",
+          "Permitir ubicación")
+        e("App-Info öffnen (falls nichts passiert)",
+          "Open app info (if nothing happens)",
+          "Abrir info de la app (si no pasa nada)")
+        e("Benachrichtigungszugriff",
+          "Notification access",
+          "Acceso a notificaciones")
+        e("Damit die Musik-Kachel Titel, Cover und Tasten der laufenden Musik-App zeigt. Schalte „MiQu Launcher“ ein. Ist der Schalter grau: In der App-Info oben rechts die drei Punkte öffnen, „Eingeschränkte Einstellungen zulassen“ wählen und dann zurückgehen.",
+          "So the music tile shows title, cover and buttons of the running music app. Switch on “MiQu Launcher”. If the switch is greyed out: in the app info open the three dots at the top right, choose “Allow restricted settings” and go back.",
+          "Para que el mosaico de música muestre título, carátula y botones de la app de música. Activa «MiQu Launcher». Si el interruptor está en gris: en la info de la app abre los tres puntos arriba a la derecha, elige «Permitir ajustes restringidos» y vuelve.")
+        e("Benachrichtigungszugriff öffnen",
+          "Open notification access",
+          "Abrir acceso a notificaciones")
+        e("App-Info öffnen (Eingeschränkte Einstellungen)",
+          "Open app info (restricted settings)",
+          "Abrir info de la app (ajustes restringidos)")
+        e("Damit der Launcher das Navi-Fenster auf die Navi-Kachel schieben kann. Der Dienst liest nur, welche App in welchem Fenster läuft. Schalte „MiQu Launcher“ ein. Ist der Schalter grau, hilft wieder „Eingeschränkte Einstellungen zulassen“ in der App-Info.",
+          "So the launcher can move the navigation window onto the navigation tile. The service only reads which app is in which window. Switch on “MiQu Launcher”. If the switch is greyed out, “Allow restricted settings” in the app info helps again.",
+          "Para que el launcher pueda mover la ventana de navegación al mosaico de navegación. El servicio solo lee qué app está en qué ventana. Activa «MiQu Launcher». Si el interruptor está en gris, vuelve a ayudar «Permitir ajustes restringidos» en la info de la app.")
+        e("Bedienungshilfe öffnen",
+          "Open accessibility",
+          "Abrir accesibilidad")
+        e("Freeform-Fenster (optional)",
+          "Freeform windows (optional)",
+          "Ventanas flotantes (opcional)")
+        e("Damit Maps oder Waze als schwebendes Fenster in der Navi-Kachel läuft, muss Freeform an sein: Entwickleroptionen > „Freiform-Fenster aktivieren“ und „Aktivitätengröße darf immer angepasst werden“, danach neu starten. Ohne Freeform nutzt du die eingebaute Karte, sie läuft ohne all das.",
+          "So Maps or Waze runs as a floating window in the navigation tile, Freeform must be on: Developer options > “Enable freeform windows” and “Force activities to be resizable”, then restart. Without Freeform you use the built-in map, which works without any of this.",
+          "Para que Maps o Waze se ejecute como ventana flotante en el mosaico de navegación, Freeform debe estar activado: Opciones de desarrollador > «Activar ventanas de forma libre» y «Forzar que las actividades sean redimensionables», luego reinicia. Sin Freeform usas el mapa integrado, que funciona sin nada de esto.")
+        e("Navigation und Musik",
+          "Navigation and music",
+          "Navegación y música")
+        e("Wähle deine Navigations-App (Maps, Waze, ...) und deine Musik-App. Ein Tipp auf die Musik-Kachel öffnet dann diese App.",
+          "Choose your navigation app (Maps, Waze, ...) and your music app. Tapping the music tile then opens that app.",
+          "Elige tu app de navegación (Maps, Waze, ...) y tu app de música. Tocar el mosaico de música abre entonces esa app.")
+        e("Fertig",
+          "Done",
+          "Listo")
+        e("Erledigt",
+          "Done",
+          "Hecho")
+        e("Offen",
+          "Open",
+          "Pendiente")
+        e("Alles Offene findest du jederzeit unter Einstellungen > Einrichtung.",
+          "You can find everything still open at any time under Settings > Setup.",
+          "Todo lo pendiente lo encuentras siempre en Ajustes > Configuración.")
+        e("Schritt %1\$d von %2\$d",
+          "Step %1\$d of %2\$d",
+          "Paso %1\$d de %2\$d")
+        e("Noch offen",
+          "Still open",
+          "Aún pendiente")
+        e("Zurück",
+          "Back",
+          "Atrás")
+        e("Überspringen",
+          "Skip",
+          "Omitir")
+        e("Weiter",
+          "Next",
+          "Siguiente")
+        e("Einrichtung beenden",
+          "End setup",
+          "Terminar configuración")
+        e("Karte (eingebaut)",
+          "Map (built-in)",
+          "Mapa (integrado)")
+        e("Navi-Fenster (Freeform)",
+          "Navigation window (Freeform)",
+          "Ventana de navegación (Freeform)")
+        e("Geschwindigkeit",
+          "Speed",
+          "Velocidad")
+        e("Leer",
+          "Empty",
+          "Vacío")
+        e("Lange drücken zum Belegen",
+          "Long-press to assign",
+          "Mantén pulsado para asignar")
+        e("Lange drücken: Navi-App wählen",
+          "Long-press: choose navigation app",
+          "Mantén pulsado: elegir app de navegación")
+        e("Freeform aus: Tippen öffnet die Navi im Vollbild",
+          "Freeform off: tap opens navigation fullscreen",
+          "Freeform desactivado: tocar abre la navegación a pantalla completa")
+        e("Tippen: Karte hier öffnen",
+          "Tap: open map here",
+          "Tocar: abrir mapa aquí")
+        e("GPS-Recht fehlt",
+          "GPS permission missing",
+          "Falta permiso de GPS")
+        e("Kein GPS",
+          "No GPS",
+          "Sin GPS")
+        e("Keine Wiedergabe",
+          "No playback",
+          "Sin reproducción")
+        e("Tippen: Benachrichtigungszugriff erlauben",
+          "Tap: allow notification access",
+          "Tocar: permitir acceso a notificaciones")
+        e("Schließen",
+          "Close",
+          "Cerrar")
+        e("Diese Einstellung ist auf dieser Head Unit nicht erreichbar",
+          "This setting is not reachable on this head unit",
+          "Este ajuste no es accesible en esta unidad")
+        e("Nicht festgelegt, zum Auswählen tippen",
+          "Not set, tap to choose",
+          "Sin definir, toca para elegir")
+        e("Lade…",
+          "Loading…",
+          "Cargando…")
+        e("Kein Standort",
+          "No location",
+          "Sin ubicación")
+        e("Wetter offline",
+          "Weather offline",
+          "Tiempo sin conexión")
+        e("Klar",
+          "Clear",
+          "Despejado")
+        e("Teils bewölkt",
+          "Partly cloudy",
+          "Parcialmente nublado")
+        e("Bewölkt",
+          "Cloudy",
+          "Nublado")
+        e("Nebel",
+          "Fog",
+          "Niebla")
+        e("Regen",
+          "Rain",
+          "Lluvia")
+        e("Schnee",
+          "Snow",
+          "Nieve")
+        e("Schneeregen",
+          "Sleet",
+          "Aguanieve")
+        e("Gewitter",
+          "Thunderstorm",
+          "Tormenta")
+        e("Standard",
+          "Default",
+          "Predeterminado")
+        e("Tiefsee",
+          "Deep sea",
+          "Mar profundo")
+        e("Nordlicht",
+          "Northern lights",
+          "Aurora boreal")
+        e("Dämmerung",
+          "Dusk",
+          "Crepúsculo")
+        e("Glut",
+          "Embers",
+          "Brasas")
+        e("Wald",
+          "Forest",
+          "Bosque")
+        e("Graphit",
+          "Graphite",
+          "Grafito")
+        e("3D Würfel",
+          "3D cubes",
+          "Cubos 3D")
+        e("3D Tunnel",
+          "3D tunnel",
+          "Túnel 3D")
+        e("Carbon",
+          "Carbon",
+          "Carbono")
+    }
+}
