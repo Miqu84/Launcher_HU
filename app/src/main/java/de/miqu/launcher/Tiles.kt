@@ -40,7 +40,8 @@ import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 
 enum class TileType(val id: String, val label: String) {
-    NAVI("navi", "Navigation"),
+    MAP("map", "Karte (eingebaut)"),
+    NAVI("navi", "Navi-Fenster (Freeform)"),
     CLOCK("clock", "Uhr"),
     WEATHER("weather", "Wetter"),
     MEDIA("media", "Musik"),

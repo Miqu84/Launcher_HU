@@ -40,7 +40,7 @@ class Prefs(ctx: Context) {
 
     companion object {
         // Slot 0 = grosse Kachel links, Slot 1-4 = 2x2 rechts
-        val DEFAULT_SLOTS = listOf("navi", "clock", "weather", "media", "speed")
+        val DEFAULT_SLOTS = listOf("map", "clock", "weather", "media", "speed")
         const val SLOT_COUNT = 5
     }
 }

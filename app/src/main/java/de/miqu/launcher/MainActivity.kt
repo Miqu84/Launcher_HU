@@ -158,7 +158,8 @@ class MainActivity : Activity() {
 
     // ------------------------------------------------------------ Kacheln
 
-    private fun createTile(type: TileType): Tile = when (type) {
+    private fun createTile(type: TileType, slot: Int): Tile = when (type) {
+        TileType.MAP -> MapTile(this, { openNavFullscreen() }, { chooseTile(slot) })
         TileType.NAVI -> NaviTile(this, prefs)
         TileType.CLOCK -> ClockTile(this)
         TileType.WEATHER -> WeatherTile(this)
@@ -169,7 +170,7 @@ class MainActivity : Activity() {
 
     private fun bindSlot(i: Int) {
         tiles[i]?.onStop()
-        val tile = createTile(prefs.slot(i))
+        val tile = createTile(prefs.slot(i), i)
         tiles[i] = tile
         val holder = holders[i] ?: return
         holder.removeAllViews()
@@ -257,6 +258,16 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             Toast.makeText(this, "Navi konnte nicht gestartet werden", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    /** Navi-App im Vollbild öffnen (Knopf auf der eingebauten Karte). */
+    private fun openNavFullscreen() {
+        val pkg = prefs.navPackage ?: NavApps.default(this)
+        if (pkg == null) {
+            chooseNavApp()
+            return
+        }
+        launchApp(pkg)
     }
 
     private fun chooseNavApp() {
