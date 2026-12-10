@@ -18,6 +18,8 @@ object Colors {
     val BLUE = 0xFF2E7BFF.toInt()
     val WHITE_70 = 0xB3FFFFFF.toInt()
     val WHITE_20 = 0x33FFFFFF
+    val TILE = 0xCC1C2630.toInt()
+    val DOCK_T = 0xE618222B.toInt()
 }
 
 fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()

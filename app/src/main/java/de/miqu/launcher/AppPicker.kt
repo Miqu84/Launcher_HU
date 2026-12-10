@@ -15,12 +15,13 @@ import android.widget.LinearLayout
 
 data class AppEntry(val label: String, val pkg: String, val icon: Drawable)
 
-fun loadApps(ctx: Context): List<AppEntry> {
+fun loadApps(ctx: Context, includeHidden: Boolean = false): List<AppEntry> {
     val pm = ctx.packageManager
+    val hidden = if (includeHidden) emptySet() else Prefs(ctx).hidden
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     return pm.queryIntentActivities(intent, 0)
         .map { AppEntry(it.loadLabel(pm).toString(), it.activityInfo.packageName, it.loadIcon(pm)) }
-        .filter { it.pkg != ctx.packageName }
+        .filter { it.pkg != ctx.packageName && it.pkg !in hidden }
         .distinctBy { it.pkg }
         .sortedBy { it.label.lowercase() }
 }
@@ -50,8 +51,18 @@ private class AppAdapter(private val ctx: Context, private val apps: List<AppEnt
     }
 }
 
-fun showAppPicker(activity: Activity, title: String, onPick: (AppEntry) -> Unit) {
-    val apps = loadApps(activity)
+/**
+ * Zeigt die Apps als Raster. Mit [onLongPress] öffnet ein langer Tipp statt der Auswahl
+ * ein eigenes Menü (z. B. App-Info, Verstecken).
+ */
+fun showAppPicker(
+    activity: Activity,
+    title: String,
+    source: List<AppEntry>? = null,
+    onLongPress: ((AppEntry) -> Unit)? = null,
+    onPick: (AppEntry) -> Unit
+) {
+    val apps = source ?: loadApps(activity)
     val grid = GridView(activity)
     grid.numColumns = 5
     grid.adapter = AppAdapter(activity, apps)
@@ -59,5 +70,12 @@ fun showAppPicker(activity: Activity, title: String, onPick: (AppEntry) -> Unit)
     grid.setOnItemClickListener { _, _, position, _ ->
         dialog.dismiss()
         onPick(apps[position])
+    }
+    if (onLongPress != null) {
+        grid.setOnItemLongClickListener { _, _, position, _ ->
+            dialog.dismiss()
+            onLongPress(apps[position])
+            true
+        }
     }
 }

@@ -29,7 +29,9 @@ import androidx.core.app.NotificationManagerCompat
 
 class MainActivity : Activity() {
 
-    private lateinit var prefs: Prefs
+    lateinit var prefs: Prefs
+    var settings: SettingsPage? = null
+    var wizard: SetupWizard? = null
     private val handler = Handler(Looper.getMainLooper())
     private val holders = arrayOfNulls<FrameLayout>(Prefs.SLOT_COUNT)
     private val tiles = arrayOfNulls<Tile>(Prefs.SLOT_COUNT)
@@ -46,7 +48,7 @@ class MainActivity : Activity() {
         for (i in 0 until Prefs.SLOT_COUNT) bindSlot(i)
         refreshFavorites()
         Logger.log(this, "Start: Freeform aktiv=" + Freeform.isActive(this))
-        requestLocationIfNeeded()
+        if (prefs.setupDone) requestLocationIfNeeded() else handler.post { showSetup() }
         scheduleNavLaunch(1500)
     }
 
@@ -60,6 +62,12 @@ class MainActivity : Activity() {
         super.onStart()
         started = true
         tiles.forEach { it?.onStart() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        wizard?.refresh()
+        settings?.refresh()
     }
 
     override fun onStop() {
@@ -83,6 +91,8 @@ class MainActivity : Activity() {
             it?.onStop()
             it?.onStart()
         }
+        wizard?.refresh()
+        settings?.refresh()
     }
 
     // ------------------------------------------------------------ Aufbau
@@ -97,7 +107,6 @@ class MainActivity : Activity() {
         val m = dp(12)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Colors.BG)
         }
 
         val content = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -123,7 +132,14 @@ class MainActivity : Activity() {
 
         root.addView(content, lp(MATCH, 0, 1f, m, m, m, 0))
         root.addView(buildDock(), lp(MATCH, dp(84), 0f, m, m, m, m))
-        return root
+
+        val frame = FrameLayout(this)
+        val bg = ImageView(this)
+        bg.scaleType = ImageView.ScaleType.CENTER_CROP
+        bg.setImageDrawable(Backgrounds.drawable(this, prefs))
+        frame.addView(bg, FrameLayout.LayoutParams(MATCH, MATCH))
+        frame.addView(root, FrameLayout.LayoutParams(MATCH, MATCH))
+        return frame
     }
 
     /** Vier kleine Kacheln als 2x2-Block (Slot 1 bis 4). */
@@ -148,7 +164,7 @@ class MainActivity : Activity() {
         return col
     }
 
-    private fun chooseLayout() {
+    fun chooseLayout() {
         val names = listOf(
             "Große Kachel links (wie bisher)",
             "Große Kachel rechts",
@@ -171,6 +187,7 @@ class MainActivity : Activity() {
         refreshFavorites()
         // Ein schwebendes Navi-Fenster muss an die neue Position
         scheduleNavLaunch(800, force = true)
+        settings?.refresh()
     }
 
     private fun makeHolder(i: Int): FrameLayout {
@@ -190,7 +207,7 @@ class MainActivity : Activity() {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = roundedBg(Colors.DOCK, dp(32).toFloat())
+            background = roundedBg(Colors.DOCK_T, dp(32).toFloat())
             setPadding(dp(16), dp(6), dp(16), dp(6))
         }
         bar.addView(dockButton(R.drawable.ic_apps) { showAllApps() })
@@ -246,7 +263,7 @@ class MainActivity : Activity() {
         if (started) tile.onStart()
     }
 
-    private fun chooseTile(i: Int) {
+    fun chooseTile(i: Int) {
         val items = TileType.values().map { type ->
             MenuItemDef(type.label) { applyTile(i, type) }
         }
@@ -266,6 +283,7 @@ class MainActivity : Activity() {
         prefs.setSlot(i, type)
         bindSlot(i)
         if (type == TileType.NAVI) scheduleNavLaunch(800, force = true)
+        settings?.refresh()
     }
 
     // ------------------------------------------------------------ Navi-Fenster
@@ -359,19 +377,22 @@ class MainActivity : Activity() {
         launchApp(pkg)
     }
 
-    private fun chooseNavApp() {
+    fun chooseNavApp() {
         showAppPicker(this, "Navigations-App wählen") { app ->
             prefs.navPackage = app.pkg
             for (i in 0 until Prefs.SLOT_COUNT) {
                 if (prefs.slot(i) == TileType.NAVI) bindSlot(i)
             }
             scheduleNavLaunch(300, force = true)
+            settings?.refresh()
+            wizard?.refresh()
         }
     }
 
-    private fun chooseMediaApp() {
+    fun chooseMediaApp() {
         showAppPicker(this, "Musik-App wählen") { app ->
             prefs.mediaPackage = app.pkg
+            settings?.refresh()
         }
     }
 
@@ -427,43 +448,102 @@ class MainActivity : Activity() {
         )
     }
 
-    private fun showAllApps() {
-        showAppPicker(this, "Alle Apps") { app -> launchApp(app.pkg) }
+    fun showAllApps() {
+        showAppPicker(this, "Alle Apps", onLongPress = { app -> showAppMenu(app) }) { app ->
+            launchApp(app.pkg)
+        }
+    }
+
+    /** Langer Tipp auf eine App in der Übersicht: App-Info oder verstecken. */
+    private fun showAppMenu(app: AppEntry) {
+        showBigMenu(
+            this, app.label,
+            listOf(
+                MenuItemDef("App-Info öffnen", accent = true) { openAppInfo(app.pkg) },
+                MenuItemDef("Aus der Übersicht verstecken") {
+                    prefs.hidden = prefs.hidden + app.pkg
+                    settings?.refresh()
+                    Toast.makeText(this, app.label + " versteckt", Toast.LENGTH_SHORT).show()
+                    showAllApps()
+                },
+                MenuItemDef("Zurück zur Übersicht") { showAllApps() }
+            ),
+            showClose = false
+        )
+    }
+
+    /** Liste der versteckten Apps: Tippen blendet eine App wieder ein. */
+    fun showHiddenApps() {
+        val hiddenApps = loadApps(this, true).filter { it.pkg in prefs.hidden }
+        if (hiddenApps.isEmpty()) {
+            showMessage(
+                this, "Versteckte Apps",
+                "Es sind keine Apps versteckt. In der App-Übersicht lange auf eine App tippen, " +
+                    "um sie zu verstecken."
+            )
+            return
+        }
+        showAppPicker(this, "Versteckte Apps: Tippen zum Einblenden", hiddenApps) { app ->
+            prefs.hidden = prefs.hidden - app.pkg
+            settings?.refresh()
+            Toast.makeText(this, app.label + " wird wieder angezeigt", Toast.LENGTH_SHORT).show()
+            if (hiddenApps.size > 1) showHiddenApps()
+        }
+    }
+
+    /** Baut die Oberfläche mit dem neuen Hintergrund neu auf. */
+    fun applyBackground() {
+        setContentView(buildUi())
+        for (i in 0 until Prefs.SLOT_COUNT) bindSlot(i)
+        refreshFavorites()
+        settings?.refresh()
+    }
+
+    /** Eigenes Bild aus Galerie oder Dateien wählen (ohne Berechtigung). */
+    fun pickBackgroundImage() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        intent.addCategory(Intent.CATEGORY_OPENABLE)
+        intent.type = "image/*"
+        try {
+            startActivityForResult(intent, 42)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Keine Bilderauswahl gefunden", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 42 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            if (Backgrounds.importImage(this, uri)) {
+                prefs.background = Backgrounds.CUSTOM
+                applyBackground()
+            } else {
+                Toast.makeText(this, "Bild konnte nicht geladen werden", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    fun refreshSettings() {
+        settings?.refresh()
+    }
+
+    fun showSetup() {
+        val w = SetupWizard(this)
+        wizard = w
+        w.show()
     }
 
     // ------------------------------------------------------------ Einstellungen
 
-    private fun showSettings() {
-        val items = listOf(
-            MenuItemDef("Anordnung ändern") { chooseLayout() },
-            MenuItemDef("Navi-Fenster ausrichten (Bedienungshilfe): " + if (prefs.a11yPlace) "An" else "Aus") {
-                prefs.a11yPlace = !prefs.a11yPlace
-                showSettings()
-            },
-            MenuItemDef("Bedienungshilfe einschalten") { showA11yHelp() },            MenuItemDef("Navigations-App wählen") { chooseNavApp() },
-            MenuItemDef("Musik-App wählen (für Tipp auf Musik-Kachel)") { chooseMediaApp() },
-            MenuItemDef("Navi-Fenster automatisch starten (nur mit Freeform): " + if (prefs.autoStartNav) "An" else "Aus") {
-                prefs.autoStartNav = !prefs.autoStartNav
-                showSettings()
-            },
-            MenuItemDef("Entwickleroptionen öffnen") { openDeveloperOptions() },
-            MenuItemDef("Freeform aktivieren (nach ADB-Recht)") { enableFreeform() },
-            MenuItemDef("Freeform-Status anzeigen") { showFreeformStatus() },
-            MenuItemDef("Protokoll teilen", accent = true) { shareLog() },
-            MenuItemDef("Protokoll kopieren") { copyLog() },
-            MenuItemDef("Protokoll anzeigen") { showLog() },
-            MenuItemDef("Musik: Benachrichtigungszugriff") {
-                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            },
-            MenuItemDef("Standort-Berechtigung anfordern") { requestLocationIfNeeded() },
-            MenuItemDef("Standard-Launcher wählen") {
-                startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
-            }
-        )
-        showBigMenu(this, "Einstellungen", items)
+    fun showSettings() {
+        val page = SettingsPage(this)
+        settings = page
+        page.show()
     }
 
-    private fun showA11yHelp() {
+    fun showA11yHelp() {
         val status = if (WindowPlacerService.instance != null) "Aktiv. " else "Noch nicht aktiv. "
         showBigMenu(
             this, "Bedienungshilfe",
@@ -487,7 +567,7 @@ class MainActivity : Activity() {
     }
 
     /** Versucht mehrere Wege, die Entwickleroptionen direkt zu oeffnen. */
-    private fun openDeveloperOptions() {
+    fun openDeveloperOptions() {
         val attempts = listOf(
             Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
             Intent().setComponent(
@@ -527,7 +607,7 @@ class MainActivity : Activity() {
         checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) ==
             PackageManager.PERMISSION_GRANTED
 
-    private fun enableFreeform() {
+    fun enableFreeform() {
         try {
             Settings.Global.putInt(contentResolver, "enable_freeform_support", 1)
             Settings.Global.putInt(contentResolver, "force_resizable_activities", 1)
@@ -542,7 +622,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showFreeformStatus() {
+    fun showFreeformStatus() {
         val feature = packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
         val ff = Settings.Global.getInt(contentResolver, "enable_freeform_support", 0)
         val resizable = Settings.Global.getInt(contentResolver, "force_resizable_activities", 0)
@@ -600,13 +680,13 @@ class MainActivity : Activity() {
         return sb.toString()
     }
 
-    private fun copyLog() {
+    fun copyLog() {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("MiQu Launcher Protokoll", buildReport()))
         Toast.makeText(this, "Protokoll kopiert", Toast.LENGTH_SHORT).show()
     }
 
-    private fun shareLog() {
+    fun shareLog() {
         val send = Intent(Intent.ACTION_SEND)
         send.type = "text/plain"
         send.putExtra(Intent.EXTRA_SUBJECT, "MiQu Launcher Protokoll")
@@ -619,11 +699,11 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showLog() {
+    fun showLog() {
         showMessage(this, "Protokoll", buildReport().takeLast(3500))
     }
 
-    private fun requestLocationIfNeeded() {
+    fun requestLocationIfNeeded() {
         val need = arrayOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION

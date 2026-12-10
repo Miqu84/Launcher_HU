@@ -52,6 +52,27 @@ class Prefs(ctx: Context) {
             sp.edit().putString("favs", v.joinToString(",")).apply()
         }
 
+    /** Apps, die in der App-Übersicht nicht erscheinen */
+    var hidden: Set<String>
+        get() = (sp.getString("hidden_apps", "") ?: "").split(",").filter { it.isNotBlank() }.toSet()
+        set(v) {
+            sp.edit().putString("hidden_apps", v.joinToString(",")).apply()
+        }
+
+    /** Einrichtungs-Assistent wurde schon einmal gezeigt */
+    var setupDone: Boolean
+        get() = sp.getBoolean("setup_done", false)
+        set(v) {
+            sp.edit().putBoolean("setup_done", v).apply()
+        }
+
+    /** "custom" oder Nummer eines mitgelieferten Hintergrunds */
+    var background: String
+        get() = sp.getString("background", "0") ?: "0"
+        set(v) {
+            sp.edit().putString("background", v).apply()
+        }
+
     companion object {
         // Slot 0 = grosse Kachel links, Slot 1-4 = 2x2 rechts
         val DEFAULT_SLOTS = listOf("map", "clock", "weather", "media", "speed")

@@ -76,7 +76,7 @@ object Freeform {
 
 class EmptyTile(ctx: Context) : Tile(ctx) {
     override val view: View = FrameLayout(ctx).apply {
-        background = roundedBg(Colors.CARD, ctx.dp(28).toFloat())
+        background = roundedBg(Colors.TILE, ctx.dp(28).toFloat())
         addView(
             ctx.label("Lange drücken zum Belegen", 16f, Colors.WHITE_70).apply {
                 gravity = Gravity.CENTER
@@ -215,7 +215,7 @@ class SpeedTile(ctx: Context) : Tile(ctx) {
     }
 
     override val view: View = FrameLayout(ctx).apply {
-        background = roundedBg(Colors.CARD, ctx.dp(28).toFloat())
+        background = roundedBg(Colors.TILE, ctx.dp(28).toFloat())
         addView(
             gauge,
             FrameLayout.LayoutParams(MATCH, MATCH).apply {
@@ -439,7 +439,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         MediaSessionManager.OnActiveSessionsChangedListener { list -> pick(list) }
 
     override val view: View = FrameLayout(ctx).apply {
-        background = roundedBg(Colors.CARD, ctx.dp(28).toFloat())
+        background = roundedBg(Colors.TILE, ctx.dp(28).toFloat())
         clipToOutline = true
         addView(art, FrameLayout.LayoutParams(MATCH, MATCH))
         addView(View(ctx).apply { setBackgroundColor(0x99000000.toInt()) },
