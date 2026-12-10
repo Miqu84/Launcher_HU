@@ -1,7 +1,6 @@
 package de.miqu.launcher
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
@@ -36,15 +35,16 @@ private class AppAdapter(private val ctx: Context, private val apps: List<AppEnt
         return LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(ctx.dp(6), ctx.dp(8), ctx.dp(6), ctx.dp(8))
+            setPadding(ctx.dp(6), ctx.dp(10), ctx.dp(6), ctx.dp(10))
             addView(
                 ImageView(ctx).apply { setImageDrawable(app.icon) },
-                LinearLayout.LayoutParams(ctx.dp(52), ctx.dp(52))
+                LinearLayout.LayoutParams(ctx.dp(64), ctx.dp(64))
             )
-            addView(ctx.label(app.label, 12f).apply {
+            addView(ctx.label(app.label, 15f).apply {
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER
+                setPadding(0, ctx.dp(4), 0, 0)
             })
         }
     }
@@ -55,15 +55,9 @@ fun showAppPicker(activity: Activity, title: String, onPick: (AppEntry) -> Unit)
     val grid = GridView(activity)
     grid.numColumns = 5
     grid.adapter = AppAdapter(activity, apps)
-    val dialog = AlertDialog.Builder(activity)
-        .setTitle(title)
-        .setView(grid)
-        .setNegativeButton("Abbrechen", null)
-        .create()
+    val dialog = styledDialog(activity, title, grid, 820)
     grid.setOnItemClickListener { _, _, position, _ ->
         dialog.dismiss()
         onPick(apps[position])
     }
-    dialog.show()
-    dialog.window?.setLayout(activity.dp(720), WRAP)
 }

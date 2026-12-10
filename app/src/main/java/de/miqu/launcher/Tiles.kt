@@ -56,8 +56,15 @@ abstract class Tile(protected val ctx: Context) {
     abstract val view: View
     open fun onStart() {}
     open fun onStop() {}
+    open fun onTap() {}
 
     protected fun radius(): Float = ctx.dp(28).toFloat()
+}
+
+object Freeform {
+    fun isActive(ctx: Context): Boolean =
+        ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT) ||
+            Settings.Global.getInt(ctx.contentResolver, "enable_freeform_support", 0) == 1
 }
 
 // ---------------------------------------------------------------- Leer
@@ -103,12 +110,16 @@ class NaviTile(ctx: Context, prefs: Prefs) : Tile(ctx) {
             gravity = Gravity.CENTER
             setPadding(0, ctx.dp(12), 0, ctx.dp(4))
         })
+        val hintText = when {
+            pkg == null -> "Lange drücken: Navi-App wählen"
+            !Freeform.isActive(ctx) -> "Freeform aus: Tippen öffnet die Navi im Vollbild"
+            else -> "Tippen: Karte hier öffnen"
+        }
         addView(
-            ctx.label(
-                if (pkg == null) "Lange drücken: Navi-App wählen" else "Tippen: Karte hier öffnen",
-                14f,
-                Colors.WHITE_70
-            ).apply { gravity = Gravity.CENTER }
+            ctx.label(hintText, 14f, Colors.WHITE_70).apply {
+                gravity = Gravity.CENTER
+                setPadding(ctx.dp(16), 0, ctx.dp(16), 0)
+            }
         )
     }
 }
@@ -174,8 +185,8 @@ class SpeedGauge(ctx: Context) : View(ctx) {
 
 class SpeedTile(ctx: Context) : Tile(ctx) {
     private val gauge = SpeedGauge(ctx)
-    private val number = ctx.label("0", 44f, bold = true)
-    private val unit = ctx.label("km/h", 16f, Colors.WHITE_70)
+    private val number = ctx.label("0", 44f, bold = true).apply { gravity = Gravity.CENTER }
+    private val unit = ctx.label("km/h", 16f, Colors.WHITE_70).apply { gravity = Gravity.CENTER }
     private val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
 
     private val listener = object : LocationListener {
@@ -381,6 +392,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
     private val msm = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
     private val listenerName = ComponentName(ctx, MediaListener::class.java)
     private var controller: MediaController? = null
+    private val prefs = Prefs(ctx)
 
     private val art = ImageView(ctx).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -476,7 +488,16 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         controller = list?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
             ?: list?.firstOrNull()
         controller?.registerCallback(callback)
+        controller?.packageName?.let { prefs.mediaPackage = it }
         render()
+    }
+
+    /** Tippen auf die Kachel öffnet die aktuelle (oder zuletzt genutzte) Musik-App. */
+    override fun onTap() {
+        val pkg = controller?.packageName ?: prefs.mediaPackage ?: return
+        val intent = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(intent)
     }
 
     private fun render() {

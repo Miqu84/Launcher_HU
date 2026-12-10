@@ -20,6 +20,12 @@ class Prefs(ctx: Context) {
             sp.edit().putString("nav_pkg", v).apply()
         }
 
+    var mediaPackage: String?
+        get() = sp.getString("media_pkg", null)
+        set(v) {
+            sp.edit().putString("media_pkg", v).apply()
+        }
+
     var autoStartNav: Boolean
         get() = sp.getBoolean("nav_auto", true)
         set(v) {

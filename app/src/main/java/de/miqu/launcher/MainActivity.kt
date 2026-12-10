@@ -3,7 +3,7 @@ package de.miqu.launcher
 import android.Manifest
 import android.app.Activity
 import android.app.ActivityOptions
-import android.app.AlertDialog
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -115,7 +115,7 @@ class MainActivity : Activity() {
         val h = FrameLayout(this)
         holders[i] = h
         h.setOnClickListener {
-            if (prefs.slot(i) == TileType.NAVI) launchNav()
+            if (prefs.slot(i) == TileType.NAVI) launchNav() else tiles[i]?.onTap()
         }
         h.setOnLongClickListener {
             chooseTile(i)
@@ -178,25 +178,25 @@ class MainActivity : Activity() {
     }
 
     private fun chooseTile(i: Int) {
-        val types = TileType.values()
-        AlertDialog.Builder(this)
-            .setTitle("Kachel wählen")
-            .setItems(types.map { it.label }.toTypedArray()) { _, which ->
-                val type = types[which]
-                if (type == TileType.NAVI) {
-                    // Es kann nur ein Navi-Fenster geben
-                    for (j in 0 until Prefs.SLOT_COUNT) {
-                        if (j != i && prefs.slot(j) == TileType.NAVI) {
-                            prefs.setSlot(j, TileType.EMPTY)
-                            bindSlot(j)
-                        }
-                    }
+        val items = TileType.values().map { type ->
+            MenuItemDef(type.label) { applyTile(i, type) }
+        }
+        showBigMenu(this, "Kachel wählen", items)
+    }
+
+    private fun applyTile(i: Int, type: TileType) {
+        if (type == TileType.NAVI) {
+            // Es kann nur ein Navi-Fenster geben
+            for (j in 0 until Prefs.SLOT_COUNT) {
+                if (j != i && prefs.slot(j) == TileType.NAVI) {
+                    prefs.setSlot(j, TileType.EMPTY)
+                    bindSlot(j)
                 }
-                prefs.setSlot(i, type)
-                bindSlot(i)
-                if (type == TileType.NAVI) scheduleNavLaunch(800, force = true)
             }
-            .show()
+        }
+        prefs.setSlot(i, type)
+        bindSlot(i)
+        if (type == TileType.NAVI) scheduleNavLaunch(800, force = true)
     }
 
     // ------------------------------------------------------------ Navi-Fenster
@@ -208,9 +208,15 @@ class MainActivity : Activity() {
         return null
     }
 
+    /**
+     * Automatisch nur, wenn Freeform aktiv ist. Sonst wuerde die Karte bei jeder
+     * Home-Taste im Vollbild ueber dem Launcher aufgehen.
+     */
     private fun scheduleNavLaunch(delayMs: Long, force: Boolean = false) {
         handler.removeCallbacks(navRunnable)
-        if (force || prefs.autoStartNav) handler.postDelayed(navRunnable, delayMs)
+        if (force || (prefs.autoStartNav && Freeform.isActive(this))) {
+            handler.postDelayed(navRunnable, delayMs)
+        }
     }
 
     /**
@@ -237,6 +243,16 @@ class MainActivity : Activity() {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             val options = ActivityOptions.makeBasic().setLaunchBounds(bounds)
+            if (Freeform.isActive(this)) {
+                // Versteckte API; wenn sie fehlt, reichen die Fensterkoordinaten allein.
+                try {
+                    ActivityOptions::class.java
+                        .getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType)
+                        .invoke(options, 5)
+                } catch (e: Throwable) {
+                    // ignorieren
+                }
+            }
             startActivity(intent, options.toBundle())
         } catch (e: Exception) {
             Toast.makeText(this, "Navi konnte nicht gestartet werden", Toast.LENGTH_SHORT).show()
@@ -250,6 +266,12 @@ class MainActivity : Activity() {
                 if (prefs.slot(i) == TileType.NAVI) bindSlot(i)
             }
             scheduleNavLaunch(300, force = true)
+        }
+    }
+
+    private fun chooseMediaApp() {
+        showAppPicker(this, "Musik-App wählen") { app ->
+            prefs.mediaPackage = app.pkg
         }
     }
 
@@ -292,14 +314,17 @@ class MainActivity : Activity() {
     }
 
     private fun confirmRemove(pkg: String) {
-        AlertDialog.Builder(this)
-            .setTitle("Aus dem Dock entfernen?")
-            .setPositiveButton("Entfernen") { _, _ ->
-                prefs.favorites = prefs.favorites.filter { it != pkg }
-                refreshFavorites()
-            }
-            .setNegativeButton("Abbrechen", null)
-            .show()
+        showBigMenu(
+            this, "Aus dem Dock entfernen?",
+            listOf(
+                MenuItemDef("Entfernen", accent = true) {
+                    prefs.favorites = prefs.favorites.filter { it != pkg }
+                    refreshFavorites()
+                },
+                MenuItemDef("Abbrechen") {}
+            ),
+            showClose = false
+        )
     }
 
     private fun showAllApps() {
@@ -309,29 +334,62 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------ Einstellungen
 
     private fun showSettings() {
-        val items = arrayOf(
-            "Navigations-App wählen",
-            "Navi automatisch starten: " + if (prefs.autoStartNav) "An" else "Aus",
-            "Freeform aktivieren (Neustart nötig)",
-            "Freeform-Status anzeigen",
-            "Musik: Benachrichtigungszugriff öffnen",
-            "Standort-Berechtigung anfordern",
-            "Standard-Launcher wählen"
-        )
-        AlertDialog.Builder(this)
-            .setTitle("Einstellungen")
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> chooseNavApp()
-                    1 -> prefs.autoStartNav = !prefs.autoStartNav
-                    2 -> enableFreeform()
-                    3 -> showFreeformStatus()
-                    4 -> startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    5 -> requestLocationIfNeeded()
-                    6 -> startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
-                }
+        val items = listOf(
+            MenuItemDef("Navigations-App wählen") { chooseNavApp() },
+            MenuItemDef("Musik-App wählen (für Tipp auf Musik-Kachel)") { chooseMediaApp() },
+            MenuItemDef("Navi automatisch starten: " + if (prefs.autoStartNav) "An" else "Aus") {
+                prefs.autoStartNav = !prefs.autoStartNav
+                showSettings()
+            },
+            MenuItemDef("Entwickleroptionen öffnen") { openDeveloperOptions() },
+            MenuItemDef("Freeform aktivieren (nach ADB-Recht)") { enableFreeform() },
+            MenuItemDef("Freeform-Status anzeigen") { showFreeformStatus() },
+            MenuItemDef("Musik: Benachrichtigungszugriff") {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            },
+            MenuItemDef("Standort-Berechtigung anfordern") { requestLocationIfNeeded() },
+            MenuItemDef("Standard-Launcher wählen") {
+                startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
             }
-            .show()
+        )
+        showBigMenu(this, "Einstellungen", items)
+    }
+
+    /** Versucht mehrere Wege, die Entwickleroptionen direkt zu oeffnen. */
+    private fun openDeveloperOptions() {
+        val attempts = listOf(
+            Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
+            Intent().setComponent(
+                ComponentName("com.android.settings", "com.android.settings.DevelopmentSettings")
+            ),
+            Intent().setComponent(
+                ComponentName(
+                    "com.android.settings",
+                    "com.android.settings.Settings\$DevelopmentSettingsDashboardActivity"
+                )
+            )
+        )
+        for (intent in attempts) {
+            try {
+                startActivity(intent)
+                return
+            } catch (e: Exception) {
+                // naechsten Weg probieren
+            }
+        }
+        try {
+            startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))
+            Toast.makeText(
+                this,
+                "Entwickleroptionen nicht direkt erreichbar. Hier mehrmals auf die Build-Nummer tippen.",
+                Toast.LENGTH_LONG
+            ).show()
+        } catch (e: Exception) {
+            showMessage(
+                this, "Nicht erreichbar",
+                "Die Systemeinstellungen dieser Head Unit lassen den direkten Aufruf nicht zu."
+            )
+        }
     }
 
     private fun hasSecureSettingsPermission(): Boolean =
@@ -342,11 +400,11 @@ class MainActivity : Activity() {
         try {
             Settings.Global.putInt(contentResolver, "enable_freeform_support", 1)
             Settings.Global.putInt(contentResolver, "force_resizable_activities", 1)
-            message("Freeform", "Freeform wurde aktiviert. Bitte die Head Unit jetzt neu starten.")
+            showMessage(this, "Freeform", "Freeform wurde aktiviert. Bitte die Head Unit jetzt neu starten.")
         } catch (e: SecurityException) {
-            message(
-                "Berechtigung fehlt",
-                "Einmalig dieses Recht vergeben (ADB oder Root-Terminal):\n\n" +
+            showMessage(
+                this, "Berechtigung fehlt",
+                "Einmalig dieses Recht per ADB vom PC vergeben:\n\n" +
                     "adb shell pm grant de.miqu.launcher android.permission.WRITE_SECURE_SETTINGS\n\n" +
                     "Danach diesen Menüpunkt noch einmal wählen."
             )
@@ -357,21 +415,13 @@ class MainActivity : Activity() {
         val feature = packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
         val ff = Settings.Global.getInt(contentResolver, "enable_freeform_support", 0)
         val resizable = Settings.Global.getInt(contentResolver, "force_resizable_activities", 0)
-        message(
-            "Freeform-Status",
+        showMessage(
+            this, "Freeform-Status",
             "System-Funktion Freeform: " + (if (feature) "ja" else "nein") + "\n" +
                 "enable_freeform_support: " + ff + "\n" +
                 "force_resizable_activities: " + resizable + "\n" +
                 "Recht WRITE_SECURE_SETTINGS: " + (if (hasSecureSettingsPermission()) "ja" else "nein")
         )
-    }
-
-    private fun message(title: String, text: String) {
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage(text)
-            .setPositiveButton("OK", null)
-            .show()
     }
 
     private fun requestLocationIfNeeded() {
