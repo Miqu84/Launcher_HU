@@ -26,7 +26,12 @@ fun loadApps(ctx: Context, includeHidden: Boolean = false): List<AppEntry> {
         .sortedBy { it.label.lowercase() }
 }
 
-private class AppAdapter(private val ctx: Context, private val apps: List<AppEntry>) : BaseAdapter() {
+private class AppAdapter(
+    private val ctx: Context,
+    private val apps: List<AppEntry>,
+    private val iconPx: Int,
+    private val labelSp: Float
+) : BaseAdapter() {
     override fun getCount(): Int = apps.size
     override fun getItem(position: Int): Any = apps[position]
     override fun getItemId(position: Int): Long = position.toLong()
@@ -39,9 +44,9 @@ private class AppAdapter(private val ctx: Context, private val apps: List<AppEnt
             setPadding(ctx.dp(6), ctx.dp(10), ctx.dp(6), ctx.dp(10))
             addView(
                 ImageView(ctx).apply { setImageDrawable(app.icon) },
-                LinearLayout.LayoutParams(ctx.dp(64), ctx.dp(64))
+                LinearLayout.LayoutParams(iconPx, iconPx)
             )
-            addView(ctx.label(app.label, 15f).apply {
+            addView(ctx.label(app.label, labelSp).apply {
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER
@@ -64,9 +69,18 @@ fun showAppPicker(
 ) {
     val apps = source ?: loadApps(activity)
     val grid = GridView(activity)
-    grid.numColumns = (activity.dialogWidth(820) / activity.dp(130)).coerceIn(3, 6)
-    grid.adapter = AppAdapter(activity, apps)
-    val dialog = styledDialog(activity, title, grid, 820)
+    val cols = Prefs(activity).appColumns.coerceIn(3, 8)
+    val widthDp = (cols * 150).coerceAtLeast(820)
+    val colPx = activity.dialogWidth(widthDp) / cols
+    val iconPx = (colPx * 0.52f).toInt().coerceIn(activity.dp(32), activity.dp(96))
+    val labelSp = when {
+        cols <= 5 -> 15f
+        cols == 6 -> 13f
+        else -> 12f
+    }
+    grid.numColumns = cols
+    grid.adapter = AppAdapter(activity, apps, iconPx, labelSp)
+    val dialog = styledDialog(activity, title, grid, widthDp)
     grid.setOnItemClickListener { _, _, position, _ ->
         dialog.dismiss()
         onPick(apps[position])

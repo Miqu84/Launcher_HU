@@ -57,6 +57,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         I18n.lang = I18n.resolve(prefs.language)
+        UiScale.setUser(prefs.uiSize)
         UiScale.update(this)
         Colors.apply(isLightNow())
         styleSystemBars()
@@ -153,7 +154,7 @@ class MainActivity : Activity() {
         }
 
         root.addView(content, lp(MATCH, 0, 1f, m, m, m, 0))
-        root.addView(buildDock(), lp(MATCH, dp(84), 0f, m, m, m, m))
+        root.addView(buildDock(), lp(MATCH, dp(prefs.dockIcon) + dp(20), 0f, m, m, m, m))
 
         val frame = FrameLayout(this)
         frame.addView(Backgrounds.createView(this, prefs), FrameLayout.LayoutParams(MATCH, MATCH))
@@ -245,7 +246,8 @@ class MainActivity : Activity() {
             background = roundedBg(Colors.DOCK_T, dp(32).toFloat())
             setPadding(dp(16), dp(6), dp(16), dp(6))
         }
-        bar.addView(dockButton(R.drawable.ic_apps) { showAllApps() })
+        val btn = (dp(prefs.dockIcon) * 0.88f).toInt()
+        bar.addView(dockButton(R.drawable.ic_apps, btn) { showAllApps() })
 
         val scroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -259,21 +261,21 @@ class MainActivity : Activity() {
         scroll.addView(favBox, FrameLayout.LayoutParams(MATCH, MATCH))
         // Links sitzt eine Taste, rechts zwei: der linke Rand gleicht das aus,
         // damit die Mitte des Bereichs genau die Dock-Mitte ist.
-        bar.addView(scroll, lp(0, MATCH, 1f, l = dp(78), r = dp(12)))
+        bar.addView(scroll, lp(0, MATCH, 1f, l = btn + dp(22), r = dp(12)))
 
-        bar.addView(dockButton(android.R.drawable.ic_input_add) { addFavorite() }.apply { alpha = 0.45f })
-        bar.addView(dockButton(android.R.drawable.ic_menu_preferences) { showSettings() },
-            lp(dp(56), dp(56), 0f, l = dp(10)))
+        bar.addView(dockButton(android.R.drawable.ic_input_add, btn) { addFavorite() }.apply { alpha = 0.45f })
+        bar.addView(dockButton(android.R.drawable.ic_menu_preferences, btn) { showSettings() },
+            lp(btn, btn, 0f, l = dp(10)))
         return bar
     }
 
-    private fun dockButton(res: Int, onClick: () -> Unit): ImageButton =
+    private fun dockButton(res: Int, size: Int, onClick: () -> Unit): ImageButton =
         ImageButton(this).apply {
             setImageResource(res)
             setColorFilter(Colors.TEXT)
             background = roundedBg(Colors.WHITE_20, dp(28).toFloat())
             setOnClickListener { onClick() }
-            layoutParams = LinearLayout.LayoutParams(dp(56), dp(56))
+            layoutParams = LinearLayout.LayoutParams(size, size)
         }
 
     // ------------------------------------------------------------ Kacheln
@@ -449,7 +451,7 @@ class MainActivity : Activity() {
                 confirmRemove(pkg)
                 true
             }
-            favBox.addView(iv, lp(dp(64), dp(64), 0f, dp(6), 0, dp(6), 0))
+            favBox.addView(iv, lp(dp(prefs.dockIcon), dp(prefs.dockIcon), 0f, dp(6), 0, dp(6), 0))
         }
     }
 
@@ -621,6 +623,55 @@ class MainActivity : Activity() {
         Colors.apply(isLightNow())
         styleSystemBars()
         rebuildAll()
+    }
+
+    /** Größe von Text und Darstellung (klein, mittel, groß) anwenden. */
+    fun applyUiSize() {
+        UiScale.setUser(prefs.uiSize)
+        UiScale.update(this)
+        rebuildAll()
+    }
+
+    /** Dock-Symbolgröße wählen, mit Vorschau der echten Größe. */
+    fun chooseDockSize() {
+        val sizes = listOf(48 to "Klein", 64 to "Mittel", 80 to "Groß", 96 to "Sehr groß")
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        var dialog: Dialog? = null
+        for ((size, name) in sizes) {
+            val active = prefs.dockIcon == size
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.VERTICAL
+            row.setPadding(dp(16), dp(12), dp(16), dp(12))
+            row.background = pressableBg(this, Colors.CARD, Colors.CARD_PRESSED)
+            row.isClickable = true
+            val text = tr(name) + if (active) " (" + tr("aktiv") + ")" else ""
+            val title = label(text, 20f, if (active) Colors.TEAL else Colors.TEXT, active)
+            title.setPadding(dp(4), 0, 0, dp(8))
+            row.addView(title)
+            val mock = LinearLayout(this)
+            mock.orientation = LinearLayout.HORIZONTAL
+            mock.gravity = Gravity.CENTER
+            mock.background = roundedBg(Colors.DOCK, dp(24).toFloat())
+            mock.setPadding(dp(10), dp(10), dp(10), dp(10))
+            for (i in 0 until 4) {
+                val iv = ImageView(this)
+                iv.setImageDrawable(packageManager.getApplicationIcon(packageName))
+                mock.addView(iv, lp(dp(size), dp(size), 0f, dp(6), 0, dp(6), 0))
+            }
+            row.addView(mock, LinearLayout.LayoutParams(MATCH, WRAP))
+            row.setOnClickListener {
+                dialog?.dismiss()
+                prefs.dockIcon = size
+                applyBackground()
+            }
+            val rlp = LinearLayout.LayoutParams(MATCH, WRAP)
+            rlp.bottomMargin = dp(10)
+            box.addView(row, rlp)
+        }
+        val scroll = ScrollView(this)
+        scroll.addView(box)
+        dialog = styledDialog(this, "Dock-Symbolgröße", scroll, 700)
     }
 
     fun refreshSettings() {

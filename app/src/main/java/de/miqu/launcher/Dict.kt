@@ -522,5 +522,29 @@ object Dict {
         e("Carbon",
           "Carbon",
           "Carbono")
+        e("Dock-Symbolgröße",
+          "Dock icon size",
+          "Tamaño de iconos del dock")
+        e("Klein",
+          "Small",
+          "Pequeño")
+        e("Mittel",
+          "Medium",
+          "Mediano")
+        e("Groß",
+          "Large",
+          "Grande")
+        e("Sehr groß",
+          "Very large",
+          "Muy grande")
+        e("Größe von Text und Darstellung",
+          "Text and display size",
+          "Tamaño de texto y pantalla")
+        e("App-Raster",
+          "App grid",
+          "Cuadrícula de apps")
+        e("%d pro Reihe",
+          "%d per row",
+          "%d por fila")
     }
 }

@@ -15,9 +15,21 @@ const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 object UiScale {
     var f = 1f
 
+    /** Wunsch des Nutzers: Text und Darstellung klein, mittel oder groß */
+    var user = 1f
+
+    fun setUser(size: String) {
+        user = when (size) {
+            "small" -> 0.88f
+            "large" -> 1.15f
+            else -> 1f
+        }
+    }
+
     fun update(ctx: Context) {
         val sw = ctx.resources.configuration.smallestScreenWidthDp
-        f = if (sw <= 0) 1f else (sw / 640f).coerceIn(0.8f, 1.3f)
+        val base = if (sw <= 0) 1f else (sw / 640f).coerceIn(0.8f, 1.3f)
+        f = (base * user).coerceIn(0.7f, 1.5f)
     }
 }
 

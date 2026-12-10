@@ -120,6 +120,27 @@ class Prefs(ctx: Context) {
             sp.edit().putString("weather_provider", v).apply()
         }
 
+    /** Apps pro Reihe in der App-Übersicht (5, 6 oder 7) */
+    var appColumns: Int
+        get() = sp.getInt("app_cols", 5)
+        set(v) {
+            sp.edit().putInt("app_cols", v).apply()
+        }
+
+    /** "small", "medium", "large" */
+    var uiSize: String
+        get() = sp.getString("ui_size", "medium") ?: "medium"
+        set(v) {
+            sp.edit().putString("ui_size", v).apply()
+        }
+
+    /** Symbolgröße im Dock in dp */
+    var dockIcon: Int
+        get() = sp.getInt("dock_icon", 64)
+        set(v) {
+            sp.edit().putInt("dock_icon", v).apply()
+        }
+
     companion object {
         // Slot 0 = grosse Kachel links, Slot 1-4 = 2x2 rechts
         val DEFAULT_SLOTS = listOf("map", "clock", "weather", "media", "speed")

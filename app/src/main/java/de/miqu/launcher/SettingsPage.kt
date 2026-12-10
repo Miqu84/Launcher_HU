@@ -234,6 +234,8 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         section("Startbildschirm")
         val layouts = listOf("Große Kachel links", "Große Kachel rechts", "Große Kachel in der Mitte")
         row("Anordnung ändern", layouts[a.prefs.layoutMode.coerceIn(0, 2)]) { a.chooseLayout() }
+        val dockNames = mapOf(48 to "Klein", 64 to "Mittel", 80 to "Groß", 96 to "Sehr groß")
+        row("Dock-Symbolgröße", dockNames[a.prefs.dockIcon] ?: "Mittel") { a.chooseDockSize() }
         note("Tipp: Lange auf eine Kachel tippen, um sie zu tauschen.")
         section("Kacheln")
         for (i in 0 until Prefs.SLOT_COUNT) {
@@ -304,6 +306,14 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
                 a.applyLanguage()
             }
         }
+        val sizes = listOf("small" to "Klein", "medium" to "Mittel", "large" to "Groß")
+        val sizeName = sizes.firstOrNull { it.first == a.prefs.uiSize }?.second ?: "Mittel"
+        row("Größe von Text und Darstellung", sizeName) {
+            choose("Größe von Text und Darstellung", sizes, a.prefs.uiSize) {
+                a.prefs.uiSize = it
+                a.applyUiSize()
+            }
+        }
         switchRow("Vollbildmodus", "Statusleiste ausblenden", a.prefs.fullscreen) {
             a.prefs.fullscreen = it
             a.applyFullscreen()
@@ -350,6 +360,13 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         val nav = a.prefs.navPackage ?: NavApps.default(a)
         row("Navigation", a.appLabel(nav)) { a.chooseNavApp() }
         row("Musik", a.appLabel(a.prefs.mediaPackage)) { a.chooseMediaApp() }
+        row("App-Raster", tr("%d pro Reihe").format(a.prefs.appColumns)) {
+            val cols = listOf(5, 6, 7).map { it.toString() to tr("%d pro Reihe").format(it) }
+            choose("App-Raster", cols, a.prefs.appColumns.toString()) {
+                a.prefs.appColumns = it.toInt()
+                refresh()
+            }
+        }
         val n = a.prefs.hidden.size
         row("Versteckte Apps", if (n == 0) "Keine" else tr("%d versteckt, tippen zum Einblenden").format(n)) {
             a.showHiddenApps()
