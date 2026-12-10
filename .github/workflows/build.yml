@@ -30,7 +30,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             V="${GITHUB_REF_NAME#v}"
           else
-            V="0.1.0-build${GITHUB_RUN_NUMBER}"
+            V="0.1.${GITHUB_RUN_NUMBER}"
           fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "apk=MiQu-Launcher-v$V.apk" >> "$GITHUB_OUTPUT"
