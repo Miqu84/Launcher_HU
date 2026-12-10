@@ -3,11 +3,15 @@ package de.miqu.launcher
 import android.Manifest
 import android.app.Activity
 import android.app.ActivityOptions
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -20,6 +24,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Toast
+import androidx.core.app.NotificationManagerCompat
 
 class MainActivity : Activity() {
 
@@ -38,6 +43,7 @@ class MainActivity : Activity() {
         setContentView(buildUi())
         for (i in 0 until Prefs.SLOT_COUNT) bindSlot(i)
         refreshFavorites()
+        Logger.log(this, "Start: Freeform aktiv=" + Freeform.isActive(this))
         requestLocationIfNeeded()
         scheduleNavLaunch(1500)
     }
@@ -242,6 +248,11 @@ class MainActivity : Activity() {
         holder.getLocationOnScreen(loc)
         val bounds = Rect(loc[0], loc[1], loc[0] + holder.width, loc[1] + holder.height)
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        Logger.log(
+            this,
+            "Navi-Start: $pkg, Fenster=${bounds.flattenToString()}, Freeform aktiv=" +
+                Freeform.isActive(this)
+        )
         try {
             val options = ActivityOptions.makeBasic().setLaunchBounds(bounds)
             // Freeform-Modus anfordern (versteckte API). Manche ROMs erlauben schwebende
@@ -250,11 +261,15 @@ class MainActivity : Activity() {
                 ActivityOptions::class.java
                     .getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType)
                     .invoke(options, 5)
+                Logger.log(this, "Freeform-Modus angefordert: ok")
             } catch (e: Throwable) {
-                // ignorieren, die Fensterkoordinaten allein reichen dann
+                // Die Fensterkoordinaten allein reichen dann
+                Logger.log(this, "Freeform-Modus angefordert: Fehler " + e.javaClass.simpleName)
             }
             startActivity(intent, options.toBundle())
+            Logger.log(this, "startActivity: ok")
         } catch (e: Exception) {
+            Logger.log(this, "startActivity: Fehler " + e.javaClass.simpleName + " " + e.message)
             Toast.makeText(this, "Navi konnte nicht gestartet werden", Toast.LENGTH_SHORT).show()
         }
     }
@@ -354,6 +369,9 @@ class MainActivity : Activity() {
             MenuItemDef("Entwickleroptionen öffnen") { openDeveloperOptions() },
             MenuItemDef("Freeform aktivieren (nach ADB-Recht)") { enableFreeform() },
             MenuItemDef("Freeform-Status anzeigen") { showFreeformStatus() },
+            MenuItemDef("Protokoll teilen", accent = true) { shareLog() },
+            MenuItemDef("Protokoll kopieren") { copyLog() },
+            MenuItemDef("Protokoll anzeigen") { showLog() },
             MenuItemDef("Musik: Benachrichtigungszugriff") {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             },
@@ -432,6 +450,66 @@ class MainActivity : Activity() {
                 "force_resizable_activities: " + resizable + "\n" +
                 "Recht WRITE_SECURE_SETTINGS: " + (if (hasSecureSettingsPermission()) "ja" else "nein")
         )
+    }
+
+    // ------------------------------------------------------------ Protokoll
+
+    private fun yesNo(v: Boolean): String = if (v) "ja" else "nein"
+
+    private fun buildReport(): String {
+        val version = try {
+            packageManager.getPackageInfo(packageName, 0).versionName
+        } catch (e: Exception) {
+            "?"
+        }
+        val feature = packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
+        val ff = Settings.Global.getInt(contentResolver, "enable_freeform_support", 0)
+        val resizable = Settings.Global.getInt(contentResolver, "force_resizable_activities", 0)
+        val dm = resources.displayMetrics
+        val navPkg = prefs.navPackage ?: NavApps.default(this)
+        val sb = StringBuilder()
+        sb.append("MiQu Launcher $version, Protokoll\n")
+        sb.append("Gerät: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})\n")
+        sb.append("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.DISPLAY}\n")
+        sb.append("Anzeige: ${dm.widthPixels}x${dm.heightPixels}, ${dm.densityDpi} dpi\n")
+        sb.append("Freeform-Funktion im System: ${yesNo(feature)}\n")
+        sb.append("enable_freeform_support: $ff\n")
+        sb.append("force_resizable_activities: $resizable\n")
+        sb.append("Recht WRITE_SECURE_SETTINGS: ${yesNo(hasSecureSettingsPermission())}\n")
+        sb.append("Navi-App: ${navPkg ?: "keine"}\n")
+        sb.append("Maps installiert: ${yesNo(packageManager.getLaunchIntentForPackage("com.google.android.apps.maps") != null)}, ")
+        sb.append("Waze installiert: ${yesNo(packageManager.getLaunchIntentForPackage("com.waze") != null)}\n")
+        sb.append("Musik-App: ${prefs.mediaPackage ?: "keine"}\n")
+        sb.append("Kacheln: ")
+        for (i in 0 until Prefs.SLOT_COUNT) sb.append(prefs.slot(i).id).append(if (i < Prefs.SLOT_COUNT - 1) ", " else "\n")
+        sb.append("Standort-Recht: ${yesNo(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)}\n")
+        sb.append("Benachrichtigungszugriff: ${yesNo(NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName))}\n")
+        sb.append("\n--- Ereignisse ---\n")
+        sb.append(Logger.read(this).takeLast(8000))
+        return sb.toString()
+    }
+
+    private fun copyLog() {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("MiQu Launcher Protokoll", buildReport()))
+        Toast.makeText(this, "Protokoll kopiert", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun shareLog() {
+        val send = Intent(Intent.ACTION_SEND)
+        send.type = "text/plain"
+        send.putExtra(Intent.EXTRA_SUBJECT, "MiQu Launcher Protokoll")
+        send.putExtra(Intent.EXTRA_TEXT, buildReport())
+        try {
+            startActivity(Intent.createChooser(send, "Protokoll teilen"))
+        } catch (e: Exception) {
+            copyLog()
+            Toast.makeText(this, "Kein Teilen-Ziel gefunden, Protokoll wurde kopiert", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showLog() {
+        showMessage(this, "Protokoll", buildReport().takeLast(3500))
     }
 
     private fun requestLocationIfNeeded() {
