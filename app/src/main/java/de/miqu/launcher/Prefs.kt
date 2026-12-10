@@ -134,11 +134,32 @@ class Prefs(ctx: Context) {
             sp.edit().putString("ui_size", v).apply()
         }
 
+    /** Alle Dock-Symbole auf gleichem Hintergrund zeigen */
+    var dockUniform: Boolean
+        get() = sp.getBoolean("dock_uniform", true)
+        set(v) {
+            sp.edit().putBoolean("dock_uniform", v).apply()
+        }
+
     /** Symbolgröße im Dock in dp */
     var dockIcon: Int
         get() = sp.getInt("dock_icon", 64)
         set(v) {
             sp.edit().putInt("dock_icon", v).apply()
+        }
+
+    /** Hintergrundfarbe der Uhr-Kachel; 0 = Standard (Violett) */
+    var clockBg: Int
+        get() = sp.getInt("clock_bg", 0)
+        set(v) {
+            sp.edit().putInt("clock_bg", v).apply()
+        }
+
+    /** Startart der Navi-App: 0 = Standard, 1 = Karten-Link, 2 = eigener Task */
+    var navLaunch: Int
+        get() = sp.getInt("nav_launch", 0)
+        set(v) {
+            sp.edit().putInt("nav_launch", v).apply()
         }
 
     /** "kmh" oder "mph" */

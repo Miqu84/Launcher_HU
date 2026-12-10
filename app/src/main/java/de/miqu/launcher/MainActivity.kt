@@ -264,8 +264,17 @@ class MainActivity : Activity() {
         bar.addView(scroll, lp(0, MATCH, 1f, l = btn + dp(22), r = dp(12)))
 
         bar.addView(dockButton(android.R.drawable.ic_input_add, btn) { addFavorite() }.apply { alpha = 0.45f })
-        bar.addView(dockButton(android.R.drawable.ic_menu_preferences, btn) { showSettings() },
-            lp(btn, btn, 0f, l = dp(10)))
+        val gear = dockButton(R.drawable.ic_gear, btn) { showSettings() }
+        // Langer Tipp öffnet die Android-Systemeinstellungen
+        gear.setOnLongClickListener {
+            try {
+                startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (e: Exception) {
+                Toast.makeText(this, tr("Systemeinstellungen nicht gefunden"), Toast.LENGTH_LONG).show()
+            }
+            true
+        }
+        bar.addView(gear, lp(btn, btn, 0f, l = dp(10)))
         return bar
     }
 
@@ -359,7 +368,7 @@ class MainActivity : Activity() {
             chooseNavApp()
             return
         }
-        val intent = packageManager.getLaunchIntentForPackage(pkg)
+        var intent = packageManager.getLaunchIntentForPackage(pkg)
         if (intent == null) {
             chooseNavApp()
             return
@@ -370,24 +379,30 @@ class MainActivity : Activity() {
         holder.getLocationOnScreen(loc)
         val bounds = Rect(loc[0], loc[1], loc[0] + holder.width, loc[1] + holder.height)
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        when (prefs.navLaunch) {
+            1 -> {
+                // Karten-Link statt Launcher-Symbol: oeffnet die Karte direkt als eigene Aktivitaet
+                val view = if (pkg == "com.waze") Intent(Intent.ACTION_VIEW, Uri.parse("waze://"))
+                else Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?z=15"))
+                view.setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (view.resolveActivity(packageManager) != null) {
+                    intent = view
+                }
+            }
+            2 -> intent.addFlags(
+                Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT
+            )
+        }
         Logger.log(
             this,
-            "Navi-Start: $pkg, Fenster=${bounds.flattenToString()}, Freeform aktiv=" +
+            "Navi-Start (Startart ${prefs.navLaunch}): $pkg, Fenster=${bounds.flattenToString()}, Freeform aktiv=" +
                 Freeform.isActive(this)
         )
         try {
             val options = ActivityOptions.makeBasic().setLaunchBounds(bounds)
-            // Freeform-Modus anfordern (versteckte API). Manche ROMs erlauben schwebende
-            // Fenster auch ohne die Systemeinstellung; sonst oeffnet die App im Vollbild.
-            try {
-                ActivityOptions::class.java
-                    .getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType)
-                    .invoke(options, 5)
-                Logger.log(this, "Freeform-Modus angefordert: ok")
-            } catch (e: Throwable) {
-                // Die Fensterkoordinaten allein reichen dann
-                Logger.log(this, "Freeform-Modus angefordert: Fehler " + e.javaClass.simpleName)
-            }
+            // Freeform-Modus anfordern (versteckte API, ohne Root freigeschaltet). Manche ROMs
+            // erlauben schwebende Fenster auch ohne das; sonst oeffnet die App im Vollbild.
+            Freeform.requestMode(this, options)
             startActivity(intent, options.toBundle())
             Logger.log(this, "startActivity: ok")
             if (prefs.a11yPlace) {
@@ -443,9 +458,11 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 continue
             }
-            val iv = ImageView(this)
-            iv.setImageDrawable(icon)
-            iv.setPadding(dp(6), dp(6), dp(6), dp(6))
+            val size = dp(prefs.dockIcon)
+            val iv: View = if (prefs.dockUniform) uniformIcon(icon, size) else ImageView(this).apply {
+                setImageDrawable(icon)
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+            }
             iv.setOnClickListener { launchApp(pkg) }
             iv.setOnLongClickListener {
                 confirmRemove(pkg)
@@ -453,6 +470,27 @@ class MainActivity : Activity() {
             }
             favBox.addView(iv, lp(dp(prefs.dockIcon), dp(prefs.dockIcon), 0f, dp(6), 0, dp(6), 0))
         }
+    }
+
+    /** App-Symbol auf einheitlichem Hintergrund: bei adaptiven Symbolen nur der Vordergrund. */
+    private fun uniformIcon(icon: android.graphics.drawable.Drawable, size: Int): View {
+        val box = FrameLayout(this)
+        box.background = roundedBg(Colors.CARD, size * 0.26f)
+        box.clipToOutline = true
+        val iv = ImageView(this)
+        iv.scaleType = ImageView.ScaleType.FIT_CENTER
+        val fg = (icon as? android.graphics.drawable.AdaptiveIconDrawable)?.foreground
+        if (fg != null) {
+            iv.setImageDrawable(fg)
+            // Vordergrund-Ebene ist 108 dp breit, sichtbar sind rund 72 dp: leicht vergrößert zeigen
+            val big = (size * 1.3f).toInt()
+            box.addView(iv, FrameLayout.LayoutParams(big, big, Gravity.CENTER))
+        } else {
+            iv.setImageDrawable(icon)
+            val inner = (size * 0.72f).toInt()
+            box.addView(iv, FrameLayout.LayoutParams(inner, inner, Gravity.CENTER))
+        }
+        return box
     }
 
     private fun launchApp(pkg: String) {

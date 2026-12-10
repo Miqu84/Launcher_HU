@@ -69,6 +69,46 @@ abstract class Tile(protected val ctx: Context) {
 }
 
 object Freeform {
+    private var bypassDone = false
+
+    /** Hebt die Sperre für versteckte Android-Funktionen auf, ohne Root (einmalig). */
+    private fun bypass(ctx: Context) {
+        if (bypassDone) return
+        bypassDone = true
+        if (android.os.Build.VERSION.SDK_INT < 28) return
+        try {
+            org.lsposed.hiddenapibypass.HiddenApiBypass.addHiddenApiExemptions("L")
+            Logger.log(ctx, "Versteckte Funktionen freigegeben: ok")
+        } catch (e: Throwable) {
+            Logger.log(ctx, "Versteckte Funktionen freigegeben: Fehler " + e.javaClass.simpleName)
+        }
+    }
+
+    /** Fordert für den Start den Freeform-Modus (5) an; gibt zurück, ob es geklappt hat. */
+    fun requestMode(ctx: Context, options: android.app.ActivityOptions): Boolean {
+        bypass(ctx)
+        try {
+            android.app.ActivityOptions::class.java
+                .getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType)
+                .invoke(options, 5)
+            Logger.log(ctx, "Freeform-Modus angefordert: ok")
+            return true
+        } catch (e: Throwable) {
+            Logger.log(ctx, "Freeform-Modus angefordert: Fehler " + e.javaClass.simpleName)
+        }
+        if (android.os.Build.VERSION.SDK_INT < 28) return false
+        try {
+            org.lsposed.hiddenapibypass.HiddenApiBypass.invoke(
+                android.app.ActivityOptions::class.java, options, "setLaunchWindowingMode", 5
+            )
+            Logger.log(ctx, "Freeform-Modus angefordert (Umweg): ok")
+            return true
+        } catch (e: Throwable) {
+            Logger.log(ctx, "Freeform-Modus angefordert (Umweg): Fehler " + e.javaClass.simpleName)
+        }
+        return false
+    }
+
     /**
      * Zaehlt nur die Systemeinstellung. Das System-Feature allein sagt nichts darueber, ob
      * Fenster mit Koordinaten wirklich schweben (viele Handys melden es, nutzen es aber nicht).

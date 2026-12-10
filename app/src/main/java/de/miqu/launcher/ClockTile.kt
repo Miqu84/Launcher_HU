@@ -2,6 +2,7 @@ package de.miqu.launcher
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Handler
@@ -140,7 +141,15 @@ class ClockTile(ctx: Context) : Tile(ctx) {
     override val view: View = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
-        background = gradientBg(0xFF7B4DFF.toInt(), 0xFF4A2BC2.toInt(), ctx.tileRadius())
+        val bg = prefs.clockBg
+        background = if (bg == 0) {
+            gradientBg(0xFF7B4DFF.toInt(), 0xFF4A2BC2.toInt(), ctx.tileRadius())
+        } else {
+            val dark = Color.rgb(
+                (Color.red(bg) * 0.6f).toInt(), (Color.green(bg) * 0.6f).toInt(), (Color.blue(bg) * 0.6f).toInt()
+            )
+            gradientBg(bg, dark, ctx.tileRadius())
+        }
         setPadding(ctx.dp(14), ctx.dp(12), ctx.dp(14), ctx.dp(12))
         if (analog) {
             addView(analogView, LinearLayout.LayoutParams(MATCH, 0, 1f))

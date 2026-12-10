@@ -582,5 +582,41 @@ object Dict {
         e("Die Skala passt sich der Höchstgeschwindigkeit an. Tippen auf die Geschwindigkeits-Kachel öffnet diese Seite.",
           "The scale adapts to the maximum speed. Tapping the speed tile opens this page.",
           "La escala se adapta a la velocidad máxima. Al tocar el mosaico de velocidad se abre esta página.")
+        e("Hintergrundfarbe der Uhr",
+          "Clock background colour",
+          "Color de fondo del reloj")
+        e("Standard (Violett)",
+          "Default (violet)",
+          "Predeterminado (violeta)")
+        e("Grau",
+          "Grey",
+          "Gris")
+        e("Schwarz",
+          "Black",
+          "Negro")
+        e("Systemeinstellungen nicht gefunden",
+          "System settings not found",
+          "No se encontraron los ajustes del sistema")
+        e("Einheitlicher Symbolhintergrund",
+          "Uniform icon background",
+          "Fondo de iconos uniforme")
+        e("Alle Dock-Symbole auf gleichem Hintergrund, weniger bunt",
+          "All dock icons on the same background, less colourful",
+          "Todos los iconos del dock con el mismo fondo, menos colorido")
+        e("Startart der Navi",
+          "Navigation launch mode",
+          "Modo de inicio de navegación")
+        e("Standard (App-Symbol)",
+          "Default (app icon)",
+          "Predeterminado (icono de la app)")
+        e("Karten-Link",
+          "Map link",
+          "Enlace de mapa")
+        e("Eigener Task",
+          "Separate task",
+          "Tarea propia")
+        e("Wenn die Navi nicht in der Kachel erscheint, andere Startarten probieren und danach das Protokoll teilen.",
+          "If the navigation does not appear in the tile, try other launch modes and then share the log.",
+          "Si la navegación no aparece en el mosaico, prueba otros modos de inicio y comparte el registro.")
     }
 }

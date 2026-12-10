@@ -242,6 +242,10 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         row("Anordnung ändern", layouts[a.prefs.layoutMode.coerceIn(0, 2)]) { a.chooseLayout() }
         val dockNames = mapOf(48 to "Klein", 64 to "Mittel", 80 to "Groß", 96 to "Sehr groß")
         row("Dock-Symbolgröße", dockNames[a.prefs.dockIcon] ?: "Mittel") { a.chooseDockSize() }
+        switchRow("Einheitlicher Symbolhintergrund", "Alle Dock-Symbole auf gleichem Hintergrund, weniger bunt", a.prefs.dockUniform) {
+            a.prefs.dockUniform = it
+            a.applyBackground()
+        }
         note("Tipp: Lange auf eine Kachel tippen, um sie zu tauschen.")
         section("Kacheln")
         for (i in 0 until Prefs.SLOT_COUNT) {
@@ -346,6 +350,24 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
                 a.applyBackground()
             }
         }
+        val clockColors = listOf(
+            "0" to "Standard (Violett)",
+            0xFF2E7BFF.toInt().toString() to "Blau",
+            0xFF00917B.toInt().toString() to "Türkis",
+            0xFF3E9B2F.toInt().toString() to "Grün",
+            0xFFE07B00.toInt().toString() to "Orange",
+            0xFFD23C3C.toInt().toString() to "Rot",
+            0xFF4A5560.toInt().toString() to "Grau",
+            0xFF15191D.toInt().toString() to "Schwarz"
+        )
+        val clockColorName = clockColors.firstOrNull { it.first == a.prefs.clockBg.toString() }?.second
+            ?: "Standard (Violett)"
+        row("Hintergrundfarbe der Uhr", clockColorName) {
+            choose("Hintergrundfarbe der Uhr", clockColors, a.prefs.clockBg.toString()) {
+                a.prefs.clockBg = it.toInt()
+                a.applyBackground()
+            }
+        }
         switchRow("24-Stunden-Anzeige", "Gilt für die digitale Uhr", a.prefs.clock24) {
             a.prefs.clock24 = it
             a.applyBackground()
@@ -434,6 +456,19 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
             "Navi-Fenster beim Öffnen des Launchers starten (nur mit Freeform)",
             a.prefs.autoStartNav
         ) { a.prefs.autoStartNav = it }
+        val launches = listOf(
+            "0" to "Standard (App-Symbol)",
+            "1" to "Karten-Link",
+            "2" to "Eigener Task"
+        )
+        val launchName = launches.firstOrNull { it.first == a.prefs.navLaunch.toString() }?.second
+            ?: "Standard (App-Symbol)"
+        row("Startart der Navi", launchName) {
+            choose("Startart der Navi", launches, a.prefs.navLaunch.toString()) {
+                a.prefs.navLaunch = it.toInt()
+            }
+        }
+        note("Wenn die Navi nicht in der Kachel erscheint, andere Startarten probieren und danach das Protokoll teilen.")
         val acc = Status.a11yEnabled(a)
         row("Bedienungshilfe", if (acc) "Aktiv" else "Nicht aktiv, tippen zum Einschalten", acc) {
             a.showA11yHelp()
