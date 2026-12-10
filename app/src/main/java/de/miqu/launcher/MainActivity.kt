@@ -244,15 +244,14 @@ class MainActivity : Activity() {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             val options = ActivityOptions.makeBasic().setLaunchBounds(bounds)
-            if (Freeform.isActive(this)) {
-                // Versteckte API; wenn sie fehlt, reichen die Fensterkoordinaten allein.
-                try {
-                    ActivityOptions::class.java
-                        .getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType)
-                        .invoke(options, 5)
-                } catch (e: Throwable) {
-                    // ignorieren
-                }
+            // Freeform-Modus anfordern (versteckte API). Manche ROMs erlauben schwebende
+            // Fenster auch ohne die Systemeinstellung; sonst oeffnet die App im Vollbild.
+            try {
+                ActivityOptions::class.java
+                    .getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType)
+                    .invoke(options, 5)
+            } catch (e: Throwable) {
+                // ignorieren, die Fensterkoordinaten allein reichen dann
             }
             startActivity(intent, options.toBundle())
         } catch (e: Exception) {
