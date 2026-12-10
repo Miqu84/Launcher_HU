@@ -24,20 +24,34 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Version bestimmen
+        id: ver
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            V="${GITHUB_REF_NAME#v}"
+          else
+            V="0.1.0-build${GITHUB_RUN_NUMBER}"
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "apk=MiQu-Launcher-v$V.apk" >> "$GITHUB_OUTPUT"
+
       - name: APK bauen
-        run: gradle assembleRelease --no-daemon --stacktrace
+        run: >
+          gradle assembleRelease --no-daemon --stacktrace
+          -PappVersion=${{ steps.ver.outputs.version }}
+          -PappVersionCode=${{ github.run_number }}
 
       - name: APK umbenennen
-        run: cp app/build/outputs/apk/release/app-release.apk MiQu-Launcher.apk
+        run: cp app/build/outputs/apk/release/app-release.apk "${{ steps.ver.outputs.apk }}"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MiQu-Launcher
-          path: MiQu-Launcher.apk
+          name: MiQu-Launcher-v${{ steps.ver.outputs.version }}
+          path: ${{ steps.ver.outputs.apk }}
 
       - name: Release erstellen (nur bei Tag v*)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: MiQu-Launcher.apk
+          files: ${{ steps.ver.outputs.apk }}
           generate_release_notes: true
