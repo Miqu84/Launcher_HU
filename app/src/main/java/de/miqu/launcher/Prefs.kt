@@ -141,6 +141,27 @@ class Prefs(ctx: Context) {
             sp.edit().putInt("dock_icon", v).apply()
         }
 
+    /** "kmh" oder "mph" */
+    var speedUnit: String
+        get() = sp.getString("speed_unit", "kmh") ?: "kmh"
+        set(v) {
+            sp.edit().putString("speed_unit", v).apply()
+        }
+
+    /** Höchster Wert der Tacho-Skala (in der gewählten Einheit) */
+    var speedMax: Int
+        get() = sp.getInt("speed_max", 240)
+        set(v) {
+            sp.edit().putInt("speed_max", v).apply()
+        }
+
+    /** Farbe des Zeigers im Tacho */
+    var speedColor: Int
+        get() = sp.getInt("speed_color", 0xFF7BD81F.toInt())
+        set(v) {
+            sp.edit().putInt("speed_color", v).apply()
+        }
+
     companion object {
         // Slot 0 = grosse Kachel links, Slot 1-4 = 2x2 rechts
         val DEFAULT_SLOTS = listOf("map", "clock", "weather", "media", "speed")

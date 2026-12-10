@@ -60,6 +60,11 @@ abstract class Tile(protected val ctx: Context) {
     open fun onStop() {}
     open fun onTap() {}
 
+    /** Öffnet die Einstellungsseite mit der passenden Kategorie. */
+    protected fun openSettings(page: Int) {
+        (ctx as? MainActivity)?.showSettings(page)
+    }
+
     protected fun radius(): Float = ctx.tileRadius()
 }
 
@@ -137,43 +142,137 @@ class SpeedGauge(ctx: Context) : View(ctx) {
             field = v
             invalidate()
         }
-    private val maxValue = 200f
+    var maxValue: Float = 240f
+    var needleColor: Int = 0xFF7BD81F.toInt()
+    var numberText: String = "0"
+        set(v) {
+            field = v
+            invalidate()
+        }
+    var unitText: String = "km/h"
+        set(v) {
+            field = v
+            invalidate()
+        }
 
     private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
-        color = Colors.WHITE_20
     }
     private val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
-        color = Colors.TEAL
+    }
+    private val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val needle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+    }
+    private val numberPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+    }
+    private val unitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+    }
+
+    /** Abstand der Zahlen auf der Skala: 20, bei sehr hohen Werten 40. */
+    private fun step(): Int = if (maxValue / 20f <= 14f) 20 else 40
+
+    private fun pos(cx: Float, cy: Float, r: Float, deg: Float): Pair<Float, Float> {
+        val rad = Math.toRadians(deg.toDouble())
+        return Pair(cx + (r * Math.cos(rad)).toFloat(), cy + (r * Math.sin(rad)).toFloat())
     }
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
-        val stroke = context.dp(12).toFloat()
-        track.strokeWidth = stroke
-        arc.strokeWidth = stroke
-        val size = minOf(w, h) - stroke
-        val rect = RectF((w - size) / 2f, (h - size) / 2f, (w + size) / 2f, (h + size) / 2f)
+        val cx = w / 2f
+        val cy = h / 2f
+        val big = minOf(w, h) / 2f          // Halbmesser des Tachos
+        val ringR = big * 0.90f
+        val ringW = big * 0.07f
+
+        track.strokeWidth = ringW
+        track.color = Colors.WHITE_20
+        arc.strokeWidth = ringW
+        arc.color = (needleColor and 0x00FFFFFF) or 0x66000000
+        val rect = RectF(cx - ringR, cy - ringR, cx + ringR, cy + ringR)
         canvas.drawArc(rect, 135f, 270f, false, track)
-        canvas.drawArc(rect, 135f, 270f * (value / maxValue).coerceIn(0f, 1f), false, arc)
+        val frac = (value / maxValue).coerceIn(0f, 1f)
+        if (frac > 0.005f) canvas.drawArc(rect, 135f, 270f * frac, false, arc)
+
+        // Striche und Zahlen
+        val st = step()
+        val max = maxValue.toInt()
+        tick.color = Colors.WHITE_70
+        labelPaint.color = Colors.WHITE_70
+        labelPaint.textSize = big * 0.115f
+        var v = 0
+        while (v <= max) {
+            val deg = 135f + 270f * (v / maxValue)
+            val a = pos(cx, cy, big * 0.80f, deg)
+            val b = pos(cx, cy, big * 0.74f, deg)
+            tick.strokeWidth = big * 0.025f
+            canvas.drawLine(a.first, a.second, b.first, b.second, tick)
+            val t = pos(cx, cy, big * 0.60f, deg)
+            canvas.drawText(
+                v.toString(), t.first,
+                t.second - (labelPaint.ascent() + labelPaint.descent()) / 2f, labelPaint
+            )
+            // kleiner Strich zwischen zwei Zahlen
+            val half = v + st / 2
+            if (half < max) {
+                val dm = 135f + 270f * (half / maxValue)
+                val c = pos(cx, cy, big * 0.80f, dm)
+                val d = pos(cx, cy, big * 0.77f, dm)
+                tick.strokeWidth = big * 0.015f
+                canvas.drawLine(c.first, c.second, d.first, d.second, tick)
+            }
+            v += st
+        }
+
+        // Zeiger auf dem Ring
+        val nd = 135f + 270f * frac
+        val n1 = pos(cx, cy, big * 0.72f, nd)
+        val n2 = pos(cx, cy, big * 0.97f, nd)
+        needle.color = needleColor
+        needle.strokeWidth = big * 0.055f
+        canvas.drawLine(n1.first, n1.second, n2.first, n2.second, needle)
+
+        // Zahl und Einheit in der Mitte
+        numberPaint.color = Colors.TEXT
+        numberPaint.textSize = big * 0.34f
+        canvas.drawText(numberText, cx, cy + big * 0.14f, numberPaint)
+        unitPaint.color = needleColor
+        unitPaint.textSize = big * 0.115f
+        canvas.drawText(unitText.uppercase(), cx, cy + big * 0.34f, unitPaint)
     }
 }
 
 class SpeedTile(ctx: Context) : Tile(ctx) {
-    private val gauge = SpeedGauge(ctx)
-    private val number = ctx.label("0", 52f, bold = true).apply { gravity = Gravity.CENTER }
-    private val unit = ctx.label("km/h", 16f, Colors.WHITE_70).apply { gravity = Gravity.CENTER }
+    private val prefs = Prefs(ctx)
+    private val mph = prefs.speedUnit == "mph"
+    private val unitName = if (mph) "mph" else "km/h"
+    private val gauge = SpeedGauge(ctx).apply {
+        maxValue = prefs.speedMax.toFloat().coerceAtLeast(40f)
+        needleColor = prefs.speedColor
+        unitText = unitName
+    }
     private val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
 
     private val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
-            val kmh = if (location.hasSpeed()) location.speed * 3.6f else 0f
-            gauge.value = kmh
-            number.text = kmh.roundToInt().toString()
+            val ms = if (location.hasSpeed()) location.speed else 0f
+            val v = ms * (if (mph) 2.23694f else 3.6f)
+            gauge.value = v
+            gauge.numberText = v.roundToInt().toString()
         }
 
         override fun onProviderEnabled(provider: String) {}
@@ -192,13 +291,11 @@ class SpeedTile(ctx: Context) : Tile(ctx) {
                 setMargins(ctx.dp(4), ctx.dp(4), ctx.dp(4), ctx.dp(4))
             }
         )
-        val col = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            addView(number)
-            addView(unit)
-        }
-        addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
+    }
+
+    /** Tippen öffnet die Geschwindigkeits-Einstellungen. */
+    override fun onTap() {
+        openSettings(SettingsPage.PAGE_SPEED)
     }
 
     @SuppressLint("MissingPermission")
@@ -206,14 +303,14 @@ class SpeedTile(ctx: Context) : Tile(ctx) {
         if (ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
             != PackageManager.PERMISSION_GRANTED
         ) {
-            unit.text = tr("GPS-Recht fehlt")
+            gauge.unitText = tr("GPS-Recht fehlt")
             return
         }
-        unit.text = "km/h"
+        gauge.unitText = unitName
         try {
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, listener)
         } catch (e: Exception) {
-            unit.text = tr("Kein GPS")
+            gauge.unitText = tr("Kein GPS")
         }
     }
 
@@ -236,7 +333,6 @@ class MediaTile(ctx: Context) : Tile(ctx) {
 
     private val art = ImageView(ctx).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
-        alpha = 0.55f
     }
     private val title = ctx.label("Keine Wiedergabe", 20f, Color.WHITE, true).apply {
         maxLines = 1
@@ -268,29 +364,44 @@ class MediaTile(ctx: Context) : Tile(ctx) {
     private val sessionsChanged =
         MediaSessionManager.OnActiveSessionsChangedListener { list -> pick(list) }
 
-    override val view: View = FrameLayout(ctx).apply {
+    override val view: View = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
         background = roundedBg(0xFF18222B.toInt(), ctx.tileRadius())
         clipToOutline = true
-        addView(art, FrameLayout.LayoutParams(MATCH, MATCH))
-        addView(View(ctx).apply { setBackgroundColor(0x99000000.toInt()) },
-            FrameLayout.LayoutParams(MATCH, MATCH))
 
-        val col = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.BOTTOM
-            setPadding(ctx.dp(20), ctx.dp(16), ctx.dp(20), ctx.dp(16))
-            addView(title)
-            addView(artist)
-            addView(LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, ctx.dp(12), 0, 0)
-                addView(play)
-                addView(prev)
-                addView(next)
-            })
+        // Oben: Bild mit Titel; unten: eigene Leiste für die Tasten
+        val image = FrameLayout(ctx).apply {
+            addView(art, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(
+                View(ctx).apply {
+                    background = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                        intArrayOf(0xCC000000.toInt(), 0x00000000)
+                    )
+                },
+                FrameLayout.LayoutParams(MATCH, MATCH)
+            )
+            val texts = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.BOTTOM
+                setPadding(ctx.dp(20), ctx.dp(12), ctx.dp(20), ctx.dp(10))
+                addView(title)
+                addView(artist)
+            }
+            addView(texts, FrameLayout.LayoutParams(MATCH, MATCH))
         }
-        addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
+        addView(image, LinearLayout.LayoutParams(MATCH, 0, 1f))
+
+        val bar = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(0xFF10171D.toInt())
+            setPadding(ctx.dp(14), ctx.dp(8), ctx.dp(8), ctx.dp(8))
+            addView(play)
+            addView(prev)
+            addView(next)
+        }
+        addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
     }
 
     private fun controlButton(res: Int, onClick: () -> Unit): ImageButton =

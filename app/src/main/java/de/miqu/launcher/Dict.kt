@@ -546,5 +546,41 @@ object Dict {
         e("%d pro Reihe",
           "%d per row",
           "%d por fila")
+        e("Einheit",
+          "Unit",
+          "Unidad")
+        e("Höchstgeschwindigkeit",
+          "Maximum speed",
+          "Velocidad máxima")
+        e("Farbe des Zeigers",
+          "Needle colour",
+          "Color de la aguja")
+        e("Grün",
+          "Green",
+          "Verde")
+        e("Türkis",
+          "Turquoise",
+          "Turquesa")
+        e("Blau",
+          "Blue",
+          "Azul")
+        e("Orange",
+          "Orange",
+          "Naranja")
+        e("Rot",
+          "Red",
+          "Rojo")
+        e("Gelb",
+          "Yellow",
+          "Amarillo")
+        e("Weiß",
+          "White",
+          "Blanco")
+        e("Violett",
+          "Violet",
+          "Violeta")
+        e("Die Skala passt sich der Höchstgeschwindigkeit an. Tippen auf die Geschwindigkeits-Kachel öffnet diese Seite.",
+          "The scale adapts to the maximum speed. Tapping the speed tile opens this page.",
+          "La escala se adapta a la velocidad máxima. Al tocar el mosaico de velocidad se abre esta página.")
     }
 }

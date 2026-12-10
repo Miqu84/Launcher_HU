@@ -18,7 +18,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
 
     private val names = listOf(
         "Einrichtung", "Startbildschirm", "Darstellung", "Hintergründe",
-        "Uhr & Wetter", "Apps", "Navi-Fenster", "Hilfe"
+        "Uhr & Wetter", "Geschwindigkeit", "Apps", "Navi-Fenster", "Hilfe"
     )
     private val navItems = ArrayList<TextView>()
     private lateinit var dialog: Dialog
@@ -30,6 +30,11 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
 
     fun close() {
         if (::dialog.isInitialized) dialog.dismiss()
+    }
+
+    companion object {
+        const val PAGE_CLOCK = 4
+        const val PAGE_SPEED = 5
     }
 
     private val red = 0xFFFF6B6B.toInt()
@@ -117,8 +122,9 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
             2 -> pageLook()
             3 -> pageBackgrounds()
             4 -> pageClockWeather()
-            5 -> pageApps()
-            6 -> pageNavi()
+            5 -> pageSpeed()
+            6 -> pageApps()
+            7 -> pageNavi()
             else -> pageHelp()
         }
     }
@@ -353,6 +359,48 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
             }
         }
         note("Alle Anbieter sind kostenlos und brauchen keinen Schlüssel. Bright Sky nutzt Daten des Deutschen Wetterdienstes.")
+    }
+
+    private val speedColors = listOf(
+        0xFF7BD81F.toInt() to "Grün",
+        0xFF2EE6C5.toInt() to "Türkis",
+        0xFF2E7BFF.toInt() to "Blau",
+        0xFFFF9F1C.toInt() to "Orange",
+        0xFFFF4D4D.toInt() to "Rot",
+        0xFFFFD93D.toInt() to "Gelb",
+        0xFFFFFFFF.toInt() to "Weiß",
+        0xFFB06CFF.toInt() to "Violett"
+    )
+
+    private fun pageSpeed() {
+        section("Geschwindigkeit")
+        val units = listOf("kmh" to "km/h", "mph" to "mph")
+        val unitName = units.firstOrNull { it.first == a.prefs.speedUnit }?.second ?: "km/h"
+        row("Einheit", unitName) {
+            choose("Einheit", units, a.prefs.speedUnit) {
+                a.prefs.speedUnit = it
+                a.applyBackground()
+            }
+        }
+        val maxes = (100..320 step 20).map { it.toString() to "$it $unitName" }
+        row("Höchstgeschwindigkeit", "${a.prefs.speedMax} $unitName") {
+            choose("Höchstgeschwindigkeit", maxes, a.prefs.speedMax.toString()) {
+                a.prefs.speedMax = it.toInt()
+                a.applyBackground()
+            }
+        }
+        val colorName = speedColors.firstOrNull { it.first == a.prefs.speedColor }?.second ?: "Grün"
+        row("Farbe des Zeigers", colorName) {
+            choose(
+                "Farbe des Zeigers",
+                speedColors.map { it.first.toString() to it.second },
+                a.prefs.speedColor.toString()
+            ) {
+                a.prefs.speedColor = it.toInt()
+                a.applyBackground()
+            }
+        }
+        note("Die Skala passt sich der Höchstgeschwindigkeit an. Tippen auf die Geschwindigkeits-Kachel öffnet diese Seite.")
     }
 
     private fun pageApps() {

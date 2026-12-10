@@ -224,6 +224,11 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
 
     override val view: View = root
 
+    /** Tippen öffnet die Einstellungen für Uhr und Wetter. */
+    override fun onTap() {
+        openSettings(SettingsPage.PAGE_CLOCK)
+    }
+
     override fun onStart() {
         handler.removeCallbacks(task)
         handler.post(task)

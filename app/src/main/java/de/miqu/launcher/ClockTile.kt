@@ -167,6 +167,11 @@ class ClockTile(ctx: Context) : Tile(ctx) {
         dateView.text = if (sk == "off") "" else DateFormats.example(sk, locale)
     }
 
+    /** Tippen öffnet die Einstellungen für Uhr und Wetter. */
+    override fun onTap() {
+        openSettings(SettingsPage.PAGE_CLOCK)
+    }
+
     override fun onStart() {
         handler.removeCallbacks(tick)
         handler.post(tick)
