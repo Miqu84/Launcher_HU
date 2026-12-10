@@ -23,6 +23,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -63,9 +64,12 @@ abstract class Tile(protected val ctx: Context) {
 }
 
 object Freeform {
+    /**
+     * Zaehlt nur die Systemeinstellung. Das System-Feature allein sagt nichts darueber, ob
+     * Fenster mit Koordinaten wirklich schweben (viele Handys melden es, nutzen es aber nicht).
+     */
     fun isActive(ctx: Context): Boolean =
-        ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT) ||
-            Settings.Global.getInt(ctx.contentResolver, "enable_freeform_support", 0) == 1
+        Settings.Global.getInt(ctx.contentResolver, "enable_freeform_support", 0) == 1
 }
 
 // ---------------------------------------------------------------- Leer
@@ -138,14 +142,19 @@ class ClockTile(ctx: Context) : Tile(ctx) {
             format24Hour = "HH:mm"
             format12Hour = "HH:mm"
             setTextColor(Color.WHITE)
-            textSize = 56f
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            gravity = Gravity.CENTER
+            maxLines = 1
+            // Schrift passt sich der Kachelbreite an, damit die Uhrzeit nie abgeschnitten wird
+            setAutoSizeTextTypeUniformWithConfiguration(24, 56, 2, TypedValue.COMPLEX_UNIT_SP)
         })
         addView(android.widget.TextClock(ctx).apply {
             format24Hour = "EEEE, d. MMMM"
             format12Hour = "EEEE, d. MMMM"
             setTextColor(Colors.WHITE_70)
-            textSize = 18f
+            gravity = Gravity.CENTER
+            maxLines = 1
+            setAutoSizeTextTypeUniformWithConfiguration(11, 18, 1, TypedValue.COMPLEX_UNIT_SP)
         })
     }
 }
@@ -407,16 +416,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
     }
-    private val hint = ctx.label("Tippen: Zugriff auf Benachrichtigungen erlauben", 15f).apply {
-        gravity = Gravity.CENTER
-        visibility = View.GONE
-        setOnClickListener {
-            ctx.startActivity(
-                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        }
-    }
+    private var accessMissing = false
     private val prev = controlButton(android.R.drawable.ic_media_previous) {
         controller?.transportControls?.skipToPrevious()
     }
@@ -461,7 +461,6 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             })
         }
         addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
-        addView(hint, FrameLayout.LayoutParams(MATCH, MATCH))
     }
 
     private fun controlButton(res: Int, onClick: () -> Unit): ImageButton =
@@ -470,8 +469,9 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             setColorFilter(Color.WHITE)
             background = roundedBg(Colors.WHITE_20, ctx.dp(28).toFloat())
             setOnClickListener { onClick() }
-            layoutParams = LinearLayout.LayoutParams(ctx.dp(56), ctx.dp(56)).apply {
-                marginEnd = ctx.dp(10)
+            // Gleich breite Tasten, damit sie auch in schmalen Kacheln nicht abgeschnitten werden
+            layoutParams = LinearLayout.LayoutParams(0, ctx.dp(48), 1f).apply {
+                marginEnd = ctx.dp(6)
             }
         }
 
@@ -495,6 +495,13 @@ class MediaTile(ctx: Context) : Tile(ctx) {
 
     /** Tippen auf die Kachel öffnet die aktuelle (oder zuletzt genutzte) Musik-App. */
     override fun onTap() {
+        if (accessMissing) {
+            ctx.startActivity(
+                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            return
+        }
         val pkg = controller?.packageName ?: prefs.mediaPackage ?: return
         val intent = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -506,7 +513,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         val md = c?.metadata
         if (c == null || md == null) {
             title.text = "Keine Wiedergabe"
-            artist.text = ""
+            artist.text = if (accessMissing) "Tippen: Benachrichtigungszugriff erlauben" else ""
             art.setImageDrawable(null)
             play.setImageResource(android.R.drawable.ic_media_play)
             return
@@ -527,13 +534,17 @@ class MediaTile(ctx: Context) : Tile(ctx) {
     override fun onStart() {
         val allowed = NotificationManagerCompat.getEnabledListenerPackages(ctx)
             .contains(ctx.packageName)
-        hint.visibility = if (allowed) View.GONE else View.VISIBLE
-        if (!allowed) return
+        accessMissing = !allowed
+        if (!allowed) {
+            render()
+            return
+        }
         try {
             msm.addOnActiveSessionsChangedListener(sessionsChanged, listenerName)
             pick(msm.getActiveSessions(listenerName))
         } catch (e: SecurityException) {
-            hint.visibility = View.VISIBLE
+            accessMissing = true
+            render()
         }
     }
 

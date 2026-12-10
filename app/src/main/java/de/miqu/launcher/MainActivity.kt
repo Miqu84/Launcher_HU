@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     private val tiles = arrayOfNulls<Tile>(Prefs.SLOT_COUNT)
     private lateinit var favBox: LinearLayout
     private var started = false
+    private var lastAutoLaunch = 0L
 
     private val navRunnable = Runnable { launchNav() }
 
@@ -99,22 +100,76 @@ class MainActivity : Activity() {
         }
 
         val content = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        content.addView(makeHolder(0), lp(0, MATCH, 1.3f, r = m))
+        // Slot 0 ist die große Kachel, Slot 1 bis 4 die kleinen
+        when (prefs.layoutMode) {
+            1 -> {
+                // Große Kachel rechts
+                content.addView(smallGrid(m), lp(0, MATCH, 1f, r = m))
+                content.addView(makeHolder(0), lp(0, MATCH, 1.3f))
+            }
+            2 -> {
+                // Große Kachel in der Mitte, je zwei kleine links und rechts
+                content.addView(smallColumn(1, 2, m), lp(0, MATCH, 0.5f, r = m))
+                content.addView(makeHolder(0), lp(0, MATCH, 1.3f, r = m))
+                content.addView(smallColumn(3, 4, m), lp(0, MATCH, 0.5f))
+            }
+            else -> {
+                // Große Kachel links
+                content.addView(makeHolder(0), lp(0, MATCH, 1.3f, r = m))
+                content.addView(smallGrid(m), lp(0, MATCH, 1f))
+            }
+        }
 
-        val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(content, lp(MATCH, 0, 1f, m, m, m, 0))
+        root.addView(buildDock(), lp(MATCH, dp(84), 0f, m, m, m, m))
+        return root
+    }
+
+    /** Vier kleine Kacheln als 2x2-Block (Slot 1 bis 4). */
+    private fun smallGrid(m: Int): View {
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         row1.addView(makeHolder(1), lp(0, MATCH, 1f, r = m))
         row1.addView(makeHolder(2), lp(0, MATCH, 1f))
         val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         row2.addView(makeHolder(3), lp(0, MATCH, 1f, r = m))
         row2.addView(makeHolder(4), lp(0, MATCH, 1f))
-        right.addView(row1, lp(MATCH, 0, 1f, b = m))
-        right.addView(row2, lp(MATCH, 0, 1f))
-        content.addView(right, lp(0, MATCH, 1f))
+        grid.addView(row1, lp(MATCH, 0, 1f, b = m))
+        grid.addView(row2, lp(MATCH, 0, 1f))
+        return grid
+    }
 
-        root.addView(content, lp(MATCH, 0, 1f, m, m, m, 0))
-        root.addView(buildDock(), lp(MATCH, dp(84), 0f, m, m, m, m))
-        return root
+    /** Zwei kleine Kacheln untereinander. */
+    private fun smallColumn(top: Int, bottom: Int, m: Int): View {
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(makeHolder(top), lp(MATCH, 0, 1f, b = m))
+        col.addView(makeHolder(bottom), lp(MATCH, 0, 1f))
+        return col
+    }
+
+    private fun chooseLayout() {
+        val names = listOf(
+            "Große Kachel links (wie bisher)",
+            "Große Kachel rechts",
+            "Große Kachel in der Mitte"
+        )
+        val items = names.mapIndexed { i, name ->
+            val active = prefs.layoutMode == i
+            MenuItemDef(if (active) "$name (aktiv)" else name, accent = active) {
+                prefs.layoutMode = i
+                applyLayout()
+            }
+        }
+        showBigMenu(this, "Anordnung ändern", items)
+    }
+
+    /** Baut die Oberfläche mit der gewählten Anordnung neu auf. */
+    private fun applyLayout() {
+        setContentView(buildUi())
+        for (i in 0 until Prefs.SLOT_COUNT) bindSlot(i)
+        refreshFavorites()
+        // Ein schwebendes Navi-Fenster muss an die neue Position
+        scheduleNavLaunch(800, force = true)
     }
 
     private fun makeHolder(i: Int): FrameLayout {
@@ -139,13 +194,19 @@ class MainActivity : Activity() {
         }
         bar.addView(dockButton(R.drawable.ic_apps) { showAllApps() })
 
-        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val scroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            isFillViewport = true
+        }
+        // Favoriten sitzen mittig im Dock und wachsen mit jeder neuen App nach beiden Seiten
         favBox = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER
         }
-        scroll.addView(favBox, FrameLayout.LayoutParams(WRAP, MATCH))
-        bar.addView(scroll, lp(0, MATCH, 1f, l = dp(12), r = dp(12)))
+        scroll.addView(favBox, FrameLayout.LayoutParams(MATCH, MATCH))
+        // Links sitzt eine Taste, rechts zwei: der linke Rand gleicht das aus,
+        // damit die Mitte des Bereichs genau die Dock-Mitte ist.
+        bar.addView(scroll, lp(0, MATCH, 1f, l = dp(78), r = dp(12)))
 
         bar.addView(dockButton(android.R.drawable.ic_input_add) { addFavorite() })
         bar.addView(dockButton(android.R.drawable.ic_menu_preferences) { showSettings() },
@@ -221,7 +282,12 @@ class MainActivity : Activity() {
      */
     private fun scheduleNavLaunch(delayMs: Long, force: Boolean = false) {
         handler.removeCallbacks(navRunnable)
-        if (force || (prefs.autoStartNav && Freeform.isActive(this))) {
+        // Nie ohne aktive Freeform-Einstellung: sonst oeffnet die Karte im Vollbild und
+        // verdraengt den Launcher.
+        if (!Freeform.isActive(this)) return
+        val now = System.currentTimeMillis()
+        if (force || (prefs.autoStartNav && now - lastAutoLaunch > 30000L)) {
+            if (!force) lastAutoLaunch = now
             handler.postDelayed(navRunnable, delayMs)
         }
     }
@@ -360,9 +426,10 @@ class MainActivity : Activity() {
 
     private fun showSettings() {
         val items = listOf(
+            MenuItemDef("Anordnung ändern") { chooseLayout() },
             MenuItemDef("Navigations-App wählen") { chooseNavApp() },
             MenuItemDef("Musik-App wählen (für Tipp auf Musik-Kachel)") { chooseMediaApp() },
-            MenuItemDef("Navi automatisch starten: " + if (prefs.autoStartNav) "An" else "Aus") {
+            MenuItemDef("Navi-Fenster automatisch starten (nur mit Freeform): " + if (prefs.autoStartNav) "An" else "Aus") {
                 prefs.autoStartNav = !prefs.autoStartNav
                 showSettings()
             },
@@ -448,7 +515,14 @@ class MainActivity : Activity() {
             "System-Funktion Freeform: " + (if (feature) "ja" else "nein") + "\n" +
                 "enable_freeform_support: " + ff + "\n" +
                 "force_resizable_activities: " + resizable + "\n" +
-                "Recht WRITE_SECURE_SETTINGS: " + (if (hasSecureSettingsPermission()) "ja" else "nein")
+                "Recht WRITE_SECURE_SETTINGS: " + (if (hasSecureSettingsPermission()) "ja" else "nein") +
+                (if (ff == 0) {
+                    "\n\nHinweis: Schwebende Fenster brauchen enable_freeform_support = 1 " +
+                        "(Entwickleroptionen: Freeform-Fenster aktivieren) und danach einen Neustart. " +
+                        "Ohne das öffnet die Navi-App im Vollbild."
+                } else {
+                    ""
+                })
         )
     }
 

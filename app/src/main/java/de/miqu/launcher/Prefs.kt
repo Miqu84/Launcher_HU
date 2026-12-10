@@ -20,6 +20,13 @@ class Prefs(ctx: Context) {
             sp.edit().putString("nav_pkg", v).apply()
         }
 
+    /** 0 = große Kachel links, 1 = rechts, 2 = in der Mitte */
+    var layoutMode: Int
+        get() = sp.getInt("layout_mode", 0)
+        set(v) {
+            sp.edit().putInt("layout_mode", v).apply()
+        }
+
     var mediaPackage: String?
         get() = sp.getString("media_pkg", null)
         set(v) {
@@ -27,7 +34,7 @@ class Prefs(ctx: Context) {
         }
 
     var autoStartNav: Boolean
-        get() = sp.getBoolean("nav_auto", true)
+        get() = sp.getBoolean("nav_auto", false)
         set(v) {
             sp.edit().putBoolean("nav_auto", v).apply()
         }
