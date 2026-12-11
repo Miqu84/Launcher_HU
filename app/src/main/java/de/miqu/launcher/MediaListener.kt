@@ -57,7 +57,7 @@ class MediaListener : NotificationListenerService() {
 
         /** Ankunftszeit, z. B. "Ankunft um 02:04" */
         private val ARRIVAL = Regex(
-            """+'"""'+"""(?:ankunft|arrival|arrive|eta|llegada)\D{0,12}(\d{1,2})[:.](\d{2})""" + '"""'+""",
+            """(?:ankunft|arrival|arrive|eta|llegada)\D{0,12}(\d{1,2})[:.](\d{2})""",
             RegexOption.IGNORE_CASE
         )
 
