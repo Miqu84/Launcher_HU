@@ -34,6 +34,13 @@ class Prefs(ctx: Context) {
             sp.edit().putInt("map_tilt", v).apply()
         }
 
+    /** Kartenfarbe: "auto" (wie der Launcher), "day" oder "night" */
+    var mapTheme: String
+        get() = sp.getString("map_theme", "auto") ?: "auto"
+        set(v) {
+            sp.edit().putString("map_theme", v).apply()
+        }
+
     /** Navi-Fenster per Bedienungshilfe an die Kachel schieben */
     var a11yPlace: Boolean
         get() = sp.getBoolean("a11y_place", true)

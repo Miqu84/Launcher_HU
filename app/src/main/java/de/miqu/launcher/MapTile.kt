@@ -56,6 +56,8 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
     private var bearing = 0.0
     private var lastW = 0
     private var lastH = 0
+    private var rawStyle: String? = null
+    private var nightApplied: Boolean? = null
 
     private val mapView: MapView
 
@@ -161,6 +163,9 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         sub.visibility = if (info.sub.isEmpty()) View.GONE else View.VISIBLE
         if (info.icon != null) {
             icon.setImageBitmap(info.icon)
+            // Einfarbige (schwarze) Pfeile weiß einfärben, damit sie auf der dunklen Leiste lesbar sind
+            if (isMono(info.icon)) icon.setColorFilter(Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN)
+            else icon.clearColorFilter()
             icon.visibility = View.VISIBLE
         } else {
             icon.visibility = View.GONE
@@ -169,7 +174,34 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         applyPadding()
     }
 
+    /** Ist das Bild einfarbig (nur Grautöne mit Transparenz)? Dann ist es ein Symbol, das man einfärben darf. */
+    private fun isMono(b: android.graphics.Bitmap): Boolean {
+        val step = maxOf(1, minOf(b.width, b.height) / 12)
+        var y = 0
+        while (y < b.height) {
+            var x = 0
+            while (x < b.width) {
+                val c = b.getPixel(x, y)
+                if (Color.alpha(c) > 40) {
+                    val r = Color.red(c)
+                    val g = Color.green(c)
+                    val bl = Color.blue(c)
+                    if (maxOf(r, g, bl) - minOf(r, g, bl) > 40) return false
+                }
+                x += step
+            }
+            y += step
+        }
+        return true
+    }
+
     // ------------------------------------------------------------ Karte
+
+    private fun wantNight(): Boolean = when (prefs.mapTheme) {
+        "day" -> false
+        "night" -> true
+        else -> !Colors.light
+    }
 
     private fun styleFile() = File(ctx.filesDir, "map_style.json")
 
@@ -195,20 +227,22 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
                     Logger.log(ctx, "Karte: Stil nicht ladbar (" + e.javaClass.simpleName + ")")
                 }
             }
-            val json = raw?.let {
-                try {
-                    darken(it)
-                } catch (e: Exception) {
-                    Logger.log(ctx, "Karte: Stil nicht umfärbbar (" + e.javaClass.simpleName + ")")
-                    it
-                }
-            }
-            if (json != null) main.post { if (!destroyed) applyStyle(json) }
+            if (raw != null) main.post { if (!destroyed) { rawStyle = raw; applyStyle() } }
         }
     }
 
-    private fun applyStyle(json: String) {
+    private fun applyStyle() {
         val m = map ?: return
+        val raw = rawStyle ?: return
+        val night = wantNight()
+        val json = try {
+            restyle(raw, night)
+        } catch (e: Exception) {
+            Logger.log(ctx, "Karte: Stil nicht umfärbbar (" + e.javaClass.simpleName + ")")
+            raw
+        }
+        nightApplied = night
+        styleReady = false
         m.setStyle(Style.Builder().fromJson(json)) { style ->
             val src = GeoJsonSource("me-src")
             style.addSource(src)
@@ -227,13 +261,13 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
                 )
             )
             styleReady = true
-            Logger.log(ctx, "Karte: Stil geladen")
+            Logger.log(ctx, "Karte: Stil geladen (" + (if (night) "Nacht" else "Tag") + ")")
             lastLocation()?.let { onFix(it, true) }
         }
     }
 
     /** Färbt den hellen OpenFreeMap-Stil in dunkle Launcher-Farben um (Straßen heller, Hauptstraßen mit Akzent). */
-    private fun darken(raw: String): String {
+    private fun restyle(raw: String, night: Boolean): String {
         val st = JSONObject(raw)
         val layers: JSONArray = st.getJSONArray("layers")
         for (i in 0 until layers.length()) {
@@ -241,6 +275,13 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
             val id = l.optString("id")
             val type = l.optString("type")
             val paint = l.optJSONObject("paint") ?: JSONObject().also { l.put("paint", it) }
+            if (!night) {
+                // Tagesansicht: Originalfarben, nur Namen früher zeigen
+                if (type == "symbol" && l.has("minzoom")) {
+                    l.put("minzoom", maxOf(0.0, l.optDouble("minzoom") - 1.5))
+                }
+                continue
+            }
             when (type) {
                 "background" -> paint.put("background-color", "#0D141C")
                 "fill" -> {
@@ -329,6 +370,10 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
 
     private fun onFix(loc: Location, first: Boolean) {
         val m = map ?: return
+        if (styleReady && nightApplied != wantNight()) {
+            applyStyle()
+            return
+        }
         if (!styleReady) return
         if (!gotFix) {
             gotFix = true
@@ -364,6 +409,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         mapView.onResume()
         NavInfo.add(navListener)
         render(NavInfo.current)
+        if (styleReady && nightApplied != wantNight()) applyStyle()
         if (!hasPermission()) {
             gpsHint.text = tr("GPS-Recht fehlt")
             return

@@ -672,5 +672,17 @@ object Dict {
         e("Karte",
           "Map",
           "Mapa")
+        e("Kartenfarbe",
+          "Map colors",
+          "Colores del mapa")
+        e("Automatisch (wie der Launcher)",
+          "Automatic (like the launcher)",
+          "Automático (como el launcher)")
+        e("Tag (hell)",
+          "Day (light)",
+          "Día (claro)")
+        e("Nacht (dunkel)",
+          "Night (dark)",
+          "Noche (oscuro)")
     }
 }

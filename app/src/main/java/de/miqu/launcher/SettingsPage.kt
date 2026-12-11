@@ -473,6 +473,18 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
                 refresh()
             }
         }
+        val themes = listOf(
+            "auto" to "Automatisch (wie der Launcher)",
+            "day" to "Tag (hell)",
+            "night" to "Nacht (dunkel)"
+        )
+        val themeName = themes.firstOrNull { it.first == a.prefs.mapTheme }?.second ?: themes[0].second
+        row("Kartenfarbe", themeName) {
+            choose("Kartenfarbe", themes, a.prefs.mapTheme) {
+                a.prefs.mapTheme = it
+                refresh()
+            }
+        }
         note("Unten in der Karte erscheint der nächste Hinweis aus Google Maps oder Waze (Benachrichtigungszugriff nötig). Tippen auf die Karte öffnet die Navi-App.")
         section("Navi-Fenster")
         switchRow(
