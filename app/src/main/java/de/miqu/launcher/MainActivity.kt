@@ -46,6 +46,44 @@ class MainActivity : Activity() {
 
     private val navRunnable = Runnable { launchNav() }
 
+    // Offene Fenster (Einstellungen, Menues, Assistent) und ob die Navi gerade in der Kachel laeuft
+    private val overlays = ArrayList<android.app.Dialog>()
+    private var navShown = false
+    private var lastNavRetry = 0L
+    private val overlayPoll = object : Runnable {
+        override fun run() {
+            val before = overlays.size
+            overlays.removeAll { !it.isShowing }
+            if (overlays.isEmpty()) {
+                if (before > 0 && navShown) scheduleNavLaunch(400, force = true)
+            } else {
+                handler.postDelayed(this, 400)
+            }
+        }
+    }
+
+    fun overlayActive(): Boolean {
+        overlays.removeAll { !it.isShowing }
+        return overlays.isNotEmpty()
+    }
+
+    /**
+     * Ein Fenster des Launchers ist offen: das schwebende Navi-Fenster wuerde es verdecken,
+     * deshalb kommt der Launcher nach vorn. Beim Schliessen kehrt die Navi in die Kachel zurueck.
+     */
+    fun trackOverlay(d: android.app.Dialog) {
+        overlays.add(d)
+        handler.removeCallbacks(navRunnable)
+        if (navShown) {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            )
+        }
+        handler.removeCallbacks(overlayPoll)
+        handler.postDelayed(overlayPoll, 400)
+    }
+
     private val themeTicker = object : Runnable {
         override fun run() {
             checkTheme()
@@ -72,6 +110,8 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        // Waehrend Einstellungen oder Assistent offen sind, bleibt die Navi weg
+        if (overlayActive() || wizard != null) return
         // Home-Taste gedrueckt: Karte wieder an ihren Platz holen
         scheduleNavLaunch(600)
     }
@@ -369,6 +409,8 @@ class MainActivity : Activity() {
         // Nie ohne aktive Freeform-Einstellung: sonst oeffnet die Karte im Vollbild und
         // verdraengt den Launcher.
         if (!Freeform.isActive(this)) return
+        // Erst den Einrichtungs-Assistenten fertig machen lassen
+        if (!prefs.setupDone && wizard != null) return
         val now = System.currentTimeMillis()
         if (force || (prefs.autoStartNav && now - lastAutoLaunch > 30000L)) {
             if (!force) lastAutoLaunch = now
@@ -382,6 +424,7 @@ class MainActivity : Activity() {
      */
     private fun launchNav() {
         val holder = navHolder() ?: return
+        if (overlayActive()) return
         val pkg = prefs.navPackage ?: NavApps.default(this)
         if (pkg == null) {
             chooseNavApp()
@@ -423,11 +466,22 @@ class MainActivity : Activity() {
             // erlauben schwebende Fenster auch ohne das; sonst oeffnet die App im Vollbild.
             Freeform.requestMode(this, options)
             startActivity(intent, options.toBundle())
+            navShown = true
             Logger.log(this, "startActivity: ok")
             if (prefs.a11yPlace) {
                 val service = WindowPlacerService.instance
                 if (service != null) {
-                    handler.postDelayed({ service.placeWindow(pkg, bounds) }, 1500)
+                    handler.postDelayed({
+                        service.placeWindow(pkg, bounds, 0) {
+                            // Kaltstart kam im Vollbild: einmal neu starten
+                            val now = System.currentTimeMillis()
+                            if (now - lastNavRetry > 20000L) {
+                                lastNavRetry = now
+                                Logger.log(this, "Navi kam im Vollbild: Neustart des Fensters")
+                                scheduleNavLaunch(500, force = true)
+                            }
+                        }
+                    }, 1500)
                 } else {
                     Logger.log(this, "Bedienungshilfe nicht aktiv: Fenster wird nicht ausgerichtet")
                 }

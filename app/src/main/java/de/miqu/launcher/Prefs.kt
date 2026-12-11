@@ -162,6 +162,13 @@ class Prefs(ctx: Context) {
             sp.edit().putInt("nav_launch", v).apply()
         }
 
+    /** Zurück-Taste im schwebenden Navi-Fenster abfangen */
+    var blockBack: Boolean
+        get() = sp.getBoolean("block_back", true)
+        set(v) {
+            sp.edit().putBoolean("block_back", v).apply()
+        }
+
     /** "kmh" oder "mph" */
     var speedUnit: String
         get() = sp.getString("speed_unit", "kmh") ?: "kmh"

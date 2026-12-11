@@ -621,5 +621,11 @@ object Dict {
         e("Keine Telefon-App gefunden",
           "No phone app found",
           "No se encontró ninguna app de teléfono")
+        e("Zurück-Taste im Navi-Fenster sperren",
+          "Block back key in the navigation window",
+          "Bloquear la tecla Atrás en la ventana de navegación")
+        e("Verhindert, dass Zurück die Navi-App beendet, solange sie in der Kachel läuft",
+          "Stops Back from closing the navigation app while it runs in the tile",
+          "Evita que Atrás cierre la app de navegación mientras está en el mosaico")
     }
 }

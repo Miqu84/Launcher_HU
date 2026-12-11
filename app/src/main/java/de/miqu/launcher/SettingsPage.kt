@@ -96,6 +96,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         d.window?.setBackgroundDrawable(ColorDrawable(Colors.BG))
         d.show()
         d.window?.setLayout(MATCH, MATCH)
+        a.trackOverlay(d)
         select(current)
     }
 
@@ -456,6 +457,11 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
             "Navi-Fenster beim Öffnen des Launchers starten (nur mit Freeform)",
             a.prefs.autoStartNav
         ) { a.prefs.autoStartNav = it }
+        switchRow(
+            "Zurück-Taste im Navi-Fenster sperren",
+            "Verhindert, dass Zurück die Navi-App beendet, solange sie in der Kachel läuft",
+            a.prefs.blockBack
+        ) { a.prefs.blockBack = it }
         val launches = listOf(
             "0" to "Standard (App-Symbol)",
             "1" to "Karten-Link",
@@ -466,6 +472,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         row("Startart der Navi", launchName) {
             choose("Startart der Navi", launches, a.prefs.navLaunch.toString()) {
                 a.prefs.navLaunch = it.toInt()
+                refresh()
             }
         }
         note("Wenn die Navi nicht in der Kachel erscheint, andere Startarten probieren und danach das Protokoll teilen.")

@@ -7,6 +7,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import kotlin.math.abs
@@ -38,6 +39,29 @@ class WindowPlacerService : AccessibilityService() {
         // Keine Ereignisse nötig
     }
 
+    /**
+     * Zurück im schwebenden Navi-Fenster abfangen: sonst beendet es die Navi-App,
+     * obwohl man im Launcher zurück tippt.
+     */
+    override fun onKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_BACK) return false
+        return try {
+            val prefs = Prefs(this)
+            if (!prefs.blockBack) return false
+            val pkg = prefs.navPackage ?: NavApps.default(this) ?: return false
+            if (rootInActiveWindow?.packageName?.toString() != pkg) return false
+            val win = findWindow(pkg) ?: return false
+            val r = Rect()
+            win.getBoundsInScreen(r)
+            val dm = resources.displayMetrics
+            val fullscreen = r.width() >= dm.widthPixels - 8 && r.height() >= dm.heightPixels - dp(60)
+            // Nur im schwebenden Fenster sperren, im Vollbild gilt Zurück normal
+            !fullscreen
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     override fun onInterrupt() {
         // Nichts zu unterbrechen
     }
@@ -60,7 +84,7 @@ class WindowPlacerService : AccessibilityService() {
     }
 
     /** Richtet das Fenster von [pkg] auf [target] aus, in mehreren Schritten mit Kontrolle. */
-    fun placeWindow(pkg: String, target: Rect, attempt: Int = 0) {
+    fun placeWindow(pkg: String, target: Rect, attempt: Int = 0, onFullscreen: (() -> Unit)? = null) {
         if (attempt >= MAX_ATTEMPTS) {
             Logger.log(this, "Ausrichten aufgegeben nach $MAX_ATTEMPTS Versuchen")
             return
@@ -68,7 +92,7 @@ class WindowPlacerService : AccessibilityService() {
         val win = findWindow(pkg)
         if (win == null) {
             Logger.log(this, "Fenster von $pkg nicht gefunden (Versuch $attempt)")
-            handler.postDelayed({ placeWindow(pkg, target, attempt + 1) }, 1200)
+            handler.postDelayed({ placeWindow(pkg, target, attempt + 1, onFullscreen) }, 1200)
             return
         }
 
@@ -89,10 +113,11 @@ class WindowPlacerService : AccessibilityService() {
         }
         if (fullscreen) {
             Logger.log(this, "Fenster im Vollbild: kein Freeform, Verschieben nicht möglich")
+            onFullscreen?.invoke()
             return
         }
 
-        val next = { handler.postDelayed({ placeWindow(pkg, target, attempt + 1) }, 600) }
+        val next = { handler.postDelayed({ placeWindow(pkg, target, attempt + 1, onFullscreen) }, 600) }
         val sizeOk = near(r.width(), target.width()) && near(r.height(), target.height())
         if (!sizeOk) {
             // Größe: rechte untere Ecke ziehen
