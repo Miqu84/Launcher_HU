@@ -27,6 +27,13 @@ class Prefs(ctx: Context) {
             sp.edit().putInt("layout_mode", v).apply()
         }
 
+    /** Kippwinkel der eingebauten Karte in Grad (0 = flach von oben) */
+    var mapTilt: Int
+        get() = sp.getInt("map_tilt", 60)
+        set(v) {
+            sp.edit().putInt("map_tilt", v).apply()
+        }
+
     /** Navi-Fenster per Bedienungshilfe an die Kachel schieben */
     var a11yPlace: Boolean
         get() = sp.getBoolean("a11y_place", true)
@@ -167,6 +174,20 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("block_back", true)
         set(v) {
             sp.edit().putBoolean("block_back", v).apply()
+        }
+
+    /** Gewählte Telefon-App für den Dock-Knopf (leer = automatisch) */
+    var phonePackage: String?
+        get() = sp.getString("phone_pkg", null)
+        set(v) {
+            sp.edit().putString("phone_pkg", v).apply()
+        }
+
+    /** Gewählter Sprachassistent als "Aktion|Paket" (leer = automatisch) */
+    var voiceChoice: String?
+        get() = sp.getString("voice_choice", null)
+        set(v) {
+            sp.edit().putString("voice_choice", v).apply()
         }
 
     /** "kmh" oder "mph" */

@@ -121,8 +121,9 @@ class WindowPlacerService : AccessibilityService() {
         val sizeOk = near(r.width(), target.width()) && near(r.height(), target.height())
         if (!sizeOk) {
             // Größe: rechte untere Ecke ziehen
-            val x1 = (r.right - 3).toFloat()
-            val y1 = (r.bottom - 3).toFloat()
+            // Die Greifzone zum Vergrößern liegt knapp AUSSERHALB des Fensters
+            val x1 = (r.right + dp(3)).toFloat()
+            val y1 = (r.bottom + dp(3)).toFloat()
             val x2 = x1 + (target.width() - r.width())
             val y2 = y1 + (target.height() - r.height())
             drag(x1, y1, x2, y2, "Größe") { next() }

@@ -1,91 +1,403 @@
 package de.miqu.launcher
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
-import android.widget.ImageButton
-import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.views.CustomZoomButtonsController
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.TilesOverlay
-import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
-import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.sources.GeoJsonSource
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
 
 /**
- * Eingebaute Live-Karte (OpenStreetMap) mit Standort. Braucht kein Root und kein Freeform.
- * Unten links: Navi-App im Vollbild öffnen. Oben rechts: Kachel wechseln.
+ * Eingebaute Vektorkarte (OpenFreeMap / OpenStreetMap, MapLibre): dunkel, gekippt, mit 3D-Gebäuden
+ * und der Fahrtrichtung nach oben. Braucht kein Root und kein Freeform-Fenster.
+ * Unten liegt eine halbtransparente Leiste mit dem aktuellen Hinweis aus der Navi-Benachrichtigung.
+ * Tippen öffnet die Navi-App, langes Tippen wechselt die Kachel.
  */
 class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(ctx) {
 
-    init {
-        val conf = Configuration.getInstance()
-        conf.load(ctx, ctx.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
-        conf.userAgentValue = ctx.packageName
-        conf.osmdroidBasePath = File(ctx.filesDir, "osmdroid")
-        conf.osmdroidTileCache = File(ctx.filesDir, "osmdroid/tiles")
-    }
+    private val prefs = Prefs(ctx)
+    private val main = Handler(Looper.getMainLooper())
+    private val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
 
-    private val map: MapView = MapView(ctx).apply {
-        setTileSource(TileSourceFactory.MAPNIK)
-        setMultiTouchControls(true)
-        zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-        controller.setZoom(17.0)
-        // Dunkle Karte passend zum Launcher
-        overlayManager.tilesOverlay.setColorFilter(TilesOverlay.INVERT_COLORS)
-    }
+    private var map: MapLibreMap? = null
+    private var meSource: GeoJsonSource? = null
+    private var styleReady = false
+    private var gotFix = false
+    private var running = false
+    private var destroyed = false
+    private var bearing = 0.0
+    private var lastW = 0
+    private var lastH = 0
 
-    private val me = MyLocationNewOverlay(GpsMyLocationProvider(ctx), map).apply {
-        setDrawAccuracyEnabled(false)
-    }
+    private val mapView: MapView
 
     init {
-        map.overlays.add(me)
-    }
-
-    private fun mapButton(res: Int, onClick: () -> Unit): ImageButton =
-        ImageButton(ctx).apply {
-            setImageResource(res)
-            setColorFilter(Color.WHITE)
-            background = roundedBg(0xCC18222B.toInt(), ctx.dp(28).toFloat())
-            setOnClickListener { onClick() }
+        MapLibre.getInstance(ctx)
+        // Texturmodus, damit die Karte mit abgerundeten Ecken beschnitten werden kann
+        val options = MapLibreMapOptions.createFromAttributes(ctx).textureMode(true)
+        mapView = MapView(ctx, options)
+        mapView.onCreate(null)
+        mapView.getMapAsync { m ->
+            map = m
+            m.uiSettings.setAllGesturesEnabled(false)
+            m.uiSettings.isCompassEnabled = false
+            m.uiSettings.isLogoEnabled = false
+            m.uiSettings.isAttributionEnabled = true
+            m.uiSettings.attributionGravity = Gravity.TOP or Gravity.END
+            m.uiSettings.setAttributionMargins(0, ctx.dp(6), ctx.dp(6), 0)
+            m.cameraPosition = CameraPosition.Builder()
+                .target(LatLng(51.16, 10.45)).zoom(5.0).tilt(0.0).bearing(0.0).build()
+            applyPadding()
+            loadStyle()
         }
+    }
+
+    // ------------------------------------------------------------ Oberfläche
+
+    private val title = ctx.label("", 20f, Color.WHITE, true).apply {
+        maxLines = 2
+        ellipsize = android.text.TextUtils.TruncateAt.END
+    }
+    private val text = ctx.label("", 14f, Colors.ON_TILE_70).apply {
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+    }
+    private val sub = ctx.label("", 14f, Colors.ON_TILE_70).apply {
+        gravity = Gravity.END
+        maxLines = 2
+    }
+    private val icon = ImageView(ctx).apply {
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        visibility = View.GONE
+    }
+
+    private val bar = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setBackgroundColor(0xA00B1219.toInt())
+        setPadding(ctx.dp(14), ctx.dp(10), ctx.dp(14), ctx.dp(10))
+        visibility = View.GONE
+        addView(icon, LinearLayout.LayoutParams(ctx.dp(48), ctx.dp(48)).apply { rightMargin = ctx.dp(12) })
+        addView(
+            LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(title)
+                addView(text)
+            },
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        addView(sub, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = ctx.dp(12) })
+    }
+
+    private val gpsHint: TextView = ctx.label("GPS wird gesucht …", 13f, Color.WHITE).apply {
+        background = roundedBg(0xA00B1219.toInt(), ctx.dp(14).toFloat())
+        setPadding(ctx.dp(12), ctx.dp(6), ctx.dp(12), ctx.dp(6))
+    }
+
+    private val touch = View(ctx).apply {
+        setOnClickListener { onOpenNav() }
+        setOnLongClickListener {
+            onChoose()
+            true
+        }
+    }
 
     override val view: View = FrameLayout(ctx).apply {
         background = roundedBg(Colors.CARD, ctx.tileRadius())
         clipToOutline = true
-        addView(map, FrameLayout.LayoutParams(MATCH, MATCH))
+        addView(mapView, FrameLayout.LayoutParams(MATCH, MATCH))
+        addView(bar, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         addView(
-            mapButton(android.R.drawable.ic_menu_directions, onOpenNav),
-            FrameLayout.LayoutParams(ctx.dp(56), ctx.dp(56), Gravity.BOTTOM or Gravity.START)
-                .apply { setMargins(ctx.dp(12), 0, 0, ctx.dp(12)) }
+            gpsHint,
+            FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START)
+                .apply { setMargins(ctx.dp(12), ctx.dp(12), 0, 0) }
         )
-        addView(
-            mapButton(android.R.drawable.ic_menu_more, onChoose),
-            FrameLayout.LayoutParams(ctx.dp(56), ctx.dp(56), Gravity.TOP or Gravity.END)
-                .apply { setMargins(0, ctx.dp(12), ctx.dp(12), 0) }
-        )
+        addView(touch, FrameLayout.LayoutParams(MATCH, MATCH))
     }
 
-    override fun onStart() {
-        map.onResume()
-        try {
-            me.enableMyLocation()
-            me.enableFollowLocation()
-        } catch (e: Exception) {
-            // Standort-Recht fehlt
+    // ------------------------------------------------------------ Hinweis aus der Navi-App
+
+    private val navListener: (NavInfo.Info?) -> Unit = { render(it) }
+
+    private fun render(info: NavInfo.Info?) {
+        if (info == null) {
+            bar.visibility = View.GONE
+            return
         }
+        val first = if (info.title.isNotEmpty()) info.title else info.text
+        val second = if (info.title.isNotEmpty()) info.text else ""
+        title.text = first
+        text.text = second
+        text.visibility = if (second.isEmpty()) View.GONE else View.VISIBLE
+        sub.text = info.sub
+        sub.visibility = if (info.sub.isEmpty()) View.GONE else View.VISIBLE
+        if (info.icon != null) {
+            icon.setImageBitmap(info.icon)
+            icon.visibility = View.VISIBLE
+        } else {
+            icon.visibility = View.GONE
+        }
+        bar.visibility = View.VISIBLE
+        applyPadding()
+    }
+
+    // ------------------------------------------------------------ Karte
+
+    private fun styleFile() = File(ctx.filesDir, "map_style.json")
+
+    /** Lädt den Kartenstil (mit Zwischenspeicher für Fahrten ohne Internet) und färbt ihn dunkel ein. */
+    private fun loadStyle() {
+        thread {
+            var raw: String? = null
+            try {
+                val c = URL(STYLE_URL).openConnection() as HttpURLConnection
+                c.connectTimeout = 8000
+                c.readTimeout = 8000
+                c.setRequestProperty("User-Agent", ctx.packageName)
+                raw = c.inputStream.bufferedReader().use { it.readText() }
+                try {
+                    styleFile().writeText(raw)
+                } catch (e: Exception) {
+                    // Zwischenspeicher ist nur eine Zugabe
+                }
+            } catch (e: Exception) {
+                try {
+                    raw = styleFile().readText()
+                } catch (e2: Exception) {
+                    Logger.log(ctx, "Karte: Stil nicht ladbar (" + e.javaClass.simpleName + ")")
+                }
+            }
+            val json = raw?.let {
+                try {
+                    darken(it)
+                } catch (e: Exception) {
+                    Logger.log(ctx, "Karte: Stil nicht umfärbbar (" + e.javaClass.simpleName + ")")
+                    it
+                }
+            }
+            if (json != null) main.post { if (!destroyed) applyStyle(json) }
+        }
+    }
+
+    private fun applyStyle(json: String) {
+        val m = map ?: return
+        m.setStyle(Style.Builder().fromJson(json)) { style ->
+            val src = GeoJsonSource("me-src")
+            style.addSource(src)
+            meSource = src
+            style.addLayer(
+                CircleLayer("me-halo", "me-src").withProperties(
+                    PropertyFactory.circleRadius(15f),
+                    PropertyFactory.circleColor("#FFFFFF"),
+                    PropertyFactory.circleOpacity(0.92f)
+                )
+            )
+            style.addLayer(
+                CircleLayer("me-dot", "me-src").withProperties(
+                    PropertyFactory.circleRadius(9.5f),
+                    PropertyFactory.circleColor("#2F9BFF")
+                )
+            )
+            styleReady = true
+            Logger.log(ctx, "Karte: Stil geladen")
+            lastLocation()?.let { onFix(it, true) }
+        }
+    }
+
+    /** Färbt den hellen OpenFreeMap-Stil in dunkle Launcher-Farben um (Straßen heller, Hauptstraßen mit Akzent). */
+    private fun darken(raw: String): String {
+        val st = JSONObject(raw)
+        val layers: JSONArray = st.getJSONArray("layers")
+        for (i in 0 until layers.length()) {
+            val l = layers.getJSONObject(i)
+            val id = l.optString("id")
+            val type = l.optString("type")
+            val paint = l.optJSONObject("paint") ?: JSONObject().also { l.put("paint", it) }
+            when (type) {
+                "background" -> paint.put("background-color", "#0D141C")
+                "fill" -> {
+                    paint.remove("fill-pattern")
+                    val c = when {
+                        Regex("water").containsMatchIn(id) -> "#123049"
+                        Regex("park|wood|forest|grass|landcover|nature|garden|golf|pitch").containsMatchIn(id) -> "#12301F"
+                        Regex("building").containsMatchIn(id) -> "#26364A"
+                        Regex("aeroway|runway|taxiway").containsMatchIn(id) -> "#1A2430"
+                        else -> "#141D27"
+                    }
+                    paint.put("fill-color", c)
+                }
+                "fill-extrusion" -> {
+                    paint.put("fill-extrusion-color", "#33506E")
+                    paint.put("fill-extrusion-opacity", 0.92)
+                }
+                "line" -> {
+                    val c = when {
+                        Regex("water").containsMatchIn(id) -> "#123049"
+                        Regex("rail|aeroway|boundary|ferry").containsMatchIn(id) -> "#2A3A4C"
+                        Regex("casing").containsMatchIn(id) -> "#070C12"
+                        Regex("motorway|trunk|primary").containsMatchIn(id) -> "#35C9D6"
+                        Regex("secondary|tertiary").containsMatchIn(id) -> "#7C9CC2"
+                        Regex("path|track|pedestrian|footway|cycleway").containsMatchIn(id) -> "#34495E"
+                        else -> "#5A738E"
+                    }
+                    paint.put("line-color", c)
+                }
+                "symbol" -> {
+                    paint.put("text-color", "#D2DCE6")
+                    paint.put("text-halo-color", "#0D141C")
+                    paint.put("text-halo-width", 1.4)
+                    // Orts- und Straßennamen schon etwas früher zeigen
+                    if (l.has("minzoom")) l.put("minzoom", maxOf(0.0, l.optDouble("minzoom") - 1.5))
+                }
+            }
+        }
+        return st.toString()
+    }
+
+    /** Das eigene Fahrzeug liegt im unteren Drittel, so sieht man mehr von der Strecke voraus. */
+    private fun applyPadding() {
+        val m = map ?: return
+        if (lastH <= 0) return
+        val barH = if (bar.visibility == View.VISIBLE) bar.height else 0
+        val tilt = prefs.mapTilt
+        val top = if (tilt > 0) (lastH * 0.34f).toInt() else 0
+        m.setPadding(0, top, 0, barH)
+    }
+
+    override fun onResized(w: Int, h: Int) {
+        lastW = w
+        lastH = h
+        applyPadding()
+    }
+
+    // ------------------------------------------------------------ Standort
+
+    private val listener = object : LocationListener {
+        override fun onLocationChanged(location: Location) {
+            onFix(location, false)
+        }
+
+        override fun onProviderEnabled(provider: String) {}
+        override fun onProviderDisabled(provider: String) {}
+
+        @Deprecated("Deprecated in Java")
+        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {
+        }
+    }
+
+    private fun hasPermission() =
+        ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    @SuppressLint("MissingPermission")
+    private fun lastLocation(): Location? {
+        if (!hasPermission()) return null
+        return try {
+            lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun onFix(loc: Location, first: Boolean) {
+        val m = map ?: return
+        if (!styleReady) return
+        if (!gotFix) {
+            gotFix = true
+            gpsHint.visibility = View.GONE
+        }
+        meSource?.setGeoJson(
+            "{\"type\":\"Point\",\"coordinates\":[${loc.longitude},${loc.latitude}]}"
+        )
+        if (loc.hasBearing() && loc.speed > 1.5f) bearing = loc.bearing.toDouble()
+        val tilt = prefs.mapTilt.toDouble()
+        // Bei schneller Fahrt etwas herauszoomen
+        val kmh = if (loc.hasSpeed()) loc.speed * 3.6 else 0.0
+        val zoom = (17.6 - (kmh / 100.0) * 1.3).coerceIn(16.0, 17.6)
+        val cp = CameraPosition.Builder()
+            .target(LatLng(loc.latitude, loc.longitude))
+            .zoom(zoom).tilt(tilt).bearing(if (tilt > 0) bearing else 0.0)
+            .build()
+        applyPadding()
+        if (first || !running) {
+            m.moveCamera(CameraUpdateFactory.newCameraPosition(cp))
+        } else {
+            m.easeCamera(CameraUpdateFactory.newCameraPosition(cp), 900)
+        }
+    }
+
+    // ------------------------------------------------------------ Lebenszyklus
+
+    @SuppressLint("MissingPermission")
+    override fun onStart() {
+        if (destroyed) return
+        running = true
+        mapView.onStart()
+        mapView.onResume()
+        NavInfo.add(navListener)
+        render(NavInfo.current)
+        if (!hasPermission()) {
+            gpsHint.text = tr("GPS-Recht fehlt")
+            return
+        }
+        gpsHint.visibility = if (gotFix) View.GONE else View.VISIBLE
+        try {
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, listener)
+        } catch (e: Exception) {
+            gpsHint.text = tr("Kein GPS")
+        }
+        lastLocation()?.let { onFix(it, true) }
     }
 
     override fun onStop() {
+        if (destroyed || !running) return
+        running = false
+        NavInfo.remove(navListener)
         try {
-            me.disableMyLocation()
+            lm.removeUpdates(listener)
         } catch (e: Exception) {
             // ignorieren
         }
-        map.onPause()
+        mapView.onPause()
+        mapView.onStop()
+    }
+
+    override fun onDestroy() {
+        if (destroyed) return
+        if (running) onStop()
+        destroyed = true
+        mapView.onDestroy()
+    }
+
+    companion object {
+        private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
     }
 }

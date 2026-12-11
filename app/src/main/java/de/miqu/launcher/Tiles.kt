@@ -58,6 +58,7 @@ abstract class Tile(protected val ctx: Context) {
     abstract val view: View
     open fun onStart() {}
     open fun onStop() {}
+    open fun onDestroy() {}
     open fun onTap() {}
 
     /** Die Kachel hat eine neue Größe in Pixeln (für kompakte Ansichten in niedrigen Kacheln). */
@@ -416,8 +417,20 @@ class MediaTile(ctx: Context) : Tile(ctx) {
     private var controller: MediaController? = null
     private val prefs = Prefs(ctx)
 
+    // Das Bild wird immer ganz gezeigt; dahinter ein unscharfes, füllendes Abbild
     private val art = ImageView(ctx).apply {
+        scaleType = ImageView.ScaleType.FIT_CENTER
+    }
+    private val artBack = ImageView(ctx).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
+        alpha = 0.55f
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            setRenderEffect(
+                android.graphics.RenderEffect.createBlurEffect(
+                    40f, 40f, android.graphics.Shader.TileMode.CLAMP
+                )
+            )
+        }
     }
     // Lange Titel und Interpreten laufen als Lauftext durch
     private val title = ctx.label("Keine Wiedergabe", 20f, Color.WHITE, true).apply {
@@ -466,6 +479,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
 
         // Oben: Bild mit Titel; unten: eigene Leiste für die Tasten
         val image = FrameLayout(ctx).apply {
+            addView(artBack, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(art, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(
                 View(ctx).apply {
@@ -581,6 +595,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             title.text = tr("Keine Wiedergabe")
             artist.text = if (accessMissing) tr("Tippen: Benachrichtigungszugriff erlauben") else ""
             art.setImageDrawable(null)
+            artBack.setImageDrawable(null)
             play.setImageResource(android.R.drawable.ic_media_play)
             return
         }
@@ -591,6 +606,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART)
             ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         art.setImageBitmap(bmp)
+        artBack.setImageBitmap(bmp)
         val playing = c.playbackState?.state == PlaybackState.STATE_PLAYING
         play.setImageResource(
             if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play

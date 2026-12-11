@@ -85,7 +85,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         content = LinearLayout(a)
         content.orientation = LinearLayout.VERTICAL
         content.setPadding(0, 0, a.dp(8), a.dp(16))
-        val contentScroll = ScrollView(a)
+        contentScroll = ScrollView(a)
         contentScroll.addView(content)
         body.addView(contentScroll, LinearLayout.LayoutParams(0, MATCH, 1f))
 
@@ -100,6 +100,8 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         select(current)
     }
 
+    private lateinit var contentScroll: ScrollView
+
     private fun select(i: Int) {
         current = i
         navItems.forEachIndexed { idx, tv ->
@@ -112,7 +114,11 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
 
     /** Baut die rechte Seite neu auf, z. B. nach der Rückkehr aus den Systemeinstellungen. */
     fun refresh() {
-        if (::dialog.isInitialized && dialog.isShowing) render()
+        if (::dialog.isInitialized && dialog.isShowing) {
+            render()
+            // Nach einer Änderung wieder an den Anfang der Seite
+            if (::contentScroll.isInitialized) contentScroll.post { contentScroll.scrollTo(0, 0) }
+        }
     }
 
     private fun render() {
@@ -438,6 +444,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         val nav = a.prefs.navPackage ?: NavApps.default(a)
         row("Navigation", a.appLabel(nav)) { a.chooseNavApp() }
         row("Musik", a.appLabel(a.prefs.mediaPackage)) { a.chooseMediaApp() }
+        row("Telefon", a.prefs.phonePackage?.let { a.appLabel(it) } ?: tr("Automatisch")) { a.choosePhoneApp() }
         row("App-Raster", tr("%d pro Reihe").format(a.prefs.appColumns)) {
             val cols = listOf(5, 6, 7).map { it.toString() to tr("%d pro Reihe").format(it) }
             choose("App-Raster", cols, a.prefs.appColumns.toString()) {
@@ -453,6 +460,20 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
     }
 
     private fun pageNavi() {
+        section("Karte")
+        val views = listOf(
+            "60" to "Gekippt 3D (60°)",
+            "35" to "Leicht gekippt (35°)",
+            "0" to "Flach von oben"
+        )
+        val viewName = views.firstOrNull { it.first == a.prefs.mapTilt.toString() }?.second ?: views[0].second
+        row("Kartenansicht", viewName) {
+            choose("Kartenansicht", views, a.prefs.mapTilt.toString()) {
+                a.prefs.mapTilt = it.toInt()
+                refresh()
+            }
+        }
+        note("Unten in der Karte erscheint der nächste Hinweis aus Google Maps oder Waze (Benachrichtigungszugriff nötig). Tippen auf die Karte öffnet die Navi-App.")
         section("Navi-Fenster")
         switchRow(
             "Fenster ausrichten",

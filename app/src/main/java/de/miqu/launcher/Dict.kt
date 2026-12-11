@@ -642,5 +642,35 @@ object Dict {
         e("Kein Sprachassistent gefunden",
           "No voice assistant found",
           "No se encontró ningún asistente de voz")
+        e("Telefon-App wählen",
+          "Choose phone app",
+          "Elegir app de teléfono")
+        e("Telefon",
+          "Phone",
+          "Teléfono")
+        e("Automatisch",
+          "Automatic",
+          "Automático")
+        e("Sprachassistent wählen",
+          "Choose voice assistant",
+          "Elegir asistente de voz")
+        e("GPS wird gesucht …",
+          "Searching for GPS …",
+          "Buscando GPS …")
+        e("Kartenansicht",
+          "Map view",
+          "Vista del mapa")
+        e("Gekippt 3D (60°)",
+          "Tilted 3D (60°)",
+          "Inclinado 3D (60°)")
+        e("Leicht gekippt (35°)",
+          "Slightly tilted (35°)",
+          "Ligeramente inclinado (35°)")
+        e("Flach von oben",
+          "Flat from above",
+          "Plano desde arriba")
+        e("Karte",
+          "Map",
+          "Mapa")
     }
 }

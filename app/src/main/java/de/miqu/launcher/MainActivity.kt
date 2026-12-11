@@ -331,9 +331,19 @@ class MainActivity : Activity() {
         val btn = (dp(prefs.dockIcon) * 0.88f).toInt()
         bar.addView(dockButton(R.drawable.ic_apps, btn) { showAllApps() })
         // Telefon-App (Standard-Telefon des Geräts)
-        bar.addView(dockButton(R.drawable.ic_phone, btn) { openPhone() }, lp(btn, btn, 0f, l = dp(10)))
+        val phoneBtn = dockButton(R.drawable.ic_phone, btn) { openPhone() }
+        phoneBtn.setOnLongClickListener {
+            choosePhoneApp()
+            true
+        }
+        bar.addView(phoneBtn, lp(btn, btn, 0f, l = dp(10)))
         // Sprachbefehl (Google Assistent oder Sprachassistent des Geräts)
-        bar.addView(dockButton(R.drawable.ic_mic, btn) { openVoice() }, lp(btn, btn, 0f, l = dp(10)))
+        val micBtn = dockButton(R.drawable.ic_mic, btn) { openVoice() }
+        micBtn.setOnLongClickListener {
+            chooseVoice()
+            true
+        }
+        bar.addView(micBtn, lp(btn, btn, 0f, l = dp(10)))
 
         val scroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -364,41 +374,91 @@ class MainActivity : Activity() {
         return bar
     }
 
-    /** Startet den Sprachassistenten; probiert mehrere Wege, je nachdem was das Gerät kennt. */
-    private fun openVoice() {
-        val tries = listOf(
-            Intent(Intent.ACTION_VOICE_COMMAND),
-            Intent("android.intent.action.VOICE_ASSIST"),
-            Intent(Intent.ACTION_ASSIST),
-            Intent(android.speech.RecognizerIntent.ACTION_WEB_SEARCH)
+    /** Mögliche Sprachassistenten: Paare aus Aktion und Paketname. */
+    private fun voiceCandidates(): List<Pair<String, String>> {
+        val actions = listOf(
+            Intent.ACTION_VOICE_COMMAND,
+            "android.intent.action.VOICE_ASSIST",
+            Intent.ACTION_ASSIST,
+            android.speech.RecognizerIntent.ACTION_WEB_SEARCH
         )
-        for (i in tries) {
-            try {
-                if (i.resolveActivity(packageManager) != null) {
-                    startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    return
-                }
-            } catch (e: Exception) {
-                // nächsten Weg probieren
+        val out = ArrayList<Pair<String, String>>()
+        for (act in actions) {
+            val list = packageManager.queryIntentActivities(Intent(act), 0)
+            Logger.log(this, "Sprachbefehl $act: " + list.joinToString { it.activityInfo.packageName })
+            for (ri in list) {
+                val pair = Pair(act, ri.activityInfo.packageName)
+                if (pair !in out) out.add(pair)
             }
+        }
+        // Die Google-App zuerst
+        return out.sortedBy { if (it.second == "com.google.android.googlequicksearchbox") 0 else 1 }
+    }
+
+    private fun startVoice(act: String, pkg: String): Boolean = try {
+        startActivity(Intent(act).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Logger.log(this, "Sprachbefehl gestartet: $act / $pkg")
+        true
+    } catch (e: Exception) {
+        Logger.log(this, "Sprachbefehl Fehler: $act / $pkg " + e.javaClass.simpleName)
+        false
+    }
+
+    /** Startet den Sprachassistenten. Langer Tipp: anderen Assistenten wählen. */
+    private fun openVoice() {
+        val saved = prefs.voiceChoice?.split("|")
+        if (saved != null && saved.size == 2 && startVoice(saved[0], saved[1])) return
+        for ((act, pkg) in voiceCandidates()) {
+            if (startVoice(act, pkg)) return
         }
         Toast.makeText(this, tr("Kein Sprachassistent gefunden"), Toast.LENGTH_LONG).show()
     }
 
-    /** Öffnet die Standard-Telefon-App des Geräts. */
-    private fun openPhone() {
-        try {
-            val tm = getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager
-            val pkg = tm.defaultDialerPackage
-            val intent = pkg?.let { packageManager.getLaunchIntentForPackage(it) }
-                ?: Intent(Intent.ACTION_DIAL)
-            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: Exception) {
-            try {
-                startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (e2: Exception) {
-                Toast.makeText(this, tr("Keine Telefon-App gefunden"), Toast.LENGTH_LONG).show()
+    private fun chooseVoice() {
+        val items = voiceCandidates().map { (act, pkg) ->
+            MenuItemDef(appLabel(pkg) + " (" + act.substringAfterLast('.') + ")") {
+                prefs.voiceChoice = "$act|$pkg"
+                startVoice(act, pkg)
             }
+        }
+        if (items.isEmpty()) {
+            Toast.makeText(this, tr("Kein Sprachassistent gefunden"), Toast.LENGTH_LONG).show()
+            return
+        }
+        showBigMenu(this, "Sprachassistent wählen", items)
+    }
+
+    /** Öffnet die Telefon-App: gewählte, sonst Standard-Telefon, sonst Wähl-Bildschirm. */
+    private fun openPhone() {
+        val launch = { pkg: String ->
+            packageManager.getLaunchIntentForPackage(pkg)?.let {
+                startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true
+            } ?: false
+        }
+        try {
+            val chosen = prefs.phonePackage
+            if (chosen != null && launch(chosen)) return
+            val tm = getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager
+            val def = tm.defaultDialerPackage
+            if (def != null && launch(def)) return
+            val dial = Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (dial.resolveActivity(packageManager) != null) {
+                startActivity(dial)
+                return
+            }
+        } catch (e: Exception) {
+            Logger.log(this, "Telefon-App Fehler: " + e.javaClass.simpleName)
+        }
+        // Nichts gefunden: Telefon-App einmal auswählen
+        choosePhoneApp()
+    }
+
+    fun choosePhoneApp() {
+        showAppPicker(this, "Telefon-App wählen") { app ->
+            prefs.phonePackage = app.pkg
+            settings?.refresh()
+            openPhone()
         }
     }
 
@@ -425,6 +485,7 @@ class MainActivity : Activity() {
 
     private fun bindSlot(i: Int) {
         tiles[i]?.onStop()
+        tiles[i]?.onDestroy()
         val holder = holders[i]
         if (holder == null) {
             // Dieser Platz kommt in der gewählten Anordnung nicht vor

@@ -51,7 +51,8 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
-    implementation("org.osmdroid:osmdroid-android:6.1.18")
+    // Eigene Vektorkarte (dunkel, 3D-Gebäude, gekippt), ohne API-Schlüssel
+    implementation("org.maplibre.gl:android-sdk:11.8.8")
     // Erlaubt den Zugriff auf versteckte Android-Funktionen (Freeform-Start) ohne Root
     implementation("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")
 }
