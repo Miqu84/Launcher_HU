@@ -627,5 +627,17 @@ object Dict {
         e("Verhindert, dass Zurück die Navi-App beendet, solange sie in der Kachel läuft",
           "Stops Back from closing the navigation app while it runs in the tile",
           "Evita que Atrás cierre la app de navegación mientras está en el mosaico")
+        e("Große Kachel links, rechts oben zwei niedrige",
+          "Big tile left, two low tiles top right",
+          "Mosaico grande a la izquierda, dos bajos arriba a la derecha")
+        e("Große Kachel rechts, links oben zwei niedrige",
+          "Big tile right, two low tiles top left",
+          "Mosaico grande a la derecha, dos bajos arriba a la izquierda")
+        e("Zwei große Kacheln nebeneinander",
+          "Two big tiles side by side",
+          "Dos mosaicos grandes uno al lado del otro")
+        e("Zwei große Kacheln, darunter zwei schmale",
+          "Two big tiles with two narrow ones below",
+          "Dos mosaicos grandes y debajo dos estrechos")
     }
 }

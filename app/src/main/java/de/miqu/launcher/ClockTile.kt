@@ -176,6 +176,15 @@ class ClockTile(ctx: Context) : Tile(ctx) {
         dateView.text = if (sk == "off") "" else DateFormats.example(sk, locale)
     }
 
+    /** In niedrigen Kacheln weniger Rand, bei der analogen Uhr ohne Datum. */
+    override fun onResized(w: Int, h: Int) {
+        val compact = h < ctx.dp(110)
+        val box = view as LinearLayout
+        if (compact) box.setPadding(ctx.dp(10), ctx.dp(5), ctx.dp(10), ctx.dp(5))
+        else box.setPadding(ctx.dp(14), ctx.dp(12), ctx.dp(14), ctx.dp(12))
+        if (analog) dateView.visibility = if (compact) View.GONE else View.VISIBLE
+    }
+
     /** Tippen öffnet die Einstellungen für Uhr und Wetter. */
     override fun onTap() {
         openSettings(SettingsPage.PAGE_CLOCK)

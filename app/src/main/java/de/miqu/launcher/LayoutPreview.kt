@@ -3,10 +3,109 @@ package de.miqu.launcher
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
 import android.view.View
 
-/** Kleine Skizze einer Anordnung: große Kachel (Akzentfarbe), kleine Kacheln und Dock. */
-class LayoutPreview(ctx: Context, private val mode: Int) : View(ctx) {
+/** Alle Anordnungen des Startbildschirms: welche Kachel-Plätze es gibt und wie sie liegen. */
+object Layouts {
+    val names = listOf(
+        "Große Kachel links",
+        "Große Kachel rechts",
+        "Große Kachel in der Mitte",
+        "Große Kachel links, rechts oben zwei niedrige",
+        "Große Kachel rechts, links oben zwei niedrige",
+        "Zwei große Kacheln nebeneinander",
+        "Zwei große Kacheln, darunter zwei schmale"
+    )
+    val COUNT = names.size
+
+    // Gewichte, damit Vorschau und echter Bildschirm gleich aufgeteilt sind
+    const val BIG = 1.3f
+    const val TOP_LOW = 0.75f
+    const val BOTTOM_WIDE = 1.25f
+    const val ROW_BIG = 2.2f
+    const val ROW_NARROW = 1f
+
+    /** Plätze (Slots), die eine Anordnung benutzt. Die übrigen bleiben unsichtbar. */
+    fun slots(mode: Int): List<Int> = when (mode) {
+        3, 4 -> listOf(0, 1, 2, 3)
+        5 -> listOf(0, 3)
+        6 -> listOf(0, 3, 1, 2)
+        else -> listOf(0, 1, 2, 3, 4)
+    }
+
+    /** Rechtecke aller Plätze in einer Fläche l/t bis r/b mit Abstand g. */
+    fun rects(mode: Int, l: Float, t: Float, r: Float, b: Float, g: Float): Map<Int, RectF> {
+        val out = LinkedHashMap<Int, RectF>()
+        val total = r - l
+        val my = (t + b) / 2f
+
+        fun grid(x1: Float, x2: Float, s: Int) {
+            val mx = (x1 + x2) / 2f
+            out[s] = RectF(x1, t, mx - g / 2, my - g / 2)
+            out[s + 1] = RectF(mx + g / 2, t, x2, my - g / 2)
+            out[s + 2] = RectF(x1, my + g / 2, mx - g / 2, b)
+            out[s + 3] = RectF(mx + g / 2, my + g / 2, x2, b)
+        }
+
+        fun topTwoBottomOne(x1: Float, x2: Float) {
+            val mx = (x1 + x2) / 2f
+            val th = (b - t - g) * TOP_LOW / (TOP_LOW + BOTTOM_WIDE)
+            out[1] = RectF(x1, t, mx - g / 2, t + th)
+            out[2] = RectF(mx + g / 2, t, x2, t + th)
+            out[3] = RectF(x1, t + th + g, x2, b)
+        }
+
+        val bw = (total - g) * BIG / (BIG + 1f)
+        when (mode) {
+            1 -> {
+                val gw = total - g - bw
+                grid(l, l + gw, 1)
+                out[0] = RectF(l + gw + g, t, r, b)
+            }
+            2 -> {
+                val unit = (total - 2 * g) / 2.3f
+                val sw = unit * 0.5f
+                out[1] = RectF(l, t, l + sw, my - g / 2)
+                out[2] = RectF(l, my + g / 2, l + sw, b)
+                out[0] = RectF(l + sw + g, t, l + sw + g + unit * 1.3f, b)
+                out[3] = RectF(r - sw, t, r, my - g / 2)
+                out[4] = RectF(r - sw, my + g / 2, r, b)
+            }
+            3 -> {
+                out[0] = RectF(l, t, l + bw, b)
+                topTwoBottomOne(l + bw + g, r)
+            }
+            4 -> {
+                topTwoBottomOne(l, r - bw - g)
+                out[0] = RectF(r - bw, t, r, b)
+            }
+            5 -> {
+                out[0] = RectF(l, t, l + bw, b)
+                out[3] = RectF(l + bw + g, t, r, b)
+            }
+            6 -> {
+                val mx = (l + r) / 2f
+                val th = (b - t - g) * ROW_BIG / (ROW_BIG + ROW_NARROW)
+                out[0] = RectF(l, t, mx - g / 2, t + th)
+                out[3] = RectF(mx + g / 2, t, r, t + th)
+                out[1] = RectF(l, t + th + g, mx - g / 2, b)
+                out[2] = RectF(mx + g / 2, t + th + g, r, b)
+            }
+            else -> {
+                out[0] = RectF(l, t, l + bw, b)
+                grid(l + bw + g, r, 1)
+            }
+        }
+        return out
+    }
+}
+
+/**
+ * Kleine Skizze einer Anordnung mit Dock. Der Platz [highlight] ist in Akzentfarbe,
+ * ohne Angabe die große Kachel.
+ */
+class LayoutPreview(ctx: Context, private val mode: Int, private val highlight: Int = 0) : View(ctx) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     override fun onDraw(c: Canvas) {
@@ -21,52 +120,14 @@ class LayoutPreview(ctx: Context, private val mode: Int) : View(ctx) {
         val pad = context.dp(5).toFloat()
         val g = context.dp(3).toFloat()
         val dockH = context.dp(9).toFloat()
-        val l = pad
-        val t = pad
-        val r = w - pad
         val bot = h - pad - dockH - g
-        val big = Colors.TEAL
         val small = (Colors.TEXT and 0xFFFFFF) or 0x66000000
 
-        fun rect(x1: Float, y1: Float, x2: Float, y2: Float, col: Int) {
-            paint.color = col
-            c.drawRoundRect(x1, y1, x2, y2, rr, rr, paint)
+        for ((slot, rect) in Layouts.rects(mode, pad, pad, w - pad, bot, g)) {
+            paint.color = if (slot == highlight) Colors.TEAL else small
+            c.drawRoundRect(rect, rr, rr, paint)
         }
-
-        val my = (t + bot) / 2f
-        fun column(x1: Float, x2: Float) {
-            rect(x1, t, x2, my - g / 2, small)
-            rect(x1, my + g / 2, x2, bot, small)
-        }
-
-        fun grid(x1: Float, x2: Float) {
-            val mx = (x1 + x2) / 2f
-            rect(x1, t, mx - g / 2, my - g / 2, small)
-            rect(mx + g / 2, t, x2, my - g / 2, small)
-            rect(x1, my + g / 2, mx - g / 2, bot, small)
-            rect(mx + g / 2, my + g / 2, x2, bot, small)
-        }
-
-        val total = r - l
-        when (mode) {
-            1 -> {
-                val gw = (total - g) / 2.3f
-                grid(l, l + gw)
-                rect(l + gw + g, t, r, bot, big)
-            }
-            2 -> {
-                val unit = (total - 2 * g) / 2.3f
-                val sw = unit * 0.5f
-                column(l, l + sw)
-                rect(l + sw + g, t, l + sw + g + unit * 1.3f, bot, big)
-                column(r - sw, r)
-            }
-            else -> {
-                val bw = (total - g) * 1.3f / 2.3f
-                rect(l, t, l + bw, bot, big)
-                grid(l + bw + g, r)
-            }
-        }
-        rect(l, h - pad - dockH, r, h - pad, small)
+        paint.color = small
+        c.drawRoundRect(pad, h - pad - dockH, w - pad, h - pad, rr, rr, paint)
     }
 }

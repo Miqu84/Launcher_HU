@@ -60,6 +60,9 @@ abstract class Tile(protected val ctx: Context) {
     open fun onStop() {}
     open fun onTap() {}
 
+    /** Die Kachel hat eine neue Größe in Pixeln (für kompakte Ansichten in niedrigen Kacheln). */
+    open fun onResized(w: Int, h: Int) {}
+
     /** Öffnet die Einstellungsseite mit der passenden Kategorie. */
     protected fun openSettings(page: Int) {
         (ctx as? MainActivity)?.showSettings(page)
@@ -230,9 +233,44 @@ class SpeedGauge(ctx: Context) : View(ctx) {
         return Pair(cx + (r * Math.cos(rad)).toFloat(), cy + (r * Math.sin(rad)).toFloat())
     }
 
+    /** Niedrige Kachel: nur Zahl, Einheit und ein Balken statt der runden Skala. */
+    private fun drawCompact(canvas: Canvas, w: Float, h: Float) {
+        val pad = context.dp(12).toFloat()
+        val barY = h - context.dp(10).toFloat()
+        val barW = context.dp(5).toFloat()
+        track.strokeWidth = barW
+        track.color = Colors.WHITE_20
+        arc.strokeWidth = barW
+        arc.color = needleColor
+        canvas.drawLine(pad, barY, w - pad, barY, track)
+        val frac = (value / maxValue).coerceIn(0f, 1f)
+        if (frac > 0.005f) canvas.drawLine(pad, barY, pad + (w - 2 * pad) * frac, barY, arc)
+
+        numberPaint.color = Colors.TEXT
+        numberPaint.textSize = h * 0.5f
+        unitPaint.color = needleColor
+        unitPaint.textSize = h * 0.2f
+        val unit = unitText.uppercase()
+        val nw = numberPaint.measureText(numberText)
+        val uw = unitPaint.measureText(unit)
+        val gap = context.dp(8).toFloat()
+        val startX = (w - (nw + gap + uw)) / 2f
+        numberPaint.textAlign = Paint.Align.LEFT
+        unitPaint.textAlign = Paint.Align.LEFT
+        val base = (barY - context.dp(10)).coerceAtLeast(h * 0.5f)
+        canvas.drawText(numberText, startX, base, numberPaint)
+        canvas.drawText(unit, startX + nw + gap, base, unitPaint)
+        numberPaint.textAlign = Paint.Align.CENTER
+        unitPaint.textAlign = Paint.Align.CENTER
+    }
+
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
+        if (h < context.dp(110)) {
+            drawCompact(canvas, w, h)
+            return
+        }
         val cx = w / 2f
         val cy = h / 2f
         val big = minOf(w, h) / 2f          // Halbmesser des Tachos
@@ -381,14 +419,24 @@ class MediaTile(ctx: Context) : Tile(ctx) {
     private val art = ImageView(ctx).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
     }
+    // Lange Titel und Interpreten laufen als Lauftext durch
     private val title = ctx.label("Keine Wiedergabe", 20f, Color.WHITE, true).apply {
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
+        isSingleLine = true
+        ellipsize = TextUtils.TruncateAt.MARQUEE
+        marqueeRepeatLimit = -1
+        isHorizontalFadingEdgeEnabled = true
+        isSelected = true
     }
     private val artist = ctx.label("", 15f, Colors.ON_TILE_70).apply {
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
+        isSingleLine = true
+        ellipsize = TextUtils.TruncateAt.MARQUEE
+        marqueeRepeatLimit = -1
+        isHorizontalFadingEdgeEnabled = true
+        isSelected = true
     }
+    private lateinit var imageBox: FrameLayout
+    private lateinit var barBox: LinearLayout
+    private var compact = false
     private var accessMissing = false
     private val prev = controlButton(android.R.drawable.ic_media_previous) {
         controller?.transportControls?.skipToPrevious()
@@ -411,7 +459,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
     private val sessionsChanged =
         MediaSessionManager.OnActiveSessionsChangedListener { list -> pick(list) }
 
-    override val view: View = LinearLayout(ctx).apply {
+    private val root = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         background = roundedBg(0xFF18222B.toInt(), ctx.tileRadius())
         clipToOutline = true
@@ -437,6 +485,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             }
             addView(texts, FrameLayout.LayoutParams(MATCH, MATCH))
         }
+        imageBox = image
         addView(image, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
         val bar = LinearLayout(ctx).apply {
@@ -448,7 +497,35 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             addView(prev)
             addView(next)
         }
+        barBox = bar
         addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
+    }
+
+    override val view: View = root
+
+    /** In niedrigen Kacheln stehen Text und Tasten nebeneinander. */
+    override fun onResized(w: Int, h: Int) {
+        val c = h < ctx.dp(110)
+        if (c == compact) return
+        compact = c
+        root.orientation = if (c) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        imageBox.layoutParams =
+            if (c) LinearLayout.LayoutParams(0, MATCH, 1f) else LinearLayout.LayoutParams(MATCH, 0, 1f)
+        barBox.layoutParams =
+            if (c) LinearLayout.LayoutParams(WRAP, MATCH) else LinearLayout.LayoutParams(MATCH, WRAP)
+        barBox.setPadding(
+            if (c) ctx.dp(4) else ctx.dp(14), if (c) ctx.dp(4) else ctx.dp(8),
+            if (c) ctx.dp(4) else ctx.dp(8), if (c) ctx.dp(4) else ctx.dp(8)
+        )
+        for (b in listOf(play, prev, next)) {
+            b.layoutParams = if (c) {
+                LinearLayout.LayoutParams(ctx.dp(44), ctx.dp(44)).apply { marginEnd = ctx.dp(4) }
+            } else {
+                LinearLayout.LayoutParams(0, ctx.dp(48), 1f).apply { marginEnd = ctx.dp(6) }
+            }
+        }
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (c) 16f else 20f) * UiScale.f)
+        artist.setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (c) 12f else 15f) * UiScale.f)
     }
 
     private fun controlButton(res: Int, onClick: () -> Unit): ImageButton =

@@ -12,6 +12,7 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -223,6 +224,25 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
     }
 
     override val view: View = root
+
+    /** In niedrigen Kacheln nur Temperatur und Symbol, ohne Vorhersage. */
+    override fun onResized(w: Int, h: Int) {
+        val compact = h < ctx.dp(150)
+        val vis = if (compact) View.GONE else View.VISIBLE
+        desc.visibility = vis
+        hours.visibility = vis
+        credit.visibility = vis
+        val size = if (compact) minOf(ctx.dp(84), (h - ctx.dp(16)).coerceAtLeast(ctx.dp(36))) else ctx.dp(84)
+        val lp = icon.layoutParams
+        if (lp != null && (lp.width != size || lp.height != size)) {
+            lp.width = size
+            lp.height = size
+            icon.layoutParams = lp
+        }
+        temp.setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (compact) 30f else 40f) * UiScale.f)
+        if (compact) root.setPadding(ctx.dp(14), ctx.dp(6), ctx.dp(14), ctx.dp(6))
+        else root.setPadding(ctx.dp(18), ctx.dp(14), ctx.dp(18), ctx.dp(10))
+    }
 
     /** Tippen öffnet die Einstellungen für Uhr und Wetter. */
     override fun onTap() {

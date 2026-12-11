@@ -239,8 +239,8 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
 
     private fun pageHome() {
         section("Startbildschirm")
-        val layouts = listOf("Große Kachel links", "Große Kachel rechts", "Große Kachel in der Mitte")
-        row("Anordnung ändern", layouts[a.prefs.layoutMode.coerceIn(0, 2)]) { a.chooseLayout() }
+        val mode = a.prefs.layoutMode.coerceIn(0, Layouts.COUNT - 1)
+        row("Anordnung ändern", Layouts.names[mode]) { a.chooseLayout() }
         val dockNames = mapOf(48 to "Klein", 64 to "Mittel", 80 to "Groß", 96 to "Sehr groß")
         row("Dock-Symbolgröße", dockNames[a.prefs.dockIcon] ?: "Mittel") { a.chooseDockSize() }
         switchRow("Einheitlicher Symbolhintergrund", "Alle Dock-Symbole auf gleichem Hintergrund, weniger bunt", a.prefs.dockUniform) {
@@ -249,9 +249,16 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         }
         note("Tipp: Lange auf eine Kachel tippen, um sie zu tauschen.")
         section("Kacheln")
-        for (i in 0 until Prefs.SLOT_COUNT) {
+        for (i in Layouts.slots(mode)) {
             val name = if (i == 0) tr("Große Kachel") else tr("Kachel %d").format(i)
-            row(name, a.prefs.slot(i).label) { a.chooseTile(i) }
+            val box = cardBox()
+            box.setOnClickListener { a.chooseTile(i) }
+            // Kleine Vorschau zeigt, wo diese Kachel liegt
+            val pv = LayoutPreview(a, mode, i)
+            box.addView(pv, LinearLayout.LayoutParams(a.dp(96), a.dp(56)).apply { rightMargin = a.dp(16) })
+            box.addView(texts(name, a.prefs.slot(i).label), LinearLayout.LayoutParams(0, WRAP, 1f))
+            box.addView(a.label("›", 30f, Colors.WHITE_70))
+            addCard(box)
         }
     }
 

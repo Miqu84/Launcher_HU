@@ -20,7 +20,7 @@ class Prefs(ctx: Context) {
             sp.edit().putString("nav_pkg", v).apply()
         }
 
-    /** 0 = große Kachel links, 1 = rechts, 2 = in der Mitte */
+    /** 0 = Kachel links, 1 = rechts, 2 = Mitte, 3 und 4 = zwei niedrige oben, 5 = zwei große, 6 = zwei große mit zwei schmalen */
     var layoutMode: Int
         get() = sp.getInt("layout_mode", 0)
         set(v) {

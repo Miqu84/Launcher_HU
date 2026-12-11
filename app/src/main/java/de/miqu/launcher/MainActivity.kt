@@ -173,8 +173,36 @@ class MainActivity : Activity() {
         }
 
         val content = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        java.util.Arrays.fill(holders, null)
         // Slot 0 ist die große Kachel, Slot 1 bis 4 die kleinen
         when (prefs.layoutMode) {
+            3 -> {
+                // Große Kachel links, rechts oben zwei niedrige, darunter eine breite
+                content.addView(makeHolder(0), lp(0, MATCH, Layouts.BIG, r = m))
+                content.addView(topTwoBottomOne(m), lp(0, MATCH, 1f))
+            }
+            4 -> {
+                content.addView(topTwoBottomOne(m), lp(0, MATCH, 1f, r = m))
+                content.addView(makeHolder(0), lp(0, MATCH, Layouts.BIG))
+            }
+            5 -> {
+                // Zwei große Kacheln nebeneinander
+                content.addView(makeHolder(0), lp(0, MATCH, Layouts.BIG, r = m))
+                content.addView(makeHolder(3), lp(0, MATCH, 1f))
+            }
+            6 -> {
+                // Zwei große Kacheln, darunter zwei schmale
+                val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                top.addView(makeHolder(0), lp(0, MATCH, 1f, r = m))
+                top.addView(makeHolder(3), lp(0, MATCH, 1f))
+                val low = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                low.addView(makeHolder(1), lp(0, MATCH, 1f, r = m))
+                low.addView(makeHolder(2), lp(0, MATCH, 1f))
+                col.addView(top, lp(MATCH, 0, Layouts.ROW_BIG, b = m))
+                col.addView(low, lp(MATCH, 0, Layouts.ROW_NARROW))
+                content.addView(col, lp(MATCH, MATCH, 1f))
+            }
             1 -> {
                 // Große Kachel rechts
                 content.addView(smallGrid(m), lp(0, MATCH, 1f, r = m))
@@ -216,6 +244,17 @@ class MainActivity : Activity() {
         return grid
     }
 
+    /** Zwei niedrige Kacheln nebeneinander (Slot 1, 2) und darunter eine breite (Slot 3). */
+    private fun topTwoBottomOne(m: Int): View {
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(makeHolder(1), lp(0, MATCH, 1f, r = m))
+        row.addView(makeHolder(2), lp(0, MATCH, 1f))
+        col.addView(row, lp(MATCH, 0, Layouts.TOP_LOW, b = m))
+        col.addView(makeHolder(3), lp(MATCH, 0, Layouts.BOTTOM_WIDE))
+        return col
+    }
+
     /** Zwei kleine Kacheln untereinander. */
     private fun smallColumn(top: Int, bottom: Int, m: Int): View {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -225,7 +264,7 @@ class MainActivity : Activity() {
     }
 
     fun chooseLayout() {
-        val names = listOf("Große Kachel links", "Große Kachel rechts", "Große Kachel in der Mitte")
+        val names = Layouts.names
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         var dialog: Dialog? = null
@@ -269,6 +308,9 @@ class MainActivity : Activity() {
     private fun makeHolder(i: Int): FrameLayout {
         val h = FrameLayout(this)
         holders[i] = h
+        h.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
+            tiles[i]?.onResized(r - l, b - t)
+        }
         h.setOnClickListener {
             if (prefs.slot(i) == TileType.NAVI) launchNav() else tiles[i]?.onTap()
         }
@@ -360,11 +402,17 @@ class MainActivity : Activity() {
 
     private fun bindSlot(i: Int) {
         tiles[i]?.onStop()
+        val holder = holders[i]
+        if (holder == null) {
+            // Dieser Platz kommt in der gewählten Anordnung nicht vor
+            tiles[i] = null
+            return
+        }
         val tile = createTile(prefs.slot(i), i)
         tiles[i] = tile
-        val holder = holders[i] ?: return
         holder.removeAllViews()
         holder.addView(tile.view, FrameLayout.LayoutParams(MATCH, MATCH))
+        holder.post { tile.onResized(holder.width, holder.height) }
         if (started) tile.onStart()
     }
 
