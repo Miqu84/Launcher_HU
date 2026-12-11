@@ -332,6 +332,8 @@ class MainActivity : Activity() {
         bar.addView(dockButton(R.drawable.ic_apps, btn) { showAllApps() })
         // Telefon-App (Standard-Telefon des Geräts)
         bar.addView(dockButton(R.drawable.ic_phone, btn) { openPhone() }, lp(btn, btn, 0f, l = dp(10)))
+        // Sprachbefehl (Google Assistent oder Sprachassistent des Geräts)
+        bar.addView(dockButton(R.drawable.ic_mic, btn) { openVoice() }, lp(btn, btn, 0f, l = dp(10)))
 
         val scroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -345,7 +347,7 @@ class MainActivity : Activity() {
         scroll.addView(favBox, FrameLayout.LayoutParams(MATCH, MATCH))
         // Links sitzt eine Taste, rechts zwei: der linke Rand gleicht das aus,
         // damit die Mitte des Bereichs genau die Dock-Mitte ist.
-        bar.addView(scroll, lp(0, MATCH, 1f, l = dp(12), r = dp(12)))
+        bar.addView(scroll, lp(0, MATCH, 1f, l = dp(12), r = btn + dp(22)))
 
         bar.addView(dockButton(android.R.drawable.ic_input_add, btn) { addFavorite() }.apply { alpha = 0.45f })
         val gear = dockButton(R.drawable.ic_gear, btn) { showSettings() }
@@ -360,6 +362,27 @@ class MainActivity : Activity() {
         }
         bar.addView(gear, lp(btn, btn, 0f, l = dp(10)))
         return bar
+    }
+
+    /** Startet den Sprachassistenten; probiert mehrere Wege, je nachdem was das Gerät kennt. */
+    private fun openVoice() {
+        val tries = listOf(
+            Intent(Intent.ACTION_VOICE_COMMAND),
+            Intent("android.intent.action.VOICE_ASSIST"),
+            Intent(Intent.ACTION_ASSIST),
+            Intent(android.speech.RecognizerIntent.ACTION_WEB_SEARCH)
+        )
+        for (i in tries) {
+            try {
+                if (i.resolveActivity(packageManager) != null) {
+                    startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    return
+                }
+            } catch (e: Exception) {
+                // nächsten Weg probieren
+            }
+        }
+        Toast.makeText(this, tr("Kein Sprachassistent gefunden"), Toast.LENGTH_LONG).show()
     }
 
     /** Öffnet die Standard-Telefon-App des Geräts. */

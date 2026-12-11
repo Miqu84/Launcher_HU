@@ -639,5 +639,8 @@ object Dict {
         e("Zwei große Kacheln, darunter zwei schmale",
           "Two big tiles with two narrow ones below",
           "Dos mosaicos grandes y debajo dos estrechos")
+        e("Kein Sprachassistent gefunden",
+          "No voice assistant found",
+          "No se encontró ningún asistente de voz")
     }
 }

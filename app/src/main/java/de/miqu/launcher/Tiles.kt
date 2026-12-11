@@ -491,7 +491,8 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         val bar = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(0xFF10171D.toInt())
+            // Leiste und Tasten fast durchsichtig, damit sie zum Kachelhintergrund passen
+            setBackgroundColor(0x33000000)
             setPadding(ctx.dp(14), ctx.dp(8), ctx.dp(8), ctx.dp(8))
             addView(play)
             addView(prev)
@@ -532,7 +533,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         ImageButton(ctx).apply {
             setImageResource(res)
             setColorFilter(Color.WHITE)
-            background = roundedBg(Colors.WHITE_20, ctx.dp(28).toFloat())
+            background = roundedBg(0x14FFFFFF, ctx.dp(28).toFloat())
             setOnClickListener { onClick() }
             // Gleich breite Tasten, damit sie auch in schmalen Kacheln nicht abgeschnitten werden
             layoutParams = LinearLayout.LayoutParams(0, ctx.dp(48), 1f).apply {

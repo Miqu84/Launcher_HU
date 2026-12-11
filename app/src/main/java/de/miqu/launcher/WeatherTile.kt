@@ -202,22 +202,23 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
         }
     }
 
+    private val topRow = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    private val textBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+
     private val root = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         background = gradientBg(0xFF3B8BEB.toInt(), 0xFF1E4FB5.toInt(), ctx.tileRadius())
         setPadding(ctx.dp(18), ctx.dp(14), ctx.dp(18), ctx.dp(10))
 
-        val top = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            val texts = LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(temp)
-                addView(desc)
-            }
-            addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
-            addView(icon, LinearLayout.LayoutParams(ctx.dp(84), ctx.dp(84)))
-        }
+        val top = topRow
+        val texts = textBox
+        texts.addView(temp)
+        texts.addView(desc)
+        top.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(icon, LinearLayout.LayoutParams(ctx.dp(84), ctx.dp(84)))
         addView(top, LinearLayout.LayoutParams(MATCH, 0, 1f))
         addView(hours, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(6) })
         addView(credit, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(4) })
@@ -239,7 +240,14 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
             lp.height = size
             icon.layoutParams = lp
         }
-        temp.setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (compact) 30f else 40f) * UiScale.f)
+        // Kompakt: Temperatur und Symbol als Gruppe in der Mitte
+        topRow.gravity = if (compact) Gravity.CENTER else Gravity.CENTER_VERTICAL
+        textBox.layoutParams = if (compact) {
+            LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = ctx.dp(14) }
+        } else {
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        }
+        temp.setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (compact) 36f else 40f) * UiScale.f)
         if (compact) root.setPadding(ctx.dp(14), ctx.dp(6), ctx.dp(14), ctx.dp(6))
         else root.setPadding(ctx.dp(18), ctx.dp(14), ctx.dp(18), ctx.dp(10))
     }
