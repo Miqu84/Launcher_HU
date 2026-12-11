@@ -15,15 +15,58 @@ import android.widget.LinearLayout
 
 data class AppEntry(val label: String, val pkg: String, val icon: Drawable)
 
+/**
+ * Zwischenspeicher für die App-Liste (Namen und Symbole). Das Laden aller Symbole dauert
+ * mehrere Sekunden, deshalb passiert es einmal im Hintergrund und nicht bei jedem Öffnen.
+ */
+object AppCache {
+    @Volatile
+    private var all: List<AppEntry>? = null
+    @Volatile
+    private var loading = false
+
+    private fun build(ctx: Context): List<AppEntry> {
+        val pm = ctx.packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return pm.queryIntentActivities(intent, 0)
+            .map { AppEntry(it.loadLabel(pm).toString(), it.activityInfo.packageName, it.loadIcon(pm)) }
+            .filter { it.pkg != ctx.packageName }
+            .distinctBy { it.pkg }
+            .sortedBy { it.label.lowercase() }
+    }
+
+    /** Liste im Hintergrund vorbereiten (beim Start und nach Installation oder Entfernung von Apps). */
+    fun warm(ctx: Context) {
+        if (all != null || loading) return
+        loading = true
+        val app = ctx.applicationContext
+        Thread {
+            try {
+                all = build(app)
+            } catch (e: Exception) {
+                // beim nächsten Öffnen erneut versuchen
+            } finally {
+                loading = false
+            }
+        }.start()
+    }
+
+    fun invalidate(ctx: Context) {
+        all = null
+        warm(ctx)
+    }
+
+    fun get(ctx: Context): List<AppEntry> {
+        all?.let { return it }
+        val list = build(ctx)
+        all = list
+        return list
+    }
+}
+
 fun loadApps(ctx: Context, includeHidden: Boolean = false): List<AppEntry> {
-    val pm = ctx.packageManager
     val hidden = if (includeHidden) emptySet() else Prefs(ctx).hidden
-    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    return pm.queryIntentActivities(intent, 0)
-        .map { AppEntry(it.loadLabel(pm).toString(), it.activityInfo.packageName, it.loadIcon(pm)) }
-        .filter { it.pkg != ctx.packageName && it.pkg !in hidden }
-        .distinctBy { it.pkg }
-        .sortedBy { it.label.lowercase() }
+    return AppCache.get(ctx).filter { it.pkg !in hidden }
 }
 
 private class AppAdapter(
@@ -36,24 +79,42 @@ private class AppAdapter(
     override fun getItem(position: Int): Any = apps[position]
     override fun getItemId(position: Int): Long = position.toLong()
 
+    private class Holder(val icon: ImageView, val name: android.widget.TextView)
+
     override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
         val app = apps[position]
-        return LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(ctx.dp(6), ctx.dp(10), ctx.dp(6), ctx.dp(10))
-            addView(
-                ImageView(ctx).apply { setImageDrawable(app.icon) },
-                LinearLayout.LayoutParams(iconPx, iconPx)
-            )
-            addView(ctx.label(app.label, labelSp).apply {
+        val row: View
+        val h: Holder
+        if (convertView != null && convertView.tag is Holder) {
+            row = convertView
+            h = convertView.tag as Holder
+        } else {
+            val icon = ImageView(ctx)
+            val name = ctx.label("", labelSp).apply {
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER
                 setPadding(0, ctx.dp(4), 0, 0)
-            })
+            }
+            row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(ctx.dp(6), ctx.dp(10), ctx.dp(6), ctx.dp(10))
+                addView(icon, LinearLayout.LayoutParams(iconPx, iconPx))
+                addView(name)
+            }
+            h = Holder(icon, name)
+            row.tag = h
         }
+        h.icon.setImageDrawable(app.icon)
+        h.name.text = app.label
+        return row
     }
+}
+
+private object AppPickerGuard {
+    var current: android.app.Dialog? = null
+    var shownAt = 0L
 }
 
 /**
@@ -67,6 +128,10 @@ fun showAppPicker(
     onLongPress: ((AppEntry) -> Unit)? = null,
     onPick: (AppEntry) -> Unit
 ) {
+    // Mehrfaches Tippen darf die Übersicht nicht mehrfach öffnen
+    val now = android.os.SystemClock.uptimeMillis()
+    if (AppPickerGuard.current?.isShowing == true || now - AppPickerGuard.shownAt < 600L) return
+    AppPickerGuard.shownAt = now
     val apps = source ?: loadApps(activity)
     val grid = GridView(activity)
     val cols = Prefs(activity).appColumns.coerceIn(3, 8)
@@ -81,6 +146,8 @@ fun showAppPicker(
     grid.numColumns = cols
     grid.adapter = AppAdapter(activity, apps, iconPx, labelSp)
     val dialog = styledDialog(activity, title, grid, widthDp)
+    AppPickerGuard.current = dialog
+    AppPickerGuard.shownAt = android.os.SystemClock.uptimeMillis()
     grid.setOnItemClickListener { _, _, position, _ ->
         dialog.dismiss()
         onPick(apps[position])

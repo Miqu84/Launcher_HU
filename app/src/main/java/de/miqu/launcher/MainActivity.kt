@@ -106,6 +106,31 @@ class MainActivity : Activity() {
         Logger.log(this, "Start: Freeform aktiv=" + Freeform.isActive(this))
         if (prefs.setupDone) requestLocationIfNeeded() else handler.post { showSetup() }
         scheduleNavLaunch(1500)
+        // App-Liste im Hintergrund vorbereiten, damit die Übersicht sofort öffnet
+        AppCache.warm(this)
+        val pkgFilter = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addDataScheme("package")
+        }
+        registerReceiver(pkgReceiver, pkgFilter)
+    }
+
+    private val pkgReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            AppCache.invalidate(this@MainActivity)
+        }
+    }
+
+    override fun onDestroy() {
+        try {
+            unregisterReceiver(pkgReceiver)
+        } catch (e: Exception) {
+            // war nicht registriert
+        }
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent?) {

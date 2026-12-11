@@ -24,7 +24,8 @@ object NavInfo {
         val dur: String = ""
     )
 
-    val PACKAGES = setOf("com.google.android.apps.maps", "com.waze")
+    /** Nur Google Maps: Waze schickt nur den Dauerhinweis "Läuft", ohne Navi-Daten. */
+    val PACKAGES = setOf("com.google.android.apps.maps")
 
     var current: Info? = null
         private set
@@ -54,6 +55,12 @@ class MediaListener : NotificationListenerService() {
         /** Restliche Strecke: nur km oder mi (kurze Meterangaben sind meist der nächste Abbiegepunkt) */
         private val DIST_KM = Regex("""\d+(?:[.,]\d+)?\s?(?:km|mi)\b""")
 
+        /** Ankunftszeit, z. B. "Ankunft um 02:04" */
+        private val ARRIVAL = Regex(
+            """+'"""'+"""(?:ankunft|arrival|arrive|eta|llegada)\D{0,12}(\d{1,2})[:.](\d{2})""" + '"""'+""",
+            RegexOption.IGNORE_CASE
+        )
+
         /** Restliche Zeit, z. B. "12 min", "1 Std. 5 Min." */
         private val DUR = Regex(
             """(?:\d+\s?(?:h|Std\.?|Stunden?)\s*)?\d+\s?(?:min|Min\.?)""",
@@ -69,7 +76,18 @@ class MediaListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        if (sbn != null && sbn.packageName in NavInfo.PACKAGES) refresh()
+        if (sbn == null) return
+        if (sbn.packageName in NavInfo.PACKAGES) {
+            refresh()
+        } else if (sbn.packageName == "com.waze") {
+            // Waze zeigt nichts in der Leiste, wird aber zur Fehlersuche protokolliert
+            // (z. B. Sperrbildschirm-Navigation)
+            try {
+                parse(sbn)
+            } catch (e: Exception) {
+                // ignorieren
+            }
+        }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
@@ -130,6 +148,26 @@ class MediaListener : NotificationListenerService() {
             if (km != null && dist.isEmpty()) dist = km.value.trim()
         }
 
+        // Maps nennt nur die Ankunftszeit. Restzeit = Ankunft minus jetzt.
+        if (dur.isEmpty()) {
+            for (t in all) {
+                val am = ARRIVAL.find(t) ?: continue
+                val hh = am.groupValues[1].toInt()
+                val mm = am.groupValues[2].toInt()
+                if (hh in 0..23 && mm in 0..59) {
+                    val cal = java.util.Calendar.getInstance()
+                    val nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+                    var left = hh * 60 + mm - nowMin
+                    if (left < 0) left += 24 * 60
+                    dur = if (left >= 60) "${left / 60} Std. ${left % 60} min" else "$left min"
+                    break
+                }
+            }
+        }
+        val progress = ex.getInt(Notification.EXTRA_PROGRESS, -1)
+        val progressMax = ex.getInt(Notification.EXTRA_PROGRESS_MAX, -1)
+        val crit = ex.getCharSequence("android.shortCriticalText")?.toString().orEmpty()
+
         // Zur Fehlersuche: Inhalt ins Protokoll, aber nicht jede Sekunde
         val sig = sbn.packageName + title + text + sub + dist + dur
         val now = System.currentTimeMillis()
@@ -139,7 +177,7 @@ class MediaListener : NotificationListenerService() {
             Logger.log(
                 this,
                 "Navi-Hinweis ${sbn.packageName}: titel=\"$title\" text=\"$text\" sub=\"$sub\"" +
-                    " strecke=\"$dist\" zeit=\"$dur\" alle=[" + all.joinToString(" | ") + "]" +
+                    " strecke=\"$dist\" zeit=\"$dur\" fortschritt=$progress/$progressMax kurztext=\"$crit\" alle=[" + all.joinToString(" | ") + "]" +
                     " felder=" + ex.keySet().joinToString(",")
             )
         }
