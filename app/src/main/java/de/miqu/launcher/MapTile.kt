@@ -57,6 +57,9 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
     private var lastW = 0
     private var lastH = 0
     private var rawStyle: String? = null
+    private var hasPos = false
+    private var posLat = 0.0
+    private var posLon = 0.0
     private var nightApplied: Boolean? = null
 
     private val mapView: MapView
@@ -96,6 +99,13 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         gravity = Gravity.END
         maxLines = 2
     }
+    private val dest: TextView = ctx.label("", 14f, Color.WHITE).apply {
+        gravity = Gravity.END
+        maxLines = 1
+        compoundDrawablePadding = ctx.dp(6)
+        setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_flag, 0, 0, 0)
+        visibility = View.GONE
+    }
     private val icon = ImageView(ctx).apply {
         scaleType = ImageView.ScaleType.FIT_CENTER
         visibility = View.GONE
@@ -116,7 +126,15 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
             },
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
-        addView(sub, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = ctx.dp(12) })
+        addView(
+            LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.END
+                addView(sub)
+                addView(dest, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = ctx.dp(2) })
+            },
+            LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = ctx.dp(12) }
+        )
     }
 
     private val gpsHint: TextView = ctx.label("GPS wird gesucht …", 13f, Color.WHITE).apply {
@@ -161,6 +179,9 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         text.visibility = if (second.isEmpty()) View.GONE else View.VISIBLE
         sub.text = info.sub
         sub.visibility = if (info.sub.isEmpty()) View.GONE else View.VISIBLE
+        val rest = listOf(info.dist, info.dur).filter { it.isNotEmpty() }.joinToString("  ·  ")
+        dest.text = rest
+        dest.visibility = if (rest.isEmpty()) View.GONE else View.VISIBLE
         if (info.icon != null) {
             icon.setImageBitmap(info.icon)
             // Einfarbige (schwarze) Pfeile weiß einfärben, damit sie auf der dunklen Leiste lesbar sind
@@ -200,7 +221,31 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
     private fun wantNight(): Boolean = when (prefs.mapTheme) {
         "day" -> false
         "night" -> true
+        "sun" -> isNightByTime()
         else -> !Colors.light
+    }
+
+    /** Nacht, wenn die Sonne am Standort unter dem Horizont steht (Dämmerung eingerechnet). */
+    private fun isNightByTime(): Boolean {
+        if (!hasPos) {
+            val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            return h < 7 || h >= 19
+        }
+        val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
+        val n = cal.get(java.util.Calendar.DAY_OF_YEAR)
+        val utcH = cal.get(java.util.Calendar.HOUR_OF_DAY) + cal.get(java.util.Calendar.MINUTE) / 60.0
+        val g = 2 * Math.PI / 365.0 * (n - 1 + (utcH - 12) / 24.0)
+        val eqTime = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) -
+            0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g))
+        val decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) -
+            0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) -
+            0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g)
+        val solarMin = utcH * 60.0 + eqTime + 4.0 * posLon
+        val ha = Math.toRadians(solarMin / 4.0 - 180.0)
+        val lat = Math.toRadians(posLat)
+        val sinElev = Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(ha)
+        val elev = Math.toDegrees(Math.asin(sinElev.coerceIn(-1.0, 1.0)))
+        return elev < -1.0
     }
 
     private fun styleFile() = File(ctx.filesDir, "map_style.json")
@@ -370,6 +415,9 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
 
     private fun onFix(loc: Location, first: Boolean) {
         val m = map ?: return
+        hasPos = true
+        posLat = loc.latitude
+        posLon = loc.longitude
         if (styleReady && nightApplied != wantNight()) {
             applyStyle()
             return

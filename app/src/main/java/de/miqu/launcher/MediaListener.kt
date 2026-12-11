@@ -12,7 +12,17 @@ import android.widget.TextView
 
 /** Der aktuelle Hinweis aus der Benachrichtigung von Google Maps oder Waze. */
 object NavInfo {
-    data class Info(val pkg: String, val title: String, val text: String, val sub: String, val icon: Bitmap?)
+    data class Info(
+        val pkg: String,
+        val title: String,
+        val text: String,
+        val sub: String,
+        val icon: Bitmap?,
+        /** Restliche Strecke zum Ziel, z. B. "5,2 km" (leer, wenn nicht erkannt) */
+        val dist: String = "",
+        /** Restliche Fahrzeit, z. B. "12 min" (leer, wenn nicht erkannt) */
+        val dur: String = ""
+    )
 
     val PACKAGES = setOf("com.google.android.apps.maps", "com.waze")
 
@@ -40,6 +50,17 @@ object NavInfo {
  * wird aus der Benachrichtigung von Google Maps oder Waze gelesen und unten in der Karte gezeigt.
  */
 class MediaListener : NotificationListenerService() {
+    companion object {
+        /** Restliche Strecke: nur km oder mi (kurze Meterangaben sind meist der nächste Abbiegepunkt) */
+        private val DIST_KM = Regex("""\d+(?:[.,]\d+)?\s?(?:km|mi)\b""")
+
+        /** Restliche Zeit, z. B. "12 min", "1 Std. 5 Min." */
+        private val DUR = Regex(
+            """(?:\d+\s?(?:h|Std\.?|Stunden?)\s*)?\d+\s?(?:min|Min\.?)""",
+            RegexOption.IGNORE_CASE
+        )
+    }
+
     private var lastSig = ""
     private var lastLog = 0L
 
@@ -79,17 +100,38 @@ class MediaListener : NotificationListenerService() {
         var text = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty().trim()
         var sub = ex.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty().trim()
-        var fromViews = ""
-        if (title.isEmpty() && text.isEmpty()) {
-            // Manche Versionen zeichnen den Hinweis in einer eigenen Ansicht
-            val parts = remoteTexts(n)
-            fromViews = parts.joinToString(" | ")
-            title = parts.getOrNull(0).orEmpty()
-            text = parts.getOrNull(1).orEmpty()
-            if (sub.isEmpty()) sub = parts.drop(2).joinToString(" · ")
+
+        // Alle Texte der Benachrichtigung einsammeln (Felder und eigene Ansichten), um Strecke und Zeit zu finden
+        val all = LinkedHashSet<String>()
+        for (k in ex.keySet()) {
+            when (val v = ex.get(k)) {
+                is CharSequence -> v.toString().trim().let { if (it.isNotEmpty()) all.add(it) }
+                is Array<*> -> for (e in v) if (e is CharSequence) e.toString().trim().let { if (it.isNotEmpty()) all.add(it) }
+            }
         }
+        val views = remoteTexts(n)
+        all.addAll(views)
+
+        if (title.isEmpty() && text.isEmpty()) {
+            // Manche Versionen zeichnen den Hinweis nur in einer eigenen Ansicht
+            title = views.getOrNull(0).orEmpty()
+            text = views.getOrNull(1).orEmpty()
+            if (sub.isEmpty()) sub = views.drop(2).joinToString(" · ")
+        }
+
+        // Restliche Strecke und Zeit: nur aus Texten, die nicht der Abbiege-Hinweis selbst sind
+        var dist = ""
+        var dur = ""
+        for (t in all) {
+            if (t == title) continue
+            val dm = DUR.find(t)
+            val km = DIST_KM.find(t)
+            if (dm != null && dur.isEmpty()) dur = dm.value.trim()
+            if (km != null && dist.isEmpty()) dist = km.value.trim()
+        }
+
         // Zur Fehlersuche: Inhalt ins Protokoll, aber nicht jede Sekunde
-        val sig = sbn.packageName + title + text + sub
+        val sig = sbn.packageName + title + text + sub + dist + dur
         val now = System.currentTimeMillis()
         if (sig != lastSig && now - lastLog > 3000L) {
             lastSig = sig
@@ -97,12 +139,12 @@ class MediaListener : NotificationListenerService() {
             Logger.log(
                 this,
                 "Navi-Hinweis ${sbn.packageName}: titel=\"$title\" text=\"$text\" sub=\"$sub\"" +
-                    (if (fromViews.isNotEmpty()) " ansicht=\"$fromViews\"" else "") +
+                    " strecke=\"$dist\" zeit=\"$dur\" alle=[" + all.joinToString(" | ") + "]" +
                     " felder=" + ex.keySet().joinToString(",")
             )
         }
         if (title.isEmpty() && text.isEmpty()) return null
-        return NavInfo.Info(sbn.packageName, title, text, sub, iconBitmap(n))
+        return NavInfo.Info(sbn.packageName, title, text, sub, iconBitmap(n), dist, dur)
     }
 
     private fun iconBitmap(n: Notification): Bitmap? {
@@ -121,15 +163,17 @@ class MediaListener : NotificationListenerService() {
 
     @Suppress("DEPRECATION")
     private fun remoteTexts(n: Notification): List<String> {
-        val rv = n.bigContentView ?: n.contentView ?: return emptyList()
-        return try {
-            val root = rv.apply(applicationContext, FrameLayout(this))
-            val out = ArrayList<String>()
-            collect(root, out)
-            out
-        } catch (e: Exception) {
-            emptyList()
+        val out = ArrayList<String>()
+        for (rv in listOf(n.bigContentView, n.contentView)) {
+            if (rv == null) continue
+            try {
+                val root = rv.apply(applicationContext, FrameLayout(this))
+                collect(root, out)
+            } catch (e: Exception) {
+                // diese Ansicht lässt sich nicht lesen
+            }
         }
+        return out.distinct()
     }
 
     private fun collect(v: View, out: MutableList<String>) {

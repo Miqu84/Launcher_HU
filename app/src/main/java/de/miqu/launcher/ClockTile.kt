@@ -32,8 +32,17 @@ object DateFormats {
         if (skeleton == "off") "" else SimpleDateFormat(pattern(skeleton, locale), locale).format(Date())
 }
 
-/** Analoge Uhr mit Ziffernblatt, Stunden-, Minuten- und Sekundenzeiger. */
+/** Zifferblätter der analogen Uhr */
+object ClockFaces {
+    val names = listOf("Klassisch", "Ziffern", "Minimal", "Strichmarken", "Römisch", "Balken")
+    val ROMAN = listOf("XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI")
+}
+
+/** Analoge Uhr mit Ziffernblatt, Stunden-, Minuten- und Sekundenzeiger (alle Zeiger in einer Farbe). */
 class AnalogClockView(ctx: Context) : View(ctx) {
+    /** Index in ClockFaces.names */
+    var face: Int = 0
+
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         color = 0x66FFFFFF
@@ -48,14 +57,14 @@ class AnalogClockView(ctx: Context) : View(ctx) {
         strokeCap = Paint.Cap.ROUND
         color = 0xFFFFFFFF.toInt()
     }
-    private val secondHand = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        color = 0xFFFFC93C.toInt()
-    }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = 0xFFFFC93C.toInt()
+        color = 0xFFFFFFFF.toInt()
+    }
+    private val num = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xF2FFFFFF.toInt()
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 
     private fun line(c: Canvas, cx: Float, cy: Float, angleDeg: Double, from: Float, to: Float, p: Paint) {
@@ -66,19 +75,82 @@ class AnalogClockView(ctx: Context) : View(ctx) {
         )
     }
 
+    private fun point(c: Canvas, cx: Float, cy: Float, angleDeg: Double, rad: Float, size: Float) {
+        val a = Math.toRadians(angleDeg - 90.0)
+        c.drawCircle(cx + (cos(a) * rad).toFloat(), cy + (sin(a) * rad).toFloat(), size, dot)
+    }
+
+    private fun label(c: Canvas, cx: Float, cy: Float, angleDeg: Double, rad: Float, text: String) {
+        val a = Math.toRadians(angleDeg - 90.0)
+        val fm = num.fontMetrics
+        c.drawText(
+            text,
+            cx + (cos(a) * rad).toFloat(),
+            cy + (sin(a) * rad).toFloat() - (fm.ascent + fm.descent) / 2f,
+            num
+        )
+    }
+
     override fun onDraw(canvas: Canvas) {
         val cx = width / 2f
         val cy = height / 2f
         val r = minOf(width, height) / 2f - context.dp(6)
         if (r <= 0f) return
+        val d = context.dp(1).toFloat()
 
-        ring.strokeWidth = context.dp(3).toFloat()
-        canvas.drawCircle(cx, cy, r, ring)
+        // Länge der Zeiger je nach Zifferblatt (bei Ziffern bleibt mehr Platz außen)
+        var hourLen = 0.5f
+        var minLen = 0.75f
+        var secLen = 0.85f
 
-        for (i in 0 until 12) {
-            val big = i % 3 == 0
-            tick.strokeWidth = context.dp(if (big) 4 else 2).toFloat()
-            line(canvas, cx, cy, i * 30.0, r * (if (big) 0.80f else 0.88f), r * 0.95f, tick)
+        when (face) {
+            1, 4 -> {
+                ring.strokeWidth = 2 * d
+                canvas.drawCircle(cx, cy, r, ring)
+                num.textSize = r * (if (face == 4) 0.20f else 0.24f)
+                for (i in 0 until 12) {
+                    val t = if (face == 4) ClockFaces.ROMAN[i] else (if (i == 0) "12" else i.toString())
+                    label(canvas, cx, cy, i * 30.0, r * 0.76f, t)
+                }
+                hourLen = 0.38f
+                minLen = 0.58f
+                secLen = 0.64f
+            }
+            2 -> {
+                for (i in 0 until 12) {
+                    point(canvas, cx, cy, i * 30.0, r * 0.92f, if (i % 3 == 0) 3.5f * d else 2f * d)
+                }
+            }
+            3 -> {
+                ring.strokeWidth = 2 * d
+                canvas.drawCircle(cx, cy, r, ring)
+                for (i in 0 until 60) {
+                    val big = i % 5 == 0
+                    tick.strokeWidth = (if (big) 3.5f else 1.5f) * d
+                    line(canvas, cx, cy, i * 6.0, r * (if (big) 0.84f else 0.90f), r * 0.96f, tick)
+                }
+                hourLen = 0.48f
+                minLen = 0.74f
+                secLen = 0.84f
+            }
+            5 -> {
+                for (i in 0 until 12) {
+                    val quarter = i % 3 == 0
+                    tick.strokeWidth = (if (quarter) 7f else 4f) * d
+                    tick.strokeCap = Paint.Cap.BUTT
+                    line(canvas, cx, cy, i * 30.0, r * (if (quarter) 0.74f else 0.82f), r * 0.95f, tick)
+                }
+                tick.strokeCap = Paint.Cap.ROUND
+            }
+            else -> {
+                ring.strokeWidth = 3 * d
+                canvas.drawCircle(cx, cy, r, ring)
+                for (i in 0 until 12) {
+                    val big = i % 3 == 0
+                    tick.strokeWidth = (if (big) 4 else 2) * d
+                    line(canvas, cx, cy, i * 30.0, r * (if (big) 0.80f else 0.88f), r * 0.95f, tick)
+                }
+            }
         }
 
         val cal = Calendar.getInstance()
@@ -86,13 +158,14 @@ class AnalogClockView(ctx: Context) : View(ctx) {
         val min = cal.get(Calendar.MINUTE) + sec / 60f
         val hour = (cal.get(Calendar.HOUR) % 12) + min / 60f
 
-        hand.strokeWidth = context.dp(6).toFloat()
-        line(canvas, cx, cy, hour * 30.0, 0f, r * 0.5f, hand)
-        hand.strokeWidth = context.dp(4).toFloat()
-        line(canvas, cx, cy, min * 6.0, 0f, r * 0.75f, hand)
-        secondHand.strokeWidth = context.dp(2).toFloat()
-        line(canvas, cx, cy, sec * 6.0, -r * 0.12f, r * 0.85f, secondHand)
-        canvas.drawCircle(cx, cy, context.dp(6).toFloat(), dot)
+        hand.strokeWidth = 6 * d
+        line(canvas, cx, cy, hour * 30.0, 0f, r * hourLen, hand)
+        hand.strokeWidth = 4 * d
+        line(canvas, cx, cy, min * 6.0, 0f, r * minLen, hand)
+        // Sekundenzeiger in derselben Farbe wie Stunde und Minute
+        hand.strokeWidth = 2 * d
+        line(canvas, cx, cy, sec * 6.0, -r * 0.12f, r * secLen, hand)
+        canvas.drawCircle(cx, cy, 6 * d, dot)
     }
 }
 
@@ -129,7 +202,7 @@ class ClockTile(ctx: Context) : Tile(ctx) {
         }
     }
 
-    private val analogView = AnalogClockView(ctx)
+    private val analogView = AnalogClockView(ctx).apply { face = prefs.clockFace }
 
     private val tick = object : Runnable {
         override fun run() {

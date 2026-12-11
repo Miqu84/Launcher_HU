@@ -66,36 +66,6 @@ class SetupWizard(private val a: MainActivity) {
             )
         ),
         Step(
-            "Bedienungshilfe",
-            {
-                "Damit der Launcher das Navi-Fenster auf die Navi-Kachel schieben kann. " +
-                    "Der Dienst liest nur, welche App in welchem Fenster läuft. Schalte " +
-                    "„MiQu Launcher“ ein. Ist der Schalter grau, hilft wieder „Eingeschränkte " +
-                    "Einstellungen zulassen“ in der App-Info."
-            },
-            { Status.a11yEnabled(a) },
-            listOf(
-                "Bedienungshilfe öffnen" to {
-                    a.openSafely(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                },
-                "App-Info öffnen (Eingeschränkte Einstellungen)" to { a.openAppInfo(a.packageName) }
-            )
-        ),
-        Step(
-            "Freeform-Fenster (optional)",
-            {
-                "Damit Maps oder Waze als schwebendes Fenster in der Navi-Kachel läuft, muss " +
-                    "Freeform an sein: Entwickleroptionen > „Freiform-Fenster aktivieren“ und " +
-                    "„Aktivitätengröße darf immer angepasst werden“, danach neu starten. " +
-                    "Ohne Freeform nutzt du die eingebaute Karte, sie läuft ohne all das."
-            },
-            { Status.freeformOn(a) },
-            listOf(
-                "Entwickleroptionen öffnen" to { a.openDeveloperOptions() },
-                "Freeform-Status anzeigen" to { a.showFreeformStatus() }
-            )
-        ),
-        Step(
             "Navigation und Musik",
             {
                 "Wähle deine Navigations-App (Maps, Waze, ...) und deine Musik-App. " +

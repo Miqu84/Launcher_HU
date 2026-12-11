@@ -18,7 +18,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
 
     private val names = listOf(
         "Einrichtung", "Startbildschirm", "Darstellung", "Hintergründe",
-        "Uhr & Wetter", "Geschwindigkeit", "Apps", "Navi-Fenster", "Hilfe"
+        "Uhr & Wetter", "Geschwindigkeit", "Apps", "Karte", "Hilfe"
     )
     private val navItems = ArrayList<TextView>()
     private lateinit var dialog: Dialog
@@ -233,14 +233,6 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         row("Benachrichtigungszugriff (Musik-Kachel)", if (notif) "Aktiv" else "Nicht aktiv, tippen zum Einschalten", notif) {
             a.openSafely(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
-        val acc = Status.a11yEnabled(a)
-        row("Bedienungshilfe (Navi-Fenster ausrichten)", if (acc) "Aktiv" else "Nicht aktiv, tippen zum Einschalten", acc) {
-            a.showA11yHelp()
-        }
-        val ff = Status.freeformOn(a)
-        row("Freeform-Fenster (für schwebendes Navi-Fenster)", if (ff) "An" else "Aus, nur für das Navi-Fenster nötig", ff) {
-            a.showFreeformStatus()
-        }
     }
 
     private fun pageHome() {
@@ -351,6 +343,16 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
             choose("Anzeige", modes, if (a.prefs.clockAnalog) "analog" else "digital") {
                 a.prefs.clockAnalog = it == "analog"
                 a.applyBackground()
+            }
+        }
+        if (a.prefs.clockAnalog) {
+            val faces = ClockFaces.names.mapIndexed { i, n -> i.toString() to n }
+            val faceName = ClockFaces.names.getOrElse(a.prefs.clockFace) { ClockFaces.names[0] }
+            row("Zifferblatt", faceName) {
+                choose("Zifferblatt", faces, a.prefs.clockFace.toString()) {
+                    a.prefs.clockFace = it.toInt()
+                    a.applyBackground()
+                }
             }
         }
         val locale = I18n.locale()
@@ -474,56 +476,27 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
             }
         }
         val themes = listOf(
+            "sun" to "Automatisch nach Tageszeit",
             "auto" to "Automatisch (wie der Launcher)",
             "day" to "Tag (hell)",
             "night" to "Nacht (dunkel)"
         )
-        val themeName = themes.firstOrNull { it.first == a.prefs.mapTheme }?.second ?: themes[0].second
+        val themeName = themes.firstOrNull { it.first == a.prefs.mapTheme }?.second ?: themes[1].second
         row("Kartenfarbe", themeName) {
             choose("Kartenfarbe", themes, a.prefs.mapTheme) {
                 a.prefs.mapTheme = it
                 refresh()
             }
         }
-        note("Unten in der Karte erscheint der nächste Hinweis aus Google Maps oder Waze (Benachrichtigungszugriff nötig). Tippen auf die Karte öffnet die Navi-App.")
-        section("Navi-Fenster")
-        switchRow(
-            "Fenster ausrichten",
-            "Die Bedienungshilfe schiebt das Navi-Fenster auf die Kachel",
-            a.prefs.a11yPlace
-        ) { a.prefs.a11yPlace = it }
-        switchRow(
-            "Automatisch starten",
-            "Navi-Fenster beim Öffnen des Launchers starten (nur mit Freeform)",
-            a.prefs.autoStartNav
-        ) { a.prefs.autoStartNav = it }
-        switchRow(
-            "Zurück-Taste im Navi-Fenster sperren",
-            "Verhindert, dass Zurück die Navi-App beendet, solange sie in der Kachel läuft",
-            a.prefs.blockBack
-        ) { a.prefs.blockBack = it }
-        val launches = listOf(
-            "0" to "Standard (App-Symbol)",
-            "1" to "Karten-Link",
-            "2" to "Eigener Task"
-        )
-        val launchName = launches.firstOrNull { it.first == a.prefs.navLaunch.toString() }?.second
-            ?: "Standard (App-Symbol)"
-        row("Startart der Navi", launchName) {
-            choose("Startart der Navi", launches, a.prefs.navLaunch.toString()) {
-                a.prefs.navLaunch = it.toInt()
-                refresh()
-            }
+        note("Nach Tageszeit: Die Karte ist tagsüber hell und nachts dunkel (nach Sonnenstand am Standort), unabhängig vom Design des Launchers.")
+        section("Navigation")
+        val nav = a.prefs.navPackage ?: NavApps.default(a)
+        row("Navigations-App", a.appLabel(nav)) { a.chooseNavApp() }
+        val notif = Status.hasNotifAccess(a)
+        row("Benachrichtigungszugriff", if (notif) "Aktiv" else "Nicht aktiv, tippen zum Einschalten", notif) {
+            a.openSafely(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
-        note("Wenn die Navi nicht in der Kachel erscheint, andere Startarten probieren und danach das Protokoll teilen.")
-        val acc = Status.a11yEnabled(a)
-        row("Bedienungshilfe", if (acc) "Aktiv" else "Nicht aktiv, tippen zum Einschalten", acc) {
-            a.showA11yHelp()
-        }
-        section("Freeform")
-        row("Freeform aktivieren", "Braucht einmalig ein ADB-Recht") { a.enableFreeform() }
-        row("Freeform-Status anzeigen") { a.showFreeformStatus() }
-        row("Entwickleroptionen öffnen") { a.openDeveloperOptions() }
+        note("Unten in der Karte erscheint der nächste Hinweis aus Google Maps oder Waze. Dafür muss der Benachrichtigungszugriff aktiv sein. Tippen auf die Karte öffnet die Navi-App.")
     }
 
     private fun pageHelp() {

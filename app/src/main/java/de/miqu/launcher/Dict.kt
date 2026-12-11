@@ -684,5 +684,38 @@ object Dict {
         e("Nacht (dunkel)",
           "Night (dark)",
           "Noche (oscuro)")
+        e("Zifferblatt",
+          "Clock face",
+          "Esfera")
+        e("Klassisch",
+          "Classic",
+          "Clásico")
+        e("Ziffern",
+          "Numbers",
+          "Números")
+        e("Minimal",
+          "Minimal",
+          "Mínimo")
+        e("Strichmarken",
+          "Tick marks",
+          "Marcas")
+        e("Römisch",
+          "Roman",
+          "Romano")
+        e("Balken",
+          "Bars",
+          "Barras")
+        e("Automatisch nach Tageszeit",
+          "Automatic by time of day",
+          "Automático según la hora")
+        e("Nach Tageszeit: Die Karte ist tagsüber hell und nachts dunkel (nach Sonnenstand am Standort), unabhängig vom Design des Launchers.",
+          "By time of day: the map is light during the day and dark at night (based on the sun at your location), independent of the launcher theme.",
+          "Según la hora: el mapa es claro de día y oscuro de noche (según el sol en tu ubicación), independiente del tema del launcher.")
+        e("Navigations-App",
+          "Navigation app",
+          "App de navegación")
+        e("Unten in der Karte erscheint der nächste Hinweis aus Google Maps oder Waze. Dafür muss der Benachrichtigungszugriff aktiv sein. Tippen auf die Karte öffnet die Navi-App.",
+          "The next instruction from Google Maps or Waze appears at the bottom of the map. This needs notification access. Tapping the map opens the navigation app.",
+          "La siguiente indicación de Google Maps o Waze aparece abajo en el mapa. Requiere acceso a notificaciones. Tocar el mapa abre la app de navegación.")
     }
 }

@@ -34,7 +34,7 @@ class Prefs(ctx: Context) {
             sp.edit().putInt("map_tilt", v).apply()
         }
 
-    /** Kartenfarbe: "auto" (wie der Launcher), "day" oder "night" */
+    /** Kartenfarbe: "sun" (nach Tageszeit), "auto" (wie der Launcher), "day" oder "night" */
     var mapTheme: String
         get() = sp.getString("map_theme", "auto") ?: "auto"
         set(v) {
@@ -112,6 +112,13 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("clock_analog", false)
         set(v) {
             sp.edit().putBoolean("clock_analog", v).apply()
+        }
+
+    /** Zifferblatt der analogen Uhr (Index in ClockFaces.names) */
+    var clockFace: Int
+        get() = sp.getInt("clock_face", 0)
+        set(v) {
+            sp.edit().putInt("clock_face", v).apply()
         }
 
     var clock24: Boolean

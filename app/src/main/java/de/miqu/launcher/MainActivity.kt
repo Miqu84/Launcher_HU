@@ -501,7 +501,7 @@ class MainActivity : Activity() {
     }
 
     fun chooseTile(i: Int) {
-        val items = TileType.values().map { type ->
+        val items = TileType.values().filter { it != TileType.NAVI }.map { type ->
             MenuItemDef(type.label) { applyTile(i, type) }
         }
         showBigMenu(this, "Kachel wählen", items)
