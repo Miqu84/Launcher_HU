@@ -25,25 +25,29 @@ object NavInfo {
     )
 
     /**
-     * Navi-Apps, deren laufende Benachrichtigung gelesen wird. Waze fehlt absichtlich: Es schickt nur
-     * den Dauerhinweis "Läuft", ohne Navi-Daten. Zusätzlich zählt jede laufende Benachrichtigung
-     * mit der Kategorie "Navigation" (siehe [isNav]).
+     * Navi-Apps, deren laufende Benachrichtigung echte Navi-Daten enthält (getestet: Google Maps, OsmAnd).
+     * Zusätzlich zählt jede laufende Benachrichtigung mit der Kategorie "Navigation" (siehe [isNav]).
      */
     val PACKAGES = setOf(
         "com.google.android.apps.maps",
+        "net.osmand",
+        "net.osmand.plus"
+    )
+
+    /** Apps, die nur einen Platzhalter senden ("Läuft", "Sprachnavigation" …) und daher ignoriert werden */
+    private val PLACEHOLDER_ONLY = setOf(
+        "com.waze",
+        "com.sygic.aura",
         "com.here.app.maps",
         "com.generalmagic.magicearth",
         "ru.yandex.yandexmaps",
         "ru.yandex.yandexnavi",
         "com.tomtom.gplay.navapp",
-        "com.tomtom.go",
-        "net.osmand",
-        "net.osmand.plus",
-        "com.sygic.aura"
+        "com.tomtom.go"
     )
 
     fun isNav(sbn: android.service.notification.StatusBarNotification): Boolean {
-        if (sbn.packageName == "com.waze") return false
+        if (sbn.packageName in PLACEHOLDER_ONLY) return false
         return sbn.packageName in PACKAGES ||
             sbn.notification.category == android.app.Notification.CATEGORY_NAVIGATION
     }
@@ -69,7 +73,7 @@ object NavInfo {
 /**
  * Benachrichtigungszugriff. Dient zwei Dingen: Android erlaubt damit den Zugriff auf aktive
  * Medien-Sitzungen (Musik-Kachel), und der aktuelle Navi-Hinweis (Abbiegen, Ziel erreicht)
- * wird aus der Benachrichtigung von Google Maps oder Waze gelesen und unten in der Karte gezeigt.
+ * wird aus der Benachrichtigung von Google Maps, OsmAnd und anderen Navi-Apps gelesen und unten in der Karte gezeigt.
  */
 class MediaListener : NotificationListenerService() {
     companion object {
@@ -93,60 +97,11 @@ class MediaListener : NotificationListenerService() {
     private var lastLog = 0L
 
     override fun onListenerConnected() {
-        try {
-            val n = activeNotifications?.size ?: -1
-            Logger.log(this, "Benachrichtigungsdienst verbunden, aktive Hinweise: $n")
-            activeNotifications?.forEach { diag(it) }
-        } catch (e: Exception) {
-            Logger.log(this, "Benachrichtigungsdienst verbunden (Lesen fehlgeschlagen)")
-        }
         refresh()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        if (sbn == null) return
-        diag(sbn)
-        if (NavInfo.isNav(sbn)) {
-            refresh()
-        } else if (sbn.packageName == "com.waze") {
-            // Waze zeigt nichts in der Leiste, wird aber zur Fehlersuche protokolliert
-            // (z. B. Sperrbildschirm-Navigation)
-            try {
-                parse(sbn)
-            } catch (e: Exception) {
-                // ignorieren
-            }
-        }
-    }
-
-    private val diagSeen = HashMap<String, Long>()
-
-    /**
-     * Fehlersuche für weitere Navi-Apps: Jede Benachrichtigung einer anderen App (laufend oder nicht) wird mit
-     * Paketname, Kategorie und Flags protokolliert (höchstens alle 30 s je App). Texte nur bei Navi-Apps.
-     */
-    private fun diag(sbn: StatusBarNotification) {
-        try {
-            val pkg = sbn.packageName
-            if (pkg == packageName || pkg == "android" || pkg == "com.android.systemui") return
-            val n = sbn.notification
-            val now = System.currentTimeMillis()
-            if (now - (diagSeen[pkg] ?: 0L) < 30000L) return
-            diagSeen[pkg] = now
-            val navLike = NavInfo.isNav(sbn)
-            val t = if (navLike) {
-                val ex = n.extras
-                " titel=\"" + ex.getCharSequence(Notification.EXTRA_TITLE) + "\" text=\"" +
-                    ex.getCharSequence(Notification.EXTRA_TEXT) + "\" sub=\"" +
-                    ex.getCharSequence(Notification.EXTRA_SUB_TEXT) + "\""
-            } else ""
-            Logger.log(
-                this,
-                "Dauerhinweis $pkg: kategorie=${n.category} laufend=${sbn.isOngoing}$t"
-            )
-        } catch (e: Exception) {
-            // ignorieren
-        }
+        if (sbn != null && NavInfo.isNav(sbn)) refresh()
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
@@ -196,6 +151,17 @@ class MediaListener : NotificationListenerService() {
             if (sub.isEmpty()) sub = views.drop(2).joinToString(" · ")
         }
 
+        // Manche Apps (z. B. OsmAnd) hängen eine Zeile "17 km • 15 min • 21:02 • 0 km/h" an den Text an:
+        // Sie bleibt für Strecke und Zeit erhalten, im Text steht danach nur der Hinweis, die Ankunft kommt in den Untertext
+        val lines = text.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+        if (lines.size >= 2 && lines.last().contains("•")) {
+            val arr = lines.last().split("•").map { it.trim() }.firstOrNull { Regex("""\d{1,2}:\d{2}""").matches(it) }
+            if (arr != null) {
+                if (sub.isEmpty()) sub = "Ankunft um $arr"
+                text = lines.dropLast(1).joinToString(" ")
+            }
+        }
+
         // Restliche Strecke und Zeit: nur aus Texten, die nicht der Abbiege-Hinweis selbst sind
         var dist = ""
         var dur = ""
@@ -231,11 +197,8 @@ class MediaListener : NotificationListenerService() {
                 }
             }
         }
-        val progress = ex.getInt(Notification.EXTRA_PROGRESS, -1)
-        val progressMax = ex.getInt(Notification.EXTRA_PROGRESS_MAX, -1)
-        val crit = ex.getCharSequence("android.shortCriticalText")?.toString().orEmpty()
 
-        // Zur Fehlersuche: Inhalt ins Protokoll, aber nicht jede Sekunde
+        // Kurzes Protokoll, nicht öfter als alle 3 Sekunden
         val sig = sbn.packageName + title + text + sub + dist + dur
         val now = System.currentTimeMillis()
         if (sig != lastSig && now - lastLog > 3000L) {
@@ -244,8 +207,7 @@ class MediaListener : NotificationListenerService() {
             Logger.log(
                 this,
                 "Navi-Hinweis ${sbn.packageName}: titel=\"$title\" text=\"$text\" sub=\"$sub\"" +
-                    " strecke=\"$dist\" zeit=\"$dur\" fortschritt=$progress/$progressMax kurztext=\"$crit\" alle=[" + all.joinToString(" | ") + "]" +
-                    " felder=" + ex.keySet().joinToString(",")
+                    " strecke=\"$dist\" zeit=\"$dur\""
             )
         }
         if (title.isEmpty() && text.isEmpty()) return null
