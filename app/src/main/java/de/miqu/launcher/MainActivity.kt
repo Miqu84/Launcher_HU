@@ -401,10 +401,7 @@ class MainActivity : Activity() {
         }
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQ_SPEECH) return
+    private fun onSpeechResult(resultCode: Int, data: Intent?) {
         val text = if (resultCode == RESULT_OK) {
             data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         } else {
@@ -729,6 +726,10 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_SPEECH) {
+            onSpeechResult(resultCode, data)
+            return
+        }
         if (requestCode == 42 && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             if (Backgrounds.importImage(this, uri)) {
