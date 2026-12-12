@@ -15,7 +15,7 @@ object Layouts {
         "Große Kachel links, rechts zwei kleine über einer breiten",
         "Große Kachel rechts, links zwei kleine über einer breiten",
         "Zwei große Kacheln nebeneinander",
-        "Zwei große Kacheln, darunter zwei schmale"
+        "Zwei große Kacheln, darunter drei gleich große"
     )
     val COUNT = names.size
 
@@ -30,7 +30,7 @@ object Layouts {
     fun slots(mode: Int): List<Int> = when (mode) {
         3, 4 -> listOf(0, 1, 2, 3)
         5 -> listOf(0, 3)
-        6 -> listOf(0, 3, 1, 2)
+        6 -> listOf(0, 3, 1, 2, 4)
         else -> listOf(0, 1, 2, 3, 4)
     }
 
@@ -89,8 +89,10 @@ object Layouts {
                 val th = (b - t - g) * ROW_BIG / (ROW_BIG + ROW_NARROW)
                 out[0] = RectF(l, t, mx - g / 2, t + th)
                 out[3] = RectF(mx + g / 2, t, r, t + th)
-                out[1] = RectF(l, t + th + g, mx - g / 2, b)
-                out[2] = RectF(mx + g / 2, t + th + g, r, b)
+                val tw = (r - l - 2 * g) / 3f
+                out[1] = RectF(l, t + th + g, l + tw, b)
+                out[2] = RectF(l + tw + g, t + th + g, l + 2 * tw + g, b)
+                out[4] = RectF(l + 2 * tw + 2 * g, t + th + g, r, b)
             }
             else -> {
                 out[0] = RectF(l, t, l + bw, b)

@@ -8,6 +8,11 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ScrollView
 
+/** Freiwillige Spende per PayPal (Assistent und Einstellungen > Info und Hilfe). */
+object Donate {
+    const val PAYPAL_URL = "https://www.paypal.com/paypalme/MichaelQueck84"
+}
+
 /** Einrichtungs-Assistent: führt durch alle Rechte und Hilfen, ohne Root. */
 class SetupWizard(private val a: MainActivity) {
 
@@ -15,12 +20,13 @@ class SetupWizard(private val a: MainActivity) {
         val title: String,
         val text: () -> String,
         val check: (() -> Boolean)? = null,
-        val actions: List<Pair<String, () -> Unit>> = emptyList()
+        val actions: List<Pair<String, () -> Unit>> = emptyList(),
+        val icon: Int? = null
     )
 
     private val red = 0xFFFF6B6B.toInt()
 
-    private val steps: List<Step> = listOf(
+    private val baseSteps: List<Step> = listOf(
         Step(
             "Willkommen",
             {
@@ -83,6 +89,23 @@ class SetupWizard(private val a: MainActivity) {
         )
     )
 
+    /** Nur bei der Ersteinrichtung: freiwillige Spende vor dem Abschluss */
+    private val donateStep = Step(
+        "Freiwillige Spende",
+        {
+            "Der Launcher ist kostenlos. Wenn er dir gefällt, freue ich mich über eine freiwillige " +
+                "Spende per PayPal. Das ist völlig optional, du kannst den Schritt einfach überspringen. " +
+                "Den Link findest du jederzeit unter Einstellungen > Info und Hilfe."
+        },
+        null,
+        listOf("Mit PayPal spenden" to {
+            a.openSafely(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Donate.PAYPAL_URL)))
+        }),
+        R.drawable.ic_paypal
+    )
+
+    private var steps: List<Step> = baseSteps
+
     private var idx = 0
     private lateinit var dialog: Dialog
     private lateinit var body: LinearLayout
@@ -98,6 +121,11 @@ class SetupWizard(private val a: MainActivity) {
     }
 
     fun show() {
+        steps = if (!a.prefs.setupDone) {
+            baseSteps.dropLast(1) + donateStep + baseSteps.last()
+        } else {
+            baseSteps
+        }
         a.prefs.setupDone = true
         body = LinearLayout(a)
         body.orientation = LinearLayout.VERTICAL
@@ -132,6 +160,14 @@ class SetupWizard(private val a: MainActivity) {
         val title = a.label(s.title, 26f, Colors.TEAL, true)
         title.setPadding(a.dp(8), 0, 0, a.dp(12))
         body.addView(title)
+
+        if (s.icon != null) {
+            val img = android.widget.ImageView(a)
+            img.setImageResource(s.icon)
+            body.addView(img, LinearLayout.LayoutParams(a.dp(56), a.dp(56)).apply {
+                leftMargin = a.dp(8); bottomMargin = a.dp(12)
+            })
+        }
 
         val text = a.label(s.text(), 18f, Colors.TEXT)
         text.setPadding(a.dp(8), 0, a.dp(8), a.dp(16))

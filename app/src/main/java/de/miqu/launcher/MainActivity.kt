@@ -169,14 +169,15 @@ class MainActivity : Activity() {
                 content.addView(makeHolder(3), lp(0, MATCH, 1f))
             }
             6 -> {
-                // Zwei große Kacheln, darunter zwei schmale
+                // Zwei große Kacheln, darunter drei gleich große
                 val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 top.addView(makeHolder(0), lp(0, MATCH, 1f, r = m))
                 top.addView(makeHolder(3), lp(0, MATCH, 1f))
                 val low = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 low.addView(makeHolder(1), lp(0, MATCH, 1f, r = m))
-                low.addView(makeHolder(2), lp(0, MATCH, 1f))
+                low.addView(makeHolder(2), lp(0, MATCH, 1f, r = m))
+                low.addView(makeHolder(4), lp(0, MATCH, 1f))
                 col.addView(top, lp(MATCH, 0, Layouts.ROW_BIG, b = m))
                 col.addView(low, lp(MATCH, 0, Layouts.ROW_NARROW))
                 content.addView(col, lp(MATCH, MATCH, 1f))

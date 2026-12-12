@@ -3,6 +3,7 @@ package de.miqu.launcher
 import android.app.Dialog
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.StateListDrawable
 import android.provider.Settings
@@ -18,7 +19,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
 
     private val names = listOf(
         "Einrichtung", "Startbildschirm", "Darstellung", "Hintergründe",
-        "Uhr & Wetter", "Geschwindigkeit", "Apps", "Karte", "Hilfe"
+        "Uhr & Wetter", "Geschwindigkeit", "Apps", "Karte", "Info und Hilfe"
     )
     private val navItems = ArrayList<TextView>()
     private lateinit var dialog: Dialog
@@ -539,5 +540,14 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
             "?"
         }
         note("MiQu Launcher $version")
+        section("Unterstützen")
+        val box = cardBox()
+        box.setOnClickListener { a.openSafely(Intent(Intent.ACTION_VIEW, Uri.parse(Donate.PAYPAL_URL))) }
+        val icon = android.widget.ImageView(a)
+        icon.setImageResource(R.drawable.ic_paypal)
+        box.addView(icon, LinearLayout.LayoutParams(a.dp(40), a.dp(40)).apply { rightMargin = a.dp(16) })
+        box.addView(texts("Freiwillig spenden", "Über PayPal. Danke für die Unterstützung!"), LinearLayout.LayoutParams(0, WRAP, 1f))
+        box.addView(a.label("›", 30f, Colors.WHITE_70))
+        addCard(box)
     }
 }

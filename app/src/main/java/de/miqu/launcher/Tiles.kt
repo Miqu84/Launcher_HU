@@ -152,33 +152,41 @@ class SpeedGauge(ctx: Context) : View(ctx) {
         return Pair(cx + (r * Math.cos(rad)).toFloat(), cy + (r * Math.sin(rad)).toFloat())
     }
 
-    /** Niedrige Kachel: nur Zahl, Einheit und ein Balken statt der runden Skala. */
+    /** Niedrige Kachel: nur Zahl, rechts daneben die Einheit, beides vertikal mittig. */
     private fun drawCompact(canvas: Canvas, w: Float, h: Float) {
-        val pad = context.dp(12).toFloat()
-        val barY = h - context.dp(10).toFloat()
-        val barW = context.dp(5).toFloat()
-        track.strokeWidth = barW
-        track.color = Colors.WHITE_20
-        arc.strokeWidth = barW
-        arc.color = needleColor
-        canvas.drawLine(pad, barY, w - pad, barY, track)
-        val frac = (value / maxValue).coerceIn(0f, 1f)
-        if (frac > 0.005f) canvas.drawLine(pad, barY, pad + (w - 2 * pad) * frac, barY, arc)
-
-        numberPaint.color = Colors.TEXT
-        numberPaint.textSize = h * 0.5f
-        unitPaint.color = needleColor
-        unitPaint.textSize = h * 0.2f
-        val unit = unitText.uppercase()
-        val nw = numberPaint.measureText(numberText)
-        val uw = unitPaint.measureText(unit)
+        val pad = context.dp(10).toFloat()
         val gap = context.dp(8).toFloat()
-        val startX = (w - (nw + gap + uw)) / 2f
+        var ns = h * 0.62f
+        var us = h * 0.26f
+        val unit = unitText.uppercase()
         numberPaint.textAlign = Paint.Align.LEFT
         unitPaint.textAlign = Paint.Align.LEFT
-        val base = (barY - context.dp(10)).coerceAtLeast(h * 0.5f)
-        canvas.drawText(numberText, startX, base, numberPaint)
-        canvas.drawText(unit, startX + nw + gap, base, unitPaint)
+        numberPaint.textSize = ns
+        unitPaint.textSize = us
+        var nw = numberPaint.measureText(numberText)
+        var uw = unitPaint.measureText(unit)
+        // Passt die Anzeige nicht in die Breite, alles gleichmäßig verkleinern
+        val avail = w - 2 * pad
+        if (nw + gap + uw > avail) {
+            val f = avail / (nw + gap + uw)
+            ns *= f
+            us *= f
+            numberPaint.textSize = ns
+            unitPaint.textSize = us
+            nw = numberPaint.measureText(numberText)
+            uw = unitPaint.measureText(unit)
+        }
+        numberPaint.color = Colors.TEXT
+        unitPaint.color = needleColor
+        val startX = (w - (nw + gap + uw)) / 2f
+        val cy = h / 2f
+        val nb = android.graphics.Rect()
+        val ub = android.graphics.Rect()
+        numberPaint.getTextBounds(numberText, 0, numberText.length, nb)
+        unitPaint.getTextBounds(unit, 0, unit.length, ub)
+        // Beide Texte an der senkrechten Mitte der Ziffern ausrichten
+        canvas.drawText(numberText, startX, cy - (nb.top + nb.bottom) / 2f, numberPaint)
+        canvas.drawText(unit, startX + nw + gap, cy - (ub.top + ub.bottom) / 2f, unitPaint)
         numberPaint.textAlign = Paint.Align.CENTER
         unitPaint.textAlign = Paint.Align.CENTER
     }
@@ -469,14 +477,14 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         }
         for (b in listOf(play, prev, next)) {
             b.layoutParams = when (m) {
-                0 -> LinearLayout.LayoutParams(0, ctx.dp(48), 1f).apply { marginEnd = ctx.dp(6) }
+                0 -> LinearLayout.LayoutParams(0, ctx.dp(40), 1f).apply { marginEnd = ctx.dp(6) }
                 1 -> LinearLayout.LayoutParams(btnSize, btnSize).apply {
                     topMargin = ctx.dp(3); bottomMargin = ctx.dp(3)
                 }
-                else -> LinearLayout.LayoutParams(ctx.dp(44), ctx.dp(44)).apply { marginEnd = ctx.dp(4) }
+                else -> LinearLayout.LayoutParams(ctx.dp(38), ctx.dp(38)).apply { marginEnd = ctx.dp(4) }
             }
             // Runde Tasten rechts, breite Pillen unten
-            b.background = roundedBg(0x14FFFFFF, ctx.dp(if (m == 0) 28 else 30).toFloat())
+            b.background = roundedBg(0x14FFFFFF, ctx.dp(if (m == 0) 20 else 30).toFloat())
             if (m == 1) b.background = roundedBg(0x26FFFFFF, btnSize / 2f)
         }
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (m == 2) 16f else 20f) * UiScale.f)
@@ -487,10 +495,10 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         ImageButton(ctx).apply {
             setImageResource(res)
             setColorFilter(Color.WHITE)
-            background = roundedBg(0x14FFFFFF, ctx.dp(28).toFloat())
+            background = roundedBg(0x14FFFFFF, ctx.dp(20).toFloat())
             setOnClickListener { onClick() }
             // Gleich breite Tasten, damit sie auch in schmalen Kacheln nicht abgeschnitten werden
-            layoutParams = LinearLayout.LayoutParams(0, ctx.dp(48), 1f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, ctx.dp(40), 1f).apply {
                 marginEnd = ctx.dp(6)
             }
         }

@@ -636,9 +636,9 @@ object Dict {
         e("Zwei große Kacheln nebeneinander",
           "Two big tiles side by side",
           "Dos mosaicos grandes uno al lado del otro")
-        e("Zwei große Kacheln, darunter zwei schmale",
-          "Two big tiles with two narrow ones below",
-          "Dos mosaicos grandes y debajo dos estrechos")
+        e("Zwei große Kacheln, darunter drei gleich große",
+          "Two big tiles with three equal tiles below",
+          "Dos mosaicos grandes y debajo tres iguales")
         e("Kein Sprachassistent gefunden",
           "No voice assistant found",
           "No se encontró ningún asistente de voz")
@@ -747,5 +747,26 @@ object Dict {
         e("Die Karte funktioniert nur online korrekt (OpenFreeMap, © OpenStreetMap). Kacheln werden nur teilweise zwischengespeichert, eine Offline-Karte gibt es nicht.",
           "The map only works properly online (OpenFreeMap, © OpenStreetMap). Tiles are only partly cached, there is no offline map.",
           "El mapa solo funciona correctamente en línea (OpenFreeMap, © OpenStreetMap). Los mosaicos solo se guardan en parte en caché, no hay mapa sin conexión.")
+        e("Info und Hilfe",
+          "Info and help",
+          "Info y ayuda")
+        e("Freiwillig spenden",
+          "Donate voluntarily",
+          "Donar voluntariamente")
+        e("Über PayPal. Danke für die Unterstützung!",
+          "Via PayPal. Thank you for your support!",
+          "Con PayPal. ¡Gracias por tu apoyo!")
+        e("Unterstützen",
+          "Support",
+          "Apoyar")
+        e("Freiwillige Spende",
+          "Voluntary donation",
+          "Donación voluntaria")
+        e("Der Launcher ist kostenlos. Wenn er dir gefällt, freue ich mich über eine freiwillige Spende per PayPal. Das ist völlig optional, du kannst den Schritt einfach überspringen. Den Link findest du jederzeit unter Einstellungen > Info und Hilfe.",
+          "The launcher is free. If you like it, I would appreciate a voluntary donation via PayPal. This is completely optional, you can simply skip this step. You can always find the link under Settings > Info and help.",
+          "El launcher es gratuito. Si te gusta, agradezco una donación voluntaria por PayPal. Es totalmente opcional, puedes omitir este paso. Siempre encontrarás el enlace en Ajustes > Info y ayuda.")
+        e("Mit PayPal spenden",
+          "Donate with PayPal",
+          "Donar con PayPal")
     }
 }
