@@ -98,6 +98,7 @@ class MediaListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
+        diag(sbn)
         if (NavInfo.isNav(sbn)) {
             refresh()
         } else if (sbn.packageName == "com.waze") {
@@ -108,6 +109,37 @@ class MediaListener : NotificationListenerService() {
             } catch (e: Exception) {
                 // ignorieren
             }
+        }
+    }
+
+    private val diagSeen = HashMap<String, Long>()
+
+    /**
+     * Fehlersuche für weitere Navi-Apps: Jede laufende Benachrichtigung einer anderen App wird mit
+     * Paketname, Kategorie und Flags protokolliert (höchstens alle 30 s je App). Texte nur bei Navi-Apps.
+     */
+    private fun diag(sbn: StatusBarNotification) {
+        try {
+            val pkg = sbn.packageName
+            if (pkg == packageName || pkg == "android" || pkg == "com.android.systemui") return
+            val n = sbn.notification
+            if (!sbn.isOngoing && n.category != Notification.CATEGORY_NAVIGATION) return
+            val now = System.currentTimeMillis()
+            if (now - (diagSeen[pkg] ?: 0L) < 30000L) return
+            diagSeen[pkg] = now
+            val navLike = NavInfo.isNav(sbn)
+            val t = if (navLike) {
+                val ex = n.extras
+                " titel=\"" + ex.getCharSequence(Notification.EXTRA_TITLE) + "\" text=\"" +
+                    ex.getCharSequence(Notification.EXTRA_TEXT) + "\" sub=\"" +
+                    ex.getCharSequence(Notification.EXTRA_SUB_TEXT) + "\""
+            } else ""
+            Logger.log(
+                this,
+                "Dauerhinweis $pkg: kategorie=${n.category} laufend=${sbn.isOngoing}$t"
+            )
+        } catch (e: Exception) {
+            // ignorieren
         }
     }
 
