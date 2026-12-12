@@ -38,7 +38,8 @@ object NavInfo {
         "com.tomtom.gplay.navapp",
         "com.tomtom.go",
         "net.osmand",
-        "net.osmand.plus"
+        "net.osmand.plus",
+        "com.sygic.aura"
     )
 
     fun isNav(sbn: android.service.notification.StatusBarNotification): Boolean {
