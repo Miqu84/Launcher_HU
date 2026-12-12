@@ -48,7 +48,6 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
     private val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
 
     private var map: MapLibreMap? = null
-    private var meSource: GeoJsonSource? = null
     private var styleReady = false
     private var gotFix = false
     private var running = false
@@ -142,6 +141,32 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         setPadding(ctx.dp(12), ctx.dp(6), ctx.dp(12), ctx.dp(6))
     }
 
+    /** Eigene Position: fester Punkt auf dem Bildschirm, die Karte bewegt sich darunter (kein Hüpfen). */
+    private val puck = object : View(ctx) {
+        private val halo = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xEBFFFFFF.toInt()
+        }
+        private val dot = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF2F9BFF.toInt()
+        }
+        private val tip = android.graphics.Path()
+
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            val cx = width / 2f
+            val cy = height / 2f
+            val r = width * 0.34f
+            // Spitze nach oben: Die Karte dreht sich so, dass vorne oben ist
+            tip.reset()
+            tip.moveTo(cx, cy - r * 1.75f)
+            tip.lineTo(cx - r * 0.85f, cy - r * 0.55f)
+            tip.lineTo(cx + r * 0.85f, cy - r * 0.55f)
+            tip.close()
+            canvas.drawPath(tip, halo)
+            canvas.drawCircle(cx, cy, r, halo)
+            canvas.drawCircle(cx, cy, r * 0.68f, dot)
+        }
+    }.apply { visibility = View.GONE }
+
     private val touch = View(ctx).apply {
         setOnClickListener { onOpenNav() }
         setOnLongClickListener {
@@ -160,6 +185,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
             FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START)
                 .apply { setMargins(ctx.dp(12), ctx.dp(12), 0, 0) }
         )
+        addView(puck, FrameLayout.LayoutParams(ctx.dp(44), ctx.dp(44), Gravity.TOP or Gravity.START))
         addView(touch, FrameLayout.LayoutParams(MATCH, MATCH))
     }
 
@@ -289,22 +315,6 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         nightApplied = night
         styleReady = false
         m.setStyle(Style.Builder().fromJson(json)) { style ->
-            val src = GeoJsonSource("me-src")
-            style.addSource(src)
-            meSource = src
-            style.addLayer(
-                CircleLayer("me-halo", "me-src").withProperties(
-                    PropertyFactory.circleRadius(15f),
-                    PropertyFactory.circleColor("#FFFFFF"),
-                    PropertyFactory.circleOpacity(0.92f)
-                )
-            )
-            style.addLayer(
-                CircleLayer("me-dot", "me-src").withProperties(
-                    PropertyFactory.circleRadius(9.5f),
-                    PropertyFactory.circleColor("#2F9BFF")
-                )
-            )
             styleReady = true
             Logger.log(ctx, "Karte: Stil geladen (" + (if (night) "Nacht" else "Tag") + ")")
             lastLocation()?.let { onFix(it, true) }
@@ -376,6 +386,14 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         val tilt = prefs.mapTilt
         val top = if (tilt > 0) (lastH * 0.34f).toInt() else 0
         m.setPadding(0, top, 0, barH)
+        placePuck(top, barH)
+    }
+
+    /** Der Punkt sitzt in der Mitte des freien Kartenbereichs (dort liegt der Kamerapunkt). */
+    private fun placePuck(top: Int, barH: Int) {
+        val size = ctx.dp(44)
+        puck.translationX = lastW / 2f - size / 2f
+        puck.translationY = top + (lastH - top - barH) / 2f - size / 2f
     }
 
     override fun onResized(w: Int, h: Int) {
@@ -413,8 +431,80 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         }
     }
 
-    private fun onFix(loc: Location, first: Boolean) {
+    // Weiche Bewegung: Zwischen zwei GPS-Meldungen (etwa jede Sekunde) wird die Kamera
+    // mit rund 30 Bildern pro Sekunde mitgeführt und danach in Fahrtrichtung weitergeschätzt.
+    private var curLat = 0.0
+    private var curLon = 0.0
+    private var curBear = 0.0
+    private var curZoom = 17.0
+    private var fromLat = 0.0
+    private var fromLon = 0.0
+    private var toLat = 0.0
+    private var toLon = 0.0
+    private var velLat = 0.0
+    private var velLon = 0.0
+    private var targetBear = 0.0
+    private var targetZoom = 17.0
+    private var targetTilt = 60.0
+    private var fixStart = 0L
+    private var fixDur = 1000L
+    private var lastFixAt = 0L
+    private var lastFrame = 0L
+    private var animating = false
+
+    private val frameCb = object : android.view.Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!animating) return
+            android.view.Choreographer.getInstance().postFrameCallback(this)
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastFrame < 30L) return
+            lastFrame = now
+            stepCamera(now)
+        }
+    }
+
+    private fun stepCamera(now: Long) {
         val m = map ?: return
+        val el = now - fixStart
+        val lat: Double
+        val lon: Double
+        if (el <= fixDur) {
+            val t = el / fixDur.toDouble()
+            lat = fromLat + (toLat - fromLat) * t
+            lon = fromLon + (toLon - fromLon) * t
+        } else {
+            // Weiter in Fahrtrichtung schätzen, bis die nächste Meldung kommt (höchstens 2,5 s)
+            val extra = ((el - fixDur) / 1000.0).coerceAtMost(2.5)
+            lat = toLat + velLat * extra
+            lon = toLon + velLon * extra
+        }
+        curLat = lat
+        curLon = lon
+        var diff = targetBear - curBear
+        while (diff > 180) diff -= 360
+        while (diff < -180) diff += 360
+        curBear = (curBear + diff * 0.15 + 360.0) % 360.0
+        curZoom += (targetZoom - curZoom) * 0.08
+        val cp = CameraPosition.Builder()
+            .target(LatLng(curLat, curLon))
+            .zoom(curZoom).tilt(targetTilt).bearing(if (targetTilt > 0) curBear else 0.0)
+            .build()
+        m.moveCamera(CameraUpdateFactory.newCameraPosition(cp))
+    }
+
+    private fun startAnimation() {
+        if (animating) return
+        animating = true
+        android.view.Choreographer.getInstance().postFrameCallback(frameCb)
+    }
+
+    private fun stopAnimation() {
+        animating = false
+        android.view.Choreographer.getInstance().removeFrameCallback(frameCb)
+    }
+
+    private fun onFix(loc: Location, first: Boolean) {
+        if (map == null) return
         hasPos = true
         posLat = loc.latitude
         posLon = loc.longitude
@@ -423,28 +513,50 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
             return
         }
         if (!styleReady) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (loc.hasBearing() && loc.speed > 1.5f) bearing = loc.bearing.toDouble()
+        targetBear = bearing
+        targetTilt = prefs.mapTilt.toDouble()
+        // Bei schneller Fahrt etwas herauszoomen
+        val kmh = if (loc.hasSpeed()) loc.speed * 3.6 else 0.0
+        targetZoom = (17.6 - (kmh / 100.0) * 1.3).coerceIn(16.0, 17.6)
         if (!gotFix) {
             gotFix = true
             gpsHint.visibility = View.GONE
+            puck.visibility = View.VISIBLE
+            curLat = loc.latitude
+            curLon = loc.longitude
+            curBear = bearing
+            curZoom = targetZoom
+            fromLat = curLat
+            fromLon = curLon
+        } else {
+            fromLat = curLat
+            fromLon = curLon
         }
-        meSource?.setGeoJson(
-            "{\"type\":\"Point\",\"coordinates\":[${loc.longitude},${loc.latitude}]}"
-        )
-        if (loc.hasBearing() && loc.speed > 1.5f) bearing = loc.bearing.toDouble()
-        val tilt = prefs.mapTilt.toDouble()
-        // Bei schneller Fahrt etwas herauszoomen
-        val kmh = if (loc.hasSpeed()) loc.speed * 3.6 else 0.0
-        val zoom = (17.6 - (kmh / 100.0) * 1.3).coerceIn(16.0, 17.6)
-        val cp = CameraPosition.Builder()
-            .target(LatLng(loc.latitude, loc.longitude))
-            .zoom(zoom).tilt(tilt).bearing(if (tilt > 0) bearing else 0.0)
-            .build()
+        toLat = loc.latitude
+        toLon = loc.longitude
+        // Geschwindigkeit in Grad pro Sekunde, nur bei echter Fahrt
+        if (loc.hasSpeed() && loc.speed > 1.5f && loc.hasBearing()) {
+            val b = Math.toRadians(loc.bearing.toDouble())
+            velLat = loc.speed * Math.cos(b) / 111320.0
+            velLon = loc.speed * Math.sin(b) / (111320.0 * Math.cos(Math.toRadians(loc.latitude)).coerceAtLeast(0.1))
+        } else {
+            velLat = 0.0
+            velLon = 0.0
+        }
+        fixDur = if (lastFixAt == 0L || first) 1000L else (now - lastFixAt).coerceIn(400L, 3000L)
+        lastFixAt = now
+        fixStart = now
         applyPadding()
         if (first || !running) {
-            m.moveCamera(CameraUpdateFactory.newCameraPosition(cp))
-        } else {
-            m.easeCamera(CameraUpdateFactory.newCameraPosition(cp), 900)
+            curLat = toLat
+            curLon = toLon
+            fromLat = toLat
+            fromLon = toLon
+            stepCamera(now)
         }
+        if (running) startAnimation()
     }
 
     // ------------------------------------------------------------ Lebenszyklus
@@ -463,6 +575,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
             return
         }
         gpsHint.visibility = if (gotFix) View.GONE else View.VISIBLE
+        if (gotFix) startAnimation()
         try {
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, listener)
         } catch (e: Exception) {
@@ -474,6 +587,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
     override fun onStop() {
         if (destroyed || !running) return
         running = false
+        stopAnimation()
         NavInfo.remove(navListener)
         try {
             lm.removeUpdates(listener)
