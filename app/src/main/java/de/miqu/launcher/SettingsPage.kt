@@ -229,7 +229,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
             if (loc) a.openAppInfo(a.packageName) else a.requestLocationIfNeeded()
         }
         val notif = Status.hasNotifAccess(a)
-        row("Benachrichtigungszugriff (Musik-Kachel)", if (notif) "Aktiv" else "Nicht aktiv, tippen zum Einschalten", notif) {
+        row("Benachrichtigungszugriff (Musik und Navigation)", if (notif) "Aktiv" else "Nicht aktiv, tippen zum Einschalten", notif) {
             a.openSafely(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
     }
@@ -518,7 +518,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         row("Benachrichtigungszugriff", if (notif) "Aktiv" else "Nicht aktiv, tippen zum Einschalten", notif) {
             a.openSafely(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
-        note("Unten in der Karte erscheint der nächste Hinweis aus Google Maps oder Waze. Dafür muss der Benachrichtigungszugriff aktiv sein. Tippen auf die Karte öffnet die Navi-App.")
+        note("Unten in der Karte erscheint der nächste Hinweis aus Google Maps und anderen Navi-Apps (Waze liefert keine). Dafür muss der Benachrichtigungszugriff aktiv sein. Tippen auf die Karte öffnet die Navi-App.")
     }
 
     private fun pageHelp() {

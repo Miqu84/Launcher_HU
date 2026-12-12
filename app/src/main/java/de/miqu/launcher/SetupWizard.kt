@@ -52,7 +52,7 @@ class SetupWizard(private val a: MainActivity) {
         Step(
             "Benachrichtigungszugriff",
             {
-                "Damit die Musik-Kachel Titel, Cover und Tasten der laufenden Musik-App zeigt. " +
+                "Damit die Musik-Kachel Titel, Cover und Tasten zeigt und die Karte den nächsten Navi-Hinweis einblendet. " +
                     "Schalte „MiQu Launcher“ ein. Ist der Schalter grau: In der App-Info oben " +
                     "rechts die drei Punkte öffnen, „Eingeschränkte Einstellungen zulassen“ " +
                     "wählen und dann zurückgehen."

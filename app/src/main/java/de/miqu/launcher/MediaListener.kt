@@ -93,6 +93,13 @@ class MediaListener : NotificationListenerService() {
     private var lastLog = 0L
 
     override fun onListenerConnected() {
+        try {
+            val n = activeNotifications?.size ?: -1
+            Logger.log(this, "Benachrichtigungsdienst verbunden, aktive Hinweise: $n")
+            activeNotifications?.forEach { diag(it) }
+        } catch (e: Exception) {
+            Logger.log(this, "Benachrichtigungsdienst verbunden (Lesen fehlgeschlagen)")
+        }
         refresh()
     }
 
@@ -115,7 +122,7 @@ class MediaListener : NotificationListenerService() {
     private val diagSeen = HashMap<String, Long>()
 
     /**
-     * Fehlersuche für weitere Navi-Apps: Jede laufende Benachrichtigung einer anderen App wird mit
+     * Fehlersuche für weitere Navi-Apps: Jede Benachrichtigung einer anderen App (laufend oder nicht) wird mit
      * Paketname, Kategorie und Flags protokolliert (höchstens alle 30 s je App). Texte nur bei Navi-Apps.
      */
     private fun diag(sbn: StatusBarNotification) {
@@ -123,7 +130,6 @@ class MediaListener : NotificationListenerService() {
             val pkg = sbn.packageName
             if (pkg == packageName || pkg == "android" || pkg == "com.android.systemui") return
             val n = sbn.notification
-            if (!sbn.isOngoing && n.category != Notification.CATEGORY_NAVIGATION) return
             val now = System.currentTimeMillis()
             if (now - (diagSeen[pkg] ?: 0L) < 30000L) return
             diagSeen[pkg] = now

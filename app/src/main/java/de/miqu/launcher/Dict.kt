@@ -171,9 +171,9 @@ object Dict {
         e("Nicht erlaubt, tippen zum Erlauben",
           "Not allowed, tap to allow",
           "No permitido, toca para permitir")
-        e("Benachrichtigungszugriff (Musik-Kachel)",
-          "Notification access (music tile)",
-          "Acceso a notificaciones (mosaico de música)")
+        e("Benachrichtigungszugriff (Musik und Navigation)",
+          "Notification access (music and navigation)",
+          "Acceso a notificaciones (música y navegación)")
         e("Nicht aktiv, tippen zum Einschalten",
           "Not active, tap to switch on",
           "No activo, toca para activar")
@@ -357,7 +357,7 @@ object Dict {
         e("Benachrichtigungszugriff",
           "Notification access",
           "Acceso a notificaciones")
-        e("Damit die Musik-Kachel Titel, Cover und Tasten der laufenden Musik-App zeigt. Schalte „MiQu Launcher“ ein. Ist der Schalter grau: In der App-Info oben rechts die drei Punkte öffnen, „Eingeschränkte Einstellungen zulassen“ wählen und dann zurückgehen.",
+        e("Damit die Musik-Kachel Titel, Cover und Tasten zeigt und die Karte den nächsten Navi-Hinweis einblendet. Schalte „MiQu Launcher“ ein. Ist der Schalter grau: In der App-Info oben rechts die drei Punkte öffnen, „Eingeschränkte Einstellungen zulassen“ wählen und dann zurückgehen.",
           "So the music tile shows title, cover and buttons of the running music app. Switch on “MiQu Launcher”. If the switch is greyed out: in the app info open the three dots at the top right, choose “Allow restricted settings” and go back.",
           "Para que el mosaico de música muestre título, carátula y botones de la app de música. Activa «MiQu Launcher». Si el interruptor está en gris: en la info de la app abre los tres puntos arriba a la derecha, elige «Permitir ajustes restringidos» y vuelve.")
         e("Benachrichtigungszugriff öffnen",
@@ -714,9 +714,9 @@ object Dict {
         e("Navigations-App",
           "Navigation app",
           "App de navegación")
-        e("Unten in der Karte erscheint der nächste Hinweis aus Google Maps oder Waze. Dafür muss der Benachrichtigungszugriff aktiv sein. Tippen auf die Karte öffnet die Navi-App.",
-          "The next instruction from Google Maps or Waze appears at the bottom of the map. This needs notification access. Tapping the map opens the navigation app.",
-          "La siguiente indicación de Google Maps o Waze aparece abajo en el mapa. Requiere acceso a notificaciones. Tocar el mapa abre la app de navegación.")
+        e("Unten in der Karte erscheint der nächste Hinweis aus Google Maps und anderen Navi-Apps (Waze liefert keine). Dafür muss der Benachrichtigungszugriff aktiv sein. Tippen auf die Karte öffnet die Navi-App.",
+          "The next instruction from Google Maps and other navigation apps (Waze provides none) appears at the bottom of the map. This needs notification access. Tapping the map opens the navigation app.",
+          "La siguiente indicación de Google Maps y otras apps de navegación (Waze no ofrece ninguna) aparece abajo en el mapa. Requiere acceso a notificaciones. Tocar el mapa abre la app de navegación.")
         e("Sprachsuche",
           "Voice search",
           "Búsqueda por voz")
