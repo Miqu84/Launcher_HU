@@ -163,6 +163,13 @@ class Prefs(ctx: Context) {
             sp.edit().putInt("clock_bg", v).apply()
         }
 
+    /** Hintergrundfarbe der Wetter-Kachel; 0 = automatisch nach Wetter */
+    var weatherBg: Int
+        get() = sp.getInt("weather_bg", 0)
+        set(v) {
+            sp.edit().putInt("weather_bg", v).apply()
+        }
+
     /** Gewählte Telefon-App für den Dock-Knopf (leer = automatisch) */
     var phonePackage: String?
         get() = sp.getString("phone_pkg", null)

@@ -210,7 +210,7 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
 
     private val root = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
-        background = gradientBg(0xFF3B8BEB.toInt(), 0xFF1E4FB5.toInt(), ctx.tileRadius())
+        background = fixedOr(0xFF3B8BEB.toInt(), 0xFF1E4FB5.toInt())
         setPadding(ctx.dp(18), ctx.dp(14), ctx.dp(18), ctx.dp(10))
 
         val top = topRow
@@ -460,7 +460,8 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
         desc.text = tr(describe(r.wx))
         icon.night = r.night
         icon.wx = r.wx
-        root.background = gradientBg(colors(r.wx, r.night).first, colors(r.wx, r.night).second, ctx.tileRadius())
+        val c = colors(r.wx, r.night)
+        root.background = fixedOr(c.first, c.second)
         hours.removeAllViews()
         for ((time, t) in r.rows) {
             val col = LinearLayout(ctx).apply {
@@ -471,6 +472,16 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
             }
             hours.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
+    }
+
+    /** Eigene Hintergrundfarbe aus den Einstellungen, sonst die Wetterfarben. */
+    private fun fixedOr(c1: Int, c2: Int): android.graphics.drawable.GradientDrawable {
+        val own = prefs.weatherBg
+        if (own == 0) return gradientBg(c1, c2, ctx.tileRadius())
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(own, hsv)
+        hsv[2] = (hsv[2] * 0.62f).coerceIn(0f, 1f)
+        return gradientBg(own, android.graphics.Color.HSVToColor(hsv), ctx.tileRadius())
     }
 
     private fun describe(wx: Wx): String = when (wx) {

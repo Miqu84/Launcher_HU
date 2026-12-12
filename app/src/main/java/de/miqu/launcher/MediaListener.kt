@@ -24,8 +24,28 @@ object NavInfo {
         val dur: String = ""
     )
 
-    /** Nur Google Maps: Waze schickt nur den Dauerhinweis "Läuft", ohne Navi-Daten. */
-    val PACKAGES = setOf("com.google.android.apps.maps")
+    /**
+     * Navi-Apps, deren laufende Benachrichtigung gelesen wird. Waze fehlt absichtlich: Es schickt nur
+     * den Dauerhinweis "Läuft", ohne Navi-Daten. Zusätzlich zählt jede laufende Benachrichtigung
+     * mit der Kategorie "Navigation" (siehe [isNav]).
+     */
+    val PACKAGES = setOf(
+        "com.google.android.apps.maps",
+        "com.here.app.maps",
+        "com.generalmagic.magicearth",
+        "ru.yandex.yandexmaps",
+        "ru.yandex.yandexnavi",
+        "com.tomtom.gplay.navapp",
+        "com.tomtom.go",
+        "net.osmand",
+        "net.osmand.plus"
+    )
+
+    fun isNav(sbn: android.service.notification.StatusBarNotification): Boolean {
+        if (sbn.packageName == "com.waze") return false
+        return sbn.packageName in PACKAGES ||
+            sbn.notification.category == android.app.Notification.CATEGORY_NAVIGATION
+    }
 
     var current: Info? = null
         private set
@@ -77,7 +97,7 @@ class MediaListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
-        if (sbn.packageName in NavInfo.PACKAGES) {
+        if (NavInfo.isNav(sbn)) {
             refresh()
         } else if (sbn.packageName == "com.waze") {
             // Waze zeigt nichts in der Leiste, wird aber zur Fehlersuche protokolliert
@@ -91,7 +111,7 @@ class MediaListener : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
-        if (sbn != null && sbn.packageName in NavInfo.PACKAGES) refresh()
+        if (sbn != null && NavInfo.isNav(sbn)) refresh()
     }
 
     private fun refresh() {
@@ -101,7 +121,7 @@ class MediaListener : NotificationListenerService() {
             } catch (e: Exception) {
                 emptyList()
             }
-            val navs = all.filter { it.packageName in NavInfo.PACKAGES && it.isOngoing }
+            val navs = all.filter { NavInfo.isNav(it) && it.isOngoing }
             val wanted = Prefs(this).navPackage
             val pick = navs.firstOrNull { it.packageName == wanted } ?: navs.firstOrNull()
             val info = pick?.let { parse(it) }

@@ -368,6 +368,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
     private lateinit var imageBox: FrameLayout
     private lateinit var barBox: LinearLayout
     private var compact = false
+    private var mode = -1
     private var accessMissing = false
     private val prev = controlButton(android.R.drawable.ic_media_previous) {
         controller?.transportControls?.skipToPrevious()
@@ -436,29 +437,45 @@ class MediaTile(ctx: Context) : Tile(ctx) {
 
     override val view: View = root
 
-    /** In niedrigen Kacheln stehen Text und Tasten nebeneinander. */
+    /**
+     * Drei Anordnungen: unten (hohe, schmale Kachel), rechts als runde Tasten untereinander
+     * (breite Kachel) und kompakt (sehr niedrige Kachel, Tasten nebeneinander rechts).
+     */
     override fun onResized(w: Int, h: Int) {
-        val c = h < ctx.dp(110)
-        if (c == compact) return
-        compact = c
-        root.orientation = if (c) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-        imageBox.layoutParams =
-            if (c) LinearLayout.LayoutParams(0, MATCH, 1f) else LinearLayout.LayoutParams(MATCH, 0, 1f)
-        barBox.layoutParams =
-            if (c) LinearLayout.LayoutParams(WRAP, MATCH) else LinearLayout.LayoutParams(MATCH, WRAP)
-        barBox.setPadding(
-            if (c) ctx.dp(4) else ctx.dp(14), if (c) ctx.dp(4) else ctx.dp(8),
-            if (c) ctx.dp(4) else ctx.dp(8), if (c) ctx.dp(4) else ctx.dp(8)
-        )
-        for (b in listOf(play, prev, next)) {
-            b.layoutParams = if (c) {
-                LinearLayout.LayoutParams(ctx.dp(44), ctx.dp(44)).apply { marginEnd = ctx.dp(4) }
-            } else {
-                LinearLayout.LayoutParams(0, ctx.dp(48), 1f).apply { marginEnd = ctx.dp(6) }
-            }
+        val m = when {
+            h < ctx.dp(110) -> 2
+            w >= h * 1.2f -> 1
+            else -> 0
         }
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (c) 16f else 20f) * UiScale.f)
-        artist.setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (c) 12f else 15f) * UiScale.f)
+        if (m == mode) return
+        mode = m
+        compact = m == 2
+        root.orientation = if (m == 0) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        imageBox.layoutParams =
+            if (m == 0) LinearLayout.LayoutParams(MATCH, 0, 1f) else LinearLayout.LayoutParams(0, MATCH, 1f)
+        barBox.orientation = if (m == 1) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        barBox.gravity = Gravity.CENTER
+        barBox.layoutParams =
+            if (m == 0) LinearLayout.LayoutParams(MATCH, WRAP) else LinearLayout.LayoutParams(WRAP, MATCH)
+        when (m) {
+            0 -> barBox.setPadding(ctx.dp(14), ctx.dp(8), ctx.dp(8), ctx.dp(8))
+            1 -> barBox.setPadding(ctx.dp(12), ctx.dp(8), ctx.dp(12), ctx.dp(8))
+            else -> barBox.setPadding(ctx.dp(4), ctx.dp(4), ctx.dp(4), ctx.dp(4))
+        }
+        for (b in listOf(play, prev, next)) {
+            b.layoutParams = when (m) {
+                0 -> LinearLayout.LayoutParams(0, ctx.dp(48), 1f).apply { marginEnd = ctx.dp(6) }
+                1 -> LinearLayout.LayoutParams(ctx.dp(56), ctx.dp(56)).apply {
+                    topMargin = ctx.dp(5); bottomMargin = ctx.dp(5)
+                }
+                else -> LinearLayout.LayoutParams(ctx.dp(44), ctx.dp(44)).apply { marginEnd = ctx.dp(4) }
+            }
+            // Runde Tasten rechts, breite Pillen unten
+            b.background = roundedBg(0x14FFFFFF, ctx.dp(if (m == 0) 28 else 30).toFloat())
+            if (m == 1) b.background = roundedBg(0x26FFFFFF, ctx.dp(30).toFloat())
+        }
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (m == 2) 16f else 20f) * UiScale.f)
+        artist.setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (m == 2) 12f else 15f) * UiScale.f)
     }
 
     private fun controlButton(res: Int, onClick: () -> Unit): ImageButton =

@@ -395,6 +395,25 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
                 a.applyBackground()
             }
         }
+        val wxColors = listOf(
+            "0" to "Automatisch (nach Wetter)",
+            0xFF2E7BFF.toInt().toString() to "Blau",
+            0xFF00917B.toInt().toString() to "Türkis",
+            0xFF3E9B2F.toInt().toString() to "Grün",
+            0xFFE07B00.toInt().toString() to "Orange",
+            0xFFD23C3C.toInt().toString() to "Rot",
+            0xFF7B3FE4.toInt().toString() to "Violett",
+            0xFF4A5560.toInt().toString() to "Grau",
+            0xFF15191D.toInt().toString() to "Schwarz"
+        )
+        val wxColorName = wxColors.firstOrNull { it.first == a.prefs.weatherBg.toString() }?.second
+            ?: "Automatisch (nach Wetter)"
+        row("Hintergrundfarbe des Wetters", wxColorName) {
+            choose("Hintergrundfarbe des Wetters", wxColors, a.prefs.weatherBg.toString()) {
+                a.prefs.weatherBg = it.toInt()
+                a.applyBackground()
+            }
+        }
         note("Alle Anbieter sind kostenlos und brauchen keinen Schlüssel. Bright Sky nutzt Daten des Deutschen Wetterdienstes.")
     }
 

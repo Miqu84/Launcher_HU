@@ -167,6 +167,24 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         }
     }.apply { visibility = View.GONE }
 
+    /** Kleiner Hinweis oben: startet die gewählte Navi-App (sichtbar auch ohne Kartentipp). */
+    private val startChip: TextView = ctx.label("Start Navigation", 13f, Color.WHITE, true).apply {
+        background = roundedBg(0xA00B1219.toInt(), ctx.dp(14).toFloat())
+        setPadding(ctx.dp(12), ctx.dp(6), ctx.dp(12), ctx.dp(6))
+        setOnClickListener { onOpenNav() }
+    }
+
+    private fun updateStartChip() {
+        val pkg = Prefs(ctx).navPackage ?: NavApps.default(ctx)
+        val name = try {
+            if (pkg == null) null
+            else ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString()
+        } catch (e: Exception) {
+            null
+        }
+        startChip.text = if (name.isNullOrEmpty()) tr("Start Navigation") else tr("Start") + " " + name
+    }
+
     private val touch = View(ctx).apply {
         setOnClickListener { onOpenNav() }
         setOnLongClickListener {
@@ -182,6 +200,11 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         addView(bar, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         addView(
             gpsHint,
+            FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START)
+                .apply { setMargins(ctx.dp(12), ctx.dp(54), 0, 0) }
+        )
+        addView(
+            startChip,
             FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START)
                 .apply { setMargins(ctx.dp(12), ctx.dp(12), 0, 0) }
         )
@@ -568,6 +591,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         mapView.onStart()
         mapView.onResume()
         NavInfo.add(navListener)
+        updateStartChip()
         render(NavInfo.current)
         if (styleReady && nightApplied != wantNight()) applyStyle()
         if (!hasPermission()) {

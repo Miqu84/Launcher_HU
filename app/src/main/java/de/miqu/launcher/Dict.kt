@@ -732,5 +732,17 @@ object Dict {
         e("Ziel",
           "Destination",
           "Destino")
+        e("Hintergrundfarbe des Wetters",
+          "Weather background colour",
+          "Color de fondo del tiempo")
+        e("Automatisch (nach Wetter)",
+          "Automatic (by weather)",
+          "Automático (según el tiempo)")
+        e("Start Navigation",
+          "Start navigation",
+          "Iniciar navegación")
+        e("Start",
+          "Start",
+          "Iniciar")
     }
 }
