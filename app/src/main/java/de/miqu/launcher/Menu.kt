@@ -84,7 +84,6 @@ fun styledDialog(
     dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
     dialog.show()
     dialog.window?.setLayout(activity.dialogWidth(widthDp), WRAP)
-    (activity as? MainActivity)?.trackOverlay(dialog)
     return dialog
 }
 

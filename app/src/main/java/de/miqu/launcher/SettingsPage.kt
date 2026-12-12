@@ -96,7 +96,6 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         d.window?.setBackgroundDrawable(ColorDrawable(Colors.BG))
         d.show()
         d.window?.setLayout(MATCH, MATCH)
-        a.trackOverlay(d)
         select(current)
     }
 
@@ -447,6 +446,10 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         row("Navigation", a.appLabel(nav)) { a.chooseNavApp() }
         row("Musik", a.appLabel(a.prefs.mediaPackage)) { a.chooseMediaApp() }
         row("Telefon", a.prefs.phonePackage?.let { a.appLabel(it) } ?: tr("Automatisch")) { a.choosePhoneApp() }
+        row("Sprachsuche", a.voiceLabel()) { a.chooseVoice() }
+        row("Sprachassistent in Android einstellen") {
+            a.openSafely(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
+        }
         row("App-Raster", tr("%d pro Reihe").format(a.prefs.appColumns)) {
             val cols = listOf(5, 6, 7).map { it.toString() to tr("%d pro Reihe").format(it) }
             choose("App-Raster", cols, a.prefs.appColumns.toString()) {

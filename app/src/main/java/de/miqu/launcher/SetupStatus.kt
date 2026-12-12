@@ -23,21 +23,6 @@ object Status {
 
     fun hasNotifAccess(ctx: Context): Boolean =
         NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
-
-    fun a11yEnabled(ctx: Context): Boolean {
-        if (WindowPlacerService.instance != null) return true
-        val list = Settings.Secure.getString(
-            ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ) ?: return false
-        return list.contains(ctx.packageName + "/")
-    }
-
-    fun freeformOn(ctx: Context): Boolean =
-        Settings.Global.getInt(ctx.contentResolver, "enable_freeform_support", 0) == 1
-
-    fun secureSettings(ctx: Context): Boolean =
-        ctx.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) ==
-            PackageManager.PERMISSION_GRANTED
 }
 
 fun Context.openSafely(intent: Intent) {

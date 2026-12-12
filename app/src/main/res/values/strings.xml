@@ -1,5 +1,4 @@
 <resources>
     <string name="app_name">MiQu Launcher</string>
     <string name="a11y_description">Schiebt das Navi-Fenster auf die Navi-Kachel und passt seine Größe an. Es werden keine Inhalte gelesen oder gespeichert.</string>
-    <string name="keyboard_name">MiQu Launcher (keine Tasten)</string>
 </resources>

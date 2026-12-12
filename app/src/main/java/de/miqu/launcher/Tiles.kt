@@ -42,7 +42,6 @@ import kotlin.math.roundToInt
 
 enum class TileType(val id: String, val label: String) {
     MAP("map", "Karte (eingebaut)"),
-    NAVI("navi", "Navi-Fenster (Freeform)"),
     CLOCK("clock", "Uhr"),
     WEATHER("weather", "Wetter"),
     MEDIA("media", "Musik"),
@@ -50,7 +49,9 @@ enum class TileType(val id: String, val label: String) {
     EMPTY("empty", "Leer");
 
     companion object {
-        fun fromId(id: String): TileType = values().firstOrNull { it.id == id } ?: EMPTY
+        fun fromId(id: String): TileType =
+            // Die frühere Freeform-Kachel ("navi") wird zur eingebauten Karte
+            if (id == "navi") MAP else values().firstOrNull { it.id == id } ?: EMPTY
     }
 }
 
@@ -70,55 +71,6 @@ abstract class Tile(protected val ctx: Context) {
     }
 
     protected fun radius(): Float = ctx.tileRadius()
-}
-
-object Freeform {
-    private var bypassDone = false
-
-    /** Hebt die Sperre für versteckte Android-Funktionen auf, ohne Root (einmalig). */
-    private fun bypass(ctx: Context) {
-        if (bypassDone) return
-        bypassDone = true
-        if (android.os.Build.VERSION.SDK_INT < 28) return
-        try {
-            org.lsposed.hiddenapibypass.HiddenApiBypass.addHiddenApiExemptions("L")
-            Logger.log(ctx, "Versteckte Funktionen freigegeben: ok")
-        } catch (e: Throwable) {
-            Logger.log(ctx, "Versteckte Funktionen freigegeben: Fehler " + e.javaClass.simpleName)
-        }
-    }
-
-    /** Fordert für den Start den Freeform-Modus (5) an; gibt zurück, ob es geklappt hat. */
-    fun requestMode(ctx: Context, options: android.app.ActivityOptions): Boolean {
-        bypass(ctx)
-        try {
-            android.app.ActivityOptions::class.java
-                .getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType)
-                .invoke(options, 5)
-            Logger.log(ctx, "Freeform-Modus angefordert: ok")
-            return true
-        } catch (e: Throwable) {
-            Logger.log(ctx, "Freeform-Modus angefordert: Fehler " + e.javaClass.simpleName)
-        }
-        if (android.os.Build.VERSION.SDK_INT < 28) return false
-        try {
-            org.lsposed.hiddenapibypass.HiddenApiBypass.invoke(
-                android.app.ActivityOptions::class.java, options, "setLaunchWindowingMode", 5
-            )
-            Logger.log(ctx, "Freeform-Modus angefordert (Umweg): ok")
-            return true
-        } catch (e: Throwable) {
-            Logger.log(ctx, "Freeform-Modus angefordert (Umweg): Fehler " + e.javaClass.simpleName)
-        }
-        return false
-    }
-
-    /**
-     * Zaehlt nur die Systemeinstellung. Das System-Feature allein sagt nichts darueber, ob
-     * Fenster mit Koordinaten wirklich schweben (viele Handys melden es, nutzen es aber nicht).
-     */
-    fun isActive(ctx: Context): Boolean =
-        Settings.Global.getInt(ctx.contentResolver, "enable_freeform_support", 0) == 1
 }
 
 // ---------------------------------------------------------------- Leer
@@ -142,40 +94,6 @@ object NavApps {
 
     fun default(ctx: Context): String? =
         KNOWN.firstOrNull { ctx.packageManager.getLaunchIntentForPackage(it) != null }
-}
-
-class NaviTile(ctx: Context, prefs: Prefs) : Tile(ctx) {
-    override val view: View = LinearLayout(ctx).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        background = gradientBg(0xFF1B3A4B.toInt(), 0xFF0F1D26.toInt(), ctx.tileRadius())
-
-        val pkg = prefs.navPackage ?: NavApps.default(ctx)
-        val icon = ImageView(ctx)
-        if (pkg != null) {
-            try {
-                icon.setImageDrawable(ctx.packageManager.getApplicationIcon(pkg))
-            } catch (e: Exception) {
-                // Icon nicht verfuegbar
-            }
-        }
-        addView(icon, LinearLayout.LayoutParams(ctx.dp(72), ctx.dp(72)))
-        addView(ctx.label("Navigation", 22f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, ctx.dp(12), 0, ctx.dp(4))
-        })
-        val hintText = when {
-            pkg == null -> "Lange drücken: Navi-App wählen"
-            !Freeform.isActive(ctx) -> "Freeform aus: Tippen öffnet die Navi im Vollbild"
-            else -> "Tippen: Karte hier öffnen"
-        }
-        addView(
-            ctx.label(hintText, 14f, Colors.ON_TILE_70).apply {
-                gravity = Gravity.CENTER
-                setPadding(ctx.dp(16), 0, ctx.dp(16), 0)
-            }
-        )
-    }
 }
 
 // ---------------------------------------------------------------- Geschwindigkeit

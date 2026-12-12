@@ -41,23 +41,10 @@ class Prefs(ctx: Context) {
             sp.edit().putString("map_theme", v).apply()
         }
 
-    /** Navi-Fenster per Bedienungshilfe an die Kachel schieben */
-    var a11yPlace: Boolean
-        get() = sp.getBoolean("a11y_place", true)
-        set(v) {
-            sp.edit().putBoolean("a11y_place", v).apply()
-        }
-
     var mediaPackage: String?
         get() = sp.getString("media_pkg", null)
         set(v) {
             sp.edit().putString("media_pkg", v).apply()
-        }
-
-    var autoStartNav: Boolean
-        get() = sp.getBoolean("nav_auto", false)
-        set(v) {
-            sp.edit().putBoolean("nav_auto", v).apply()
         }
 
     var favorites: List<String>
@@ -174,20 +161,6 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("clock_bg", 0)
         set(v) {
             sp.edit().putInt("clock_bg", v).apply()
-        }
-
-    /** Startart der Navi-App: 0 = Standard, 1 = Karten-Link, 2 = eigener Task */
-    var navLaunch: Int
-        get() = sp.getInt("nav_launch", 0)
-        set(v) {
-            sp.edit().putInt("nav_launch", v).apply()
-        }
-
-    /** Zurück-Taste im schwebenden Navi-Fenster abfangen */
-    var blockBack: Boolean
-        get() = sp.getBoolean("block_back", true)
-        set(v) {
-            sp.edit().putBoolean("block_back", v).apply()
         }
 
     /** Gewählte Telefon-App für den Dock-Knopf (leer = automatisch) */

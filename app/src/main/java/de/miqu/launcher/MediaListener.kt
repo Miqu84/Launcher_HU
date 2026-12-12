@@ -148,6 +148,14 @@ class MediaListener : NotificationListenerService() {
             if (km != null && dist.isEmpty()) dist = km.value.trim()
         }
 
+        // Stehen Zeit und Strecke schon im Untertext ("10 min · 7,7 km · Ankunft ca. 11:02"),
+        // bleibt dort nur die Ankunft stehen, damit nichts doppelt angezeigt wird
+        if (dist.isNotEmpty() || dur.isNotEmpty()) {
+            val rest = sub.split("·").map { it.trim() }
+                .filter { it.isNotEmpty() && !DUR.matches(it) && !DIST_KM.matches(it) }
+            if (rest.isNotEmpty() && rest.size < sub.split("·").size) sub = rest.joinToString(" · ")
+        }
+
         // Maps nennt nur die Ankunftszeit. Restzeit = Ankunft minus jetzt.
         if (dur.isEmpty()) {
             for (t in all) {

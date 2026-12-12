@@ -33,6 +33,9 @@ import androidx.core.app.NotificationManagerCompat
 import java.util.Calendar
 
 class MainActivity : Activity() {
+    companion object {
+        private const val REQ_SPEECH = 4711
+    }
 
     lateinit var prefs: Prefs
     var settings: SettingsPage? = null
@@ -43,46 +46,6 @@ class MainActivity : Activity() {
     private lateinit var favBox: LinearLayout
     private var started = false
     private var lastAutoLaunch = 0L
-
-    private val navRunnable = Runnable { launchNav() }
-
-    // Offene Fenster (Einstellungen, Menues, Assistent) und ob die Navi gerade in der Kachel laeuft
-    private val overlays = ArrayList<android.app.Dialog>()
-    private var navShown = false
-    private var lastNavRetry = 0L
-    private val overlayPoll = object : Runnable {
-        override fun run() {
-            val before = overlays.size
-            overlays.removeAll { !it.isShowing }
-            if (overlays.isEmpty()) {
-                if (before > 0 && navShown) scheduleNavLaunch(400, force = true)
-            } else {
-                handler.postDelayed(this, 400)
-            }
-        }
-    }
-
-    fun overlayActive(): Boolean {
-        overlays.removeAll { !it.isShowing }
-        return overlays.isNotEmpty()
-    }
-
-    /**
-     * Ein Fenster des Launchers ist offen: das schwebende Navi-Fenster wuerde es verdecken,
-     * deshalb kommt der Launcher nach vorn. Beim Schliessen kehrt die Navi in die Kachel zurueck.
-     */
-    fun trackOverlay(d: android.app.Dialog) {
-        overlays.add(d)
-        handler.removeCallbacks(navRunnable)
-        if (navShown) {
-            startActivity(
-                Intent(this, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            )
-        }
-        handler.removeCallbacks(overlayPoll)
-        handler.postDelayed(overlayPoll, 400)
-    }
 
     private val themeTicker = object : Runnable {
         override fun run() {
@@ -103,9 +66,7 @@ class MainActivity : Activity() {
         setContentView(buildUi())
         for (i in 0 until Prefs.SLOT_COUNT) bindSlot(i)
         refreshFavorites()
-        Logger.log(this, "Start: Freeform aktiv=" + Freeform.isActive(this))
         if (prefs.setupDone) requestLocationIfNeeded() else handler.post { showSetup() }
-        scheduleNavLaunch(1500)
         // App-Liste im Hintergrund vorbereiten, damit die Übersicht sofort öffnet
         AppCache.warm(this)
         val pkgFilter = android.content.IntentFilter().apply {
@@ -131,14 +92,6 @@ class MainActivity : Activity() {
             // war nicht registriert
         }
         super.onDestroy()
-    }
-
-    override fun onNewIntent(intent: Intent?) {
-        super.onNewIntent(intent)
-        // Waehrend Einstellungen oder Assistent offen sind, bleibt die Navi weg
-        if (overlayActive() || wizard != null) return
-        // Home-Taste gedrueckt: Karte wieder an ihren Platz holen
-        scheduleNavLaunch(600)
     }
 
     override fun onStart() {
@@ -325,8 +278,6 @@ class MainActivity : Activity() {
         setContentView(buildUi())
         for (i in 0 until Prefs.SLOT_COUNT) bindSlot(i)
         refreshFavorites()
-        // Ein schwebendes Navi-Fenster muss an die neue Position
-        scheduleNavLaunch(800, force = true)
         settings?.refresh()
     }
 
@@ -337,7 +288,7 @@ class MainActivity : Activity() {
             tiles[i]?.onResized(r - l, b - t)
         }
         h.setOnClickListener {
-            if (prefs.slot(i) == TileType.NAVI) launchNav() else tiles[i]?.onTap()
+            tiles[i]?.onTap()
         }
         h.setOnLongClickListener {
             chooseTile(i)
@@ -429,27 +380,102 @@ class MainActivity : Activity() {
         false
     }
 
-    /** Startet den Sprachassistenten. Langer Tipp: anderen Assistenten wählen. */
+    /**
+     * Spracheingabe: Das Fenster der Spracherkennung (Google) kommt als normale App-Seite nach
+     * vorn. Der gesprochene Text wird als Ziel an die Navi-App übergeben.
+     */
+    private fun startSpeechSearch(): Boolean {
+        val i = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(
+                android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+            )
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, tr("Ziel sprechen"))
+        return try {
+            startActivityForResult(i, REQ_SPEECH)
+            Logger.log(this, "Spracheingabe gestartet")
+            true
+        } catch (e: Exception) {
+            Logger.log(this, "Spracheingabe Fehler: " + e.javaClass.simpleName)
+            false
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_SPEECH) return
+        val text = if (resultCode == RESULT_OK) {
+            data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        } else {
+            null
+        }
+        Logger.log(this, "Spracheingabe Ergebnis: " + (text ?: "nichts"))
+        if (!text.isNullOrBlank()) handleSpokenText(text.trim())
+    }
+
+    /** Gesprochenes Ziel an die gewählte Navi-App geben und die Navigation starten. */
+    private fun handleSpokenText(text: String) {
+        val nav = prefs.navPackage ?: NavApps.default(this)
+        val uri = if (nav == "com.waze") {
+            Uri.parse("waze://?q=" + Uri.encode(text) + "&navigate=yes")
+        } else {
+            Uri.parse("google.navigation:q=" + Uri.encode(text))
+        }
+        val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (nav != null) intent.setPackage(nav)
+        try {
+            Toast.makeText(this, tr("Ziel") + ": " + text, Toast.LENGTH_SHORT).show()
+            startActivity(intent)
+        } catch (e: Exception) {
+            Logger.log(this, "Ziel starten Fehler: " + e.javaClass.simpleName)
+            Toast.makeText(this, tr("Navi konnte nicht gestartet werden"), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Beschriftung der gewählten Sprachsuche für die Einstellungen. */
+    fun voiceLabel(): String {
+        val saved = prefs.voiceChoice?.split("|") ?: return tr("Automatisch")
+        if (saved.size == 2 && saved[0] == "speech") return tr("Spracheingabe: Ziel an Navi")
+        if (saved.size == 2) return appLabel(saved[1]) + " (" + saved[0].substringAfterLast('.') + ")"
+        return tr("Automatisch")
+    }
+
+    /** Startet die Sprachsuche. Langer Tipp auf das Mikrofon: Dienst wählen. */
     private fun openVoice() {
         val saved = prefs.voiceChoice?.split("|")
-        if (saved != null && saved.size == 2 && startVoice(saved[0], saved[1])) return
+        if (saved != null && saved.size == 2) {
+            if (saved[0] == "speech") {
+                if (startSpeechSearch()) return
+            } else if (startVoice(saved[0], saved[1])) return
+        }
+        // Automatisch: zuerst die Spracheingabe, dann die Assistenten
+        if (startSpeechSearch()) return
         for ((act, pkg) in voiceCandidates()) {
             if (startVoice(act, pkg)) return
         }
         Toast.makeText(this, tr("Kein Sprachassistent gefunden"), Toast.LENGTH_LONG).show()
     }
 
-    private fun chooseVoice() {
-        val items = voiceCandidates().map { (act, pkg) ->
-            MenuItemDef(appLabel(pkg) + " (" + act.substringAfterLast('.') + ")") {
+    /** Dienst für die Sprachsuche wählen (Dock-Mikrofon lange tippen oder Einstellungen > Apps). */
+    fun chooseVoice() {
+        val items = ArrayList<MenuItemDef>()
+        items.add(MenuItemDef(tr("Spracheingabe: Ziel an Navi"), accent = true) {
+            prefs.voiceChoice = "speech|"
+            settings?.refresh()
+            startSpeechSearch()
+        })
+        for ((act, pkg) in voiceCandidates()) {
+            items.add(MenuItemDef(appLabel(pkg) + " (" + act.substringAfterLast('.') + ")") {
                 prefs.voiceChoice = "$act|$pkg"
+                settings?.refresh()
                 startVoice(act, pkg)
-            }
+            })
         }
-        if (items.isEmpty()) {
-            Toast.makeText(this, tr("Kein Sprachassistent gefunden"), Toast.LENGTH_LONG).show()
-            return
-        }
+        items.add(MenuItemDef("Automatisch") {
+            prefs.voiceChoice = null
+            settings?.refresh()
+        })
         showBigMenu(this, "Sprachassistent wählen", items)
     }
 
@@ -500,7 +526,6 @@ class MainActivity : Activity() {
 
     private fun createTile(type: TileType, slot: Int): Tile = when (type) {
         TileType.MAP -> MapTile(this, { openNavFullscreen() }, { chooseTile(slot) })
-        TileType.NAVI -> NaviTile(this, prefs)
         TileType.CLOCK -> ClockTile(this)
         TileType.WEATHER -> WeatherTile(this)
         TileType.MEDIA -> MediaTile(this)
@@ -526,127 +551,16 @@ class MainActivity : Activity() {
     }
 
     fun chooseTile(i: Int) {
-        val items = TileType.values().filter { it != TileType.NAVI }.map { type ->
+        val items = TileType.values().map { type ->
             MenuItemDef(type.label) { applyTile(i, type) }
         }
         showBigMenu(this, "Kachel wählen", items)
     }
 
     private fun applyTile(i: Int, type: TileType) {
-        if (type == TileType.NAVI) {
-            // Es kann nur ein Navi-Fenster geben
-            for (j in 0 until Prefs.SLOT_COUNT) {
-                if (j != i && prefs.slot(j) == TileType.NAVI) {
-                    prefs.setSlot(j, TileType.EMPTY)
-                    bindSlot(j)
-                }
-            }
-        }
         prefs.setSlot(i, type)
         bindSlot(i)
-        if (type == TileType.NAVI) scheduleNavLaunch(800, force = true)
         settings?.refresh()
-    }
-
-    // ------------------------------------------------------------ Navi-Fenster
-
-    private fun navHolder(): FrameLayout? {
-        for (i in 0 until Prefs.SLOT_COUNT) {
-            if (prefs.slot(i) == TileType.NAVI) return holders[i]
-        }
-        return null
-    }
-
-    /**
-     * Automatisch nur, wenn Freeform aktiv ist. Sonst wuerde die Karte bei jeder
-     * Home-Taste im Vollbild ueber dem Launcher aufgehen.
-     */
-    private fun scheduleNavLaunch(delayMs: Long, force: Boolean = false) {
-        handler.removeCallbacks(navRunnable)
-        // Nie ohne aktive Freeform-Einstellung: sonst oeffnet die Karte im Vollbild und
-        // verdraengt den Launcher.
-        if (!Freeform.isActive(this)) return
-        // Erst den Einrichtungs-Assistenten fertig machen lassen
-        if (!prefs.setupDone && wizard != null) return
-        val now = System.currentTimeMillis()
-        if (force || (prefs.autoStartNav && now - lastAutoLaunch > 30000L)) {
-            if (!force) lastAutoLaunch = now
-            handler.postDelayed(navRunnable, delayMs)
-        }
-    }
-
-    /**
-     * Startet die Navi-App mit den Bildschirmkoordinaten der Navi-Kachel als Fenstergroesse.
-     * Das wirkt nur, wenn Freeform-Fenster aktiv sind; sonst oeffnet die App im Vollbild.
-     */
-    private fun launchNav() {
-        val holder = navHolder() ?: return
-        if (overlayActive()) return
-        val pkg = prefs.navPackage ?: NavApps.default(this)
-        if (pkg == null) {
-            chooseNavApp()
-            return
-        }
-        var intent = packageManager.getLaunchIntentForPackage(pkg)
-        if (intent == null) {
-            chooseNavApp()
-            return
-        }
-        if (holder.width == 0 || holder.height == 0) return
-
-        val loc = IntArray(2)
-        holder.getLocationOnScreen(loc)
-        val bounds = Rect(loc[0], loc[1], loc[0] + holder.width, loc[1] + holder.height)
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        when (prefs.navLaunch) {
-            1 -> {
-                // Karten-Link statt Launcher-Symbol: oeffnet die Karte direkt als eigene Aktivitaet
-                val view = if (pkg == "com.waze") Intent(Intent.ACTION_VIEW, Uri.parse("waze://"))
-                else Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?z=15"))
-                view.setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                if (view.resolveActivity(packageManager) != null) {
-                    intent = view
-                }
-            }
-            2 -> intent.addFlags(
-                Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT
-            )
-        }
-        Logger.log(
-            this,
-            "Navi-Start (Startart ${prefs.navLaunch}): $pkg, Fenster=${bounds.flattenToString()}, Freeform aktiv=" +
-                Freeform.isActive(this)
-        )
-        try {
-            val options = ActivityOptions.makeBasic().setLaunchBounds(bounds)
-            // Freeform-Modus anfordern (versteckte API, ohne Root freigeschaltet). Manche ROMs
-            // erlauben schwebende Fenster auch ohne das; sonst oeffnet die App im Vollbild.
-            Freeform.requestMode(this, options)
-            startActivity(intent, options.toBundle())
-            navShown = true
-            Logger.log(this, "startActivity: ok")
-            if (prefs.a11yPlace) {
-                val service = WindowPlacerService.instance
-                if (service != null) {
-                    handler.postDelayed({
-                        service.placeWindow(pkg, bounds, 0) {
-                            // Kaltstart kam im Vollbild: einmal neu starten
-                            val now = System.currentTimeMillis()
-                            if (now - lastNavRetry > 20000L) {
-                                lastNavRetry = now
-                                Logger.log(this, "Navi kam im Vollbild: Neustart des Fensters")
-                                scheduleNavLaunch(500, force = true)
-                            }
-                        }
-                    }, 1500)
-                } else {
-                    Logger.log(this, "Bedienungshilfe nicht aktiv: Fenster wird nicht ausgerichtet")
-                }
-            }
-        } catch (e: Exception) {
-            Logger.log(this, "startActivity: Fehler " + e.javaClass.simpleName + " " + e.message)
-            Toast.makeText(this, tr("Navi konnte nicht gestartet werden"), Toast.LENGTH_SHORT).show()
-        }
     }
 
     /** Navi-App im Vollbild öffnen (Knopf auf der eingebauten Karte). */
@@ -662,10 +576,6 @@ class MainActivity : Activity() {
     fun chooseNavApp() {
         showAppPicker(this, "Navigations-App wählen") { app ->
             prefs.navPackage = app.pkg
-            for (i in 0 until Prefs.SLOT_COUNT) {
-                if (prefs.slot(i) == TileType.NAVI) bindSlot(i)
-            }
-            scheduleNavLaunch(300, force = true)
             settings?.refresh()
             wizard?.refresh()
         }
@@ -960,105 +870,6 @@ class MainActivity : Activity() {
         page.show()
     }
 
-    fun showA11yHelp() {
-        val status = (if (WindowPlacerService.instance != null) tr("Aktiv") else tr("Noch nicht aktiv")) + ". "
-        showBigMenu(
-            this, "Bedienungshilfe",
-            listOf(
-                MenuItemDef("Bedienungshilfe-Einstellungen öffnen", accent = true) {
-                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                },
-                MenuItemDef("App-Info öffnen (eingeschränkte Einstellungen)") {
-                    startActivity(
-                        Intent(
-                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.parse("package:$packageName")
-                        )
-                    )
-                }
-            ),
-            message = status + tr("Schalte „MiQu Launcher“ in der Liste ein. Ist der Schalter grau, " +
-                "wähle in der App-Info über die drei Punkte „Eingeschränkte Einstellungen zulassen“. " +
-                "Der Dienst liest nur, welche App in welchem Fenster läuft, und verschiebt das Navi-Fenster.")
-        )
-    }
-
-    /** Versucht mehrere Wege, die Entwickleroptionen direkt zu oeffnen. */
-    fun openDeveloperOptions() {
-        val attempts = listOf(
-            Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
-            Intent().setComponent(
-                ComponentName("com.android.settings", "com.android.settings.DevelopmentSettings")
-            ),
-            Intent().setComponent(
-                ComponentName(
-                    "com.android.settings",
-                    "com.android.settings.Settings\$DevelopmentSettingsDashboardActivity"
-                )
-            )
-        )
-        for (intent in attempts) {
-            try {
-                startActivity(intent)
-                return
-            } catch (e: Exception) {
-                // naechsten Weg probieren
-            }
-        }
-        try {
-            startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))
-            Toast.makeText(
-                this,
-                tr("Entwickleroptionen nicht direkt erreichbar. Hier mehrmals auf die Build-Nummer tippen."),
-                Toast.LENGTH_LONG
-            ).show()
-        } catch (e: Exception) {
-            showMessage(
-                this, "Nicht erreichbar",
-                "Die Systemeinstellungen dieser Head Unit lassen den direkten Aufruf nicht zu."
-            )
-        }
-    }
-
-    private fun hasSecureSettingsPermission(): Boolean =
-        checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) ==
-            PackageManager.PERMISSION_GRANTED
-
-    fun enableFreeform() {
-        try {
-            Settings.Global.putInt(contentResolver, "enable_freeform_support", 1)
-            Settings.Global.putInt(contentResolver, "force_resizable_activities", 1)
-            showMessage(this, "Freeform", "Freeform wurde aktiviert. Bitte die Head Unit jetzt neu starten.")
-        } catch (e: SecurityException) {
-            showMessage(
-                this, "Berechtigung fehlt",
-                "Einmalig dieses Recht per ADB vom PC vergeben:\n\n" +
-                    "adb shell pm grant de.miqu.launcher android.permission.WRITE_SECURE_SETTINGS\n\n" +
-                    "Danach diesen Menüpunkt noch einmal wählen."
-            )
-        }
-    }
-
-    fun showFreeformStatus() {
-        val feature = packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
-        val ff = Settings.Global.getInt(contentResolver, "enable_freeform_support", 0)
-        val resizable = Settings.Global.getInt(contentResolver, "force_resizable_activities", 0)
-        showMessage(
-            this, "Freeform-Status",
-            "System-Funktion Freeform: " + (if (feature) "ja" else "nein") + "\n" +
-                "enable_freeform_support: " + ff + "\n" +
-                "force_resizable_activities: " + resizable + "\n" +
-                "Recht WRITE_SECURE_SETTINGS: " + (if (hasSecureSettingsPermission()) "ja" else "nein") +
-                (if (ff == 0) {
-                    "\n\nHinweis: Schwebende Fenster brauchen enable_freeform_support = 1 " +
-                        "(Entwickleroptionen: Freeform-Fenster aktivieren) und danach einen Neustart. " +
-                        "Ohne das öffnet die Navi-App im Vollbild."
-                } else {
-                    ""
-                })
-        )
-    }
-
     // ------------------------------------------------------------ Protokoll
 
     private fun yesNo(v: Boolean): String = if (v) "ja" else "nein"
@@ -1069,9 +880,6 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             "?"
         }
-        val feature = packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
-        val ff = Settings.Global.getInt(contentResolver, "enable_freeform_support", 0)
-        val resizable = Settings.Global.getInt(contentResolver, "force_resizable_activities", 0)
         val dm = resources.displayMetrics
         val navPkg = prefs.navPackage ?: NavApps.default(this)
         val sb = StringBuilder()
@@ -1079,10 +887,6 @@ class MainActivity : Activity() {
         sb.append("Gerät: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})\n")
         sb.append("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.DISPLAY}\n")
         sb.append("Anzeige: ${dm.widthPixels}x${dm.heightPixels}, ${dm.densityDpi} dpi\n")
-        sb.append("Freeform-Funktion im System: ${yesNo(feature)}\n")
-        sb.append("enable_freeform_support: $ff\n")
-        sb.append("force_resizable_activities: $resizable\n")
-        sb.append("Recht WRITE_SECURE_SETTINGS: ${yesNo(hasSecureSettingsPermission())}\n")
         sb.append("Navi-App: ${navPkg ?: "keine"}\n")
         sb.append("Maps installiert: ${yesNo(packageManager.getLaunchIntentForPackage("com.google.android.apps.maps") != null)}, ")
         sb.append("Waze installiert: ${yesNo(packageManager.getLaunchIntentForPackage("com.waze") != null)}\n")
@@ -1091,7 +895,6 @@ class MainActivity : Activity() {
         for (i in 0 until Prefs.SLOT_COUNT) sb.append(prefs.slot(i).id).append(if (i < Prefs.SLOT_COUNT - 1) ", " else "\n")
         sb.append("Standort-Recht: ${yesNo(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)}\n")
         sb.append("Benachrichtigungszugriff: ${yesNo(NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName))}\n")
-        sb.append("Bedienungshilfe aktiv: ${yesNo(WindowPlacerService.instance != null)}, Ausrichten an: ${yesNo(prefs.a11yPlace)}\n")
         sb.append("\n--- Ereignisse ---\n")
         sb.append(Logger.read(this).takeLast(8000))
         return sb.toString()
@@ -1103,12 +906,19 @@ class MainActivity : Activity() {
         Toast.makeText(this, tr("Protokoll kopiert"), Toast.LENGTH_SHORT).show()
     }
 
+    /** Protokoll als Textdatei teilen (statt nur den Text zu senden). */
     fun shareLog() {
-        val send = Intent(Intent.ACTION_SEND)
-        send.type = "text/plain"
-        send.putExtra(Intent.EXTRA_SUBJECT, "MiQu Launcher Protokoll")
-        send.putExtra(Intent.EXTRA_TEXT, buildReport())
         try {
+            val dir = java.io.File(cacheDir, "protokoll")
+            dir.mkdirs()
+            val file = java.io.File(dir, "MiQu_Launcher_Protokoll.txt")
+            file.writeText(buildReport())
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val send = Intent(Intent.ACTION_SEND)
+            send.type = "text/plain"
+            send.putExtra(Intent.EXTRA_SUBJECT, "MiQu Launcher Protokoll")
+            send.putExtra(Intent.EXTRA_STREAM, uri)
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             startActivity(Intent.createChooser(send, "Protokoll teilen"))
         } catch (e: Exception) {
             copyLog()

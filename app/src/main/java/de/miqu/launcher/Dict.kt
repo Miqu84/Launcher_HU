@@ -717,5 +717,20 @@ object Dict {
         e("Unten in der Karte erscheint der nächste Hinweis aus Google Maps oder Waze. Dafür muss der Benachrichtigungszugriff aktiv sein. Tippen auf die Karte öffnet die Navi-App.",
           "The next instruction from Google Maps or Waze appears at the bottom of the map. This needs notification access. Tapping the map opens the navigation app.",
           "La siguiente indicación de Google Maps o Waze aparece abajo en el mapa. Requiere acceso a notificaciones. Tocar el mapa abre la app de navegación.")
+        e("Sprachsuche",
+          "Voice search",
+          "Búsqueda por voz")
+        e("Sprachassistent in Android einstellen",
+          "Set voice assistant in Android",
+          "Ajustar asistente de voz en Android")
+        e("Spracheingabe: Ziel an Navi",
+          "Voice input: destination to navigation",
+          "Entrada de voz: destino a navegación")
+        e("Ziel sprechen",
+          "Say your destination",
+          "Di tu destino")
+        e("Ziel",
+          "Destination",
+          "Destino")
     }
 }
