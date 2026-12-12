@@ -609,14 +609,47 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Mittlere Helligkeit (0 bis 1) der sichtbaren Pixel eines Symbols; 0,5 wenn nicht ermittelbar. */
+    private fun glyphBrightness(d: android.graphics.drawable.Drawable): Float {
+        return try {
+            val copy = d.constantState?.newDrawable()?.mutate() ?: return 0.5f
+            val n = 48
+            val bmp = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
+            copy.setBounds(0, 0, n, n)
+            copy.draw(android.graphics.Canvas(bmp))
+            var sum = 0.0
+            var weight = 0.0
+            for (y in 0 until n) for (x in 0 until n) {
+                val c = bmp.getPixel(x, y)
+                val a = Color.alpha(c)
+                if (a > 40) {
+                    val l = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0
+                    sum += l * a
+                    weight += a
+                }
+            }
+            if (weight <= 0.0) 0.5f else (sum / weight).toFloat()
+        } catch (e: Exception) {
+            0.5f
+        }
+    }
+
     /** App-Symbol auf einheitlichem Hintergrund: bei adaptiven Symbolen nur der Vordergrund. */
     private fun uniformIcon(icon: android.graphics.drawable.Drawable, size: Int): View {
         val box = FrameLayout(this)
-        box.background = roundedBg(Colors.CARD, size * 0.26f)
-        box.clipToOutline = true
         val iv = ImageView(this)
         iv.scaleType = ImageView.ScaleType.FIT_CENTER
         val fg = (icon as? android.graphics.drawable.AdaptiveIconDrawable)?.foreground
+        // Dunkle Symbole (z. B. schwarze Schrift) bekommen im dunklen Design einen hellen Untergrund,
+        // helle Symbole im hellen Design einen dunklen, damit sie lesbar bleiben
+        val lum = glyphBrightness(fg ?: icon)
+        val bg = when {
+            !Colors.light && lum < 0.35f -> 0xFFE9EEF3.toInt()
+            Colors.light && lum > 0.80f -> 0xFF2A3540.toInt()
+            else -> Colors.CARD
+        }
+        box.background = roundedBg(bg, size * 0.26f)
+        box.clipToOutline = true
         if (fg != null) {
             iv.setImageDrawable(fg)
             // Vordergrund-Ebene ist 108 dp breit, sichtbar sind rund 72 dp: leicht vergrößert zeigen
