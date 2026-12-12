@@ -12,8 +12,8 @@ object Layouts {
         "Große Kachel links",
         "Große Kachel rechts",
         "Große Kachel in der Mitte",
-        "Große Kachel links, rechts oben zwei niedrige",
-        "Große Kachel rechts, links oben zwei niedrige",
+        "Große Kachel links, rechts zwei kleine über einer breiten",
+        "Große Kachel rechts, links zwei kleine über einer breiten",
         "Zwei große Kacheln nebeneinander",
         "Zwei große Kacheln, darunter zwei schmale"
     )

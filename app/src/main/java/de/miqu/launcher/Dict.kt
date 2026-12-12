@@ -627,12 +627,12 @@ object Dict {
         e("Verhindert, dass Zurück die Navi-App beendet, solange sie in der Kachel läuft",
           "Stops Back from closing the navigation app while it runs in the tile",
           "Evita que Atrás cierre la app de navegación mientras está en el mosaico")
-        e("Große Kachel links, rechts oben zwei niedrige",
-          "Big tile left, two low tiles top right",
-          "Mosaico grande a la izquierda, dos bajos arriba a la derecha")
-        e("Große Kachel rechts, links oben zwei niedrige",
-          "Big tile right, two low tiles top left",
-          "Mosaico grande a la derecha, dos bajos arriba a la izquierda")
+        e("Große Kachel links, rechts zwei kleine über einer breiten",
+          "Big tile left, two small tiles above a wide one on the right",
+          "Mosaico grande a la izquierda, a la derecha dos pequeños sobre uno ancho")
+        e("Große Kachel rechts, links zwei kleine über einer breiten",
+          "Big tile right, two small tiles above a wide one on the left",
+          "Mosaico grande a la derecha, a la izquierda dos pequeños sobre uno ancho")
         e("Zwei große Kacheln nebeneinander",
           "Two big tiles side by side",
           "Dos mosaicos grandes uno al lado del otro")
@@ -744,5 +744,8 @@ object Dict {
         e("Start",
           "Start",
           "Iniciar")
+        e("Die Karte funktioniert nur online korrekt (OpenFreeMap, © OpenStreetMap). Kacheln werden nur teilweise zwischengespeichert, eine Offline-Karte gibt es nicht.",
+          "The map only works properly online (OpenFreeMap, © OpenStreetMap). Tiles are only partly cached, there is no offline map.",
+          "El mapa solo funciona correctamente en línea (OpenFreeMap, © OpenStreetMap). Los mosaicos solo se guardan en parte en caché, no hay mapa sin conexión.")
     }
 }

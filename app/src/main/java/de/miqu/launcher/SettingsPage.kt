@@ -109,6 +109,11 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
             tv.background = if (on) roundedBg(0x332EE6C5, a.dp(24).toFloat()) else null
         }
         render()
+        // Bei jedem Wechsel der Seite oben anfangen
+        if (::contentScroll.isInitialized) {
+            contentScroll.scrollTo(0, 0)
+            contentScroll.post { contentScroll.scrollTo(0, 0) }
+        }
     }
 
     /** Baut die rechte Seite neu auf, z. B. nach der Rückkehr aus den Systemeinstellungen. */
@@ -511,6 +516,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
             }
         }
         note("Nach Tageszeit: Die Karte ist tagsüber hell und nachts dunkel (nach Sonnenstand am Standort), unabhängig vom Design des Launchers.")
+        note("Die Karte funktioniert nur online korrekt (OpenFreeMap, © OpenStreetMap). Kacheln werden nur teilweise zwischengespeichert, eine Offline-Karte gibt es nicht.")
         section("Navigation")
         val nav = a.prefs.navPackage ?: NavApps.default(a)
         row("Navigations-App", a.appLabel(nav)) { a.chooseNavApp() }

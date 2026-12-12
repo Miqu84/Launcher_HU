@@ -369,6 +369,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
     private lateinit var barBox: LinearLayout
     private var compact = false
     private var mode = -1
+    private var sideSize = -1
     private var accessMissing = false
     private val prev = controlButton(android.R.drawable.ic_media_previous) {
         controller?.transportControls?.skipToPrevious()
@@ -442,12 +443,16 @@ class MediaTile(ctx: Context) : Tile(ctx) {
      * (breite Kachel) und kompakt (sehr niedrige Kachel, Tasten nebeneinander rechts).
      */
     override fun onResized(w: Int, h: Int) {
+        // Runde Tasten rechts nur in mittelgroßen, breiten Kacheln, in kleinen Feldern bleiben sie unten
+        val btn = minOf(ctx.dp(56), ((h - ctx.dp(16)) / 3f).toInt() - ctx.dp(6))
         val m = when {
             h < ctx.dp(110) -> 2
-            w >= h * 1.2f -> 1
+            w >= h * 1.4f && btn >= ctx.dp(34) -> 1
             else -> 0
         }
-        if (m == mode) return
+        val btnSize = if (m == 1) btn else 0
+        if (m == mode && btnSize == sideSize) return
+        sideSize = btnSize
         mode = m
         compact = m == 2
         root.orientation = if (m == 0) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
@@ -465,14 +470,14 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         for (b in listOf(play, prev, next)) {
             b.layoutParams = when (m) {
                 0 -> LinearLayout.LayoutParams(0, ctx.dp(48), 1f).apply { marginEnd = ctx.dp(6) }
-                1 -> LinearLayout.LayoutParams(ctx.dp(56), ctx.dp(56)).apply {
-                    topMargin = ctx.dp(5); bottomMargin = ctx.dp(5)
+                1 -> LinearLayout.LayoutParams(btnSize, btnSize).apply {
+                    topMargin = ctx.dp(3); bottomMargin = ctx.dp(3)
                 }
                 else -> LinearLayout.LayoutParams(ctx.dp(44), ctx.dp(44)).apply { marginEnd = ctx.dp(4) }
             }
             // Runde Tasten rechts, breite Pillen unten
             b.background = roundedBg(0x14FFFFFF, ctx.dp(if (m == 0) 28 else 30).toFloat())
-            if (m == 1) b.background = roundedBg(0x26FFFFFF, ctx.dp(30).toFloat())
+            if (m == 1) b.background = roundedBg(0x26FFFFFF, btnSize / 2f)
         }
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (m == 2) 16f else 20f) * UiScale.f)
         artist.setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (m == 2) 12f else 15f) * UiScale.f)
