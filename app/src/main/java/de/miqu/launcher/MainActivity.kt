@@ -105,6 +105,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         checkTheme()
+        Dimmer.apply(this)
         applyFullscreen()
         wizard?.refresh()
         settings?.refresh()
@@ -540,6 +541,7 @@ class MainActivity : Activity() {
         TileType.WEATHER -> WeatherTile(this)
         TileType.MEDIA -> MediaTile(this)
         TileType.SPEED -> SpeedTile(this)
+        TileType.STATUS -> StatusTile(this) { chooseTile(slot) }
         TileType.EMPTY -> EmptyTile(this)
     }
 

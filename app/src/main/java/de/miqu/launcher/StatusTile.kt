@@ -1,0 +1,366 @@
+package de.miqu.launcher
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.Toast
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** Einfache gezeichnete Symbole für die Status-Kachel. */
+class StatusIcon(ctx: Context, var kind: Int) : View(ctx) {
+    companion object {
+        const val WIFI = 0
+        const val SUN_A = 1
+        const val SUN = 2
+        const val MOON = 3
+    }
+
+    var tint: Int = Colors.TEXT
+        set(v) {
+            field = v
+            invalidate()
+        }
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun onDraw(c: Canvas) {
+        val s = minOf(width, height) * 0.30f      // Halbmesser des Symbols
+        val cx = width / 2f
+        val cy = height / 2f
+        p.color = tint
+        p.strokeCap = Paint.Cap.ROUND
+        when (kind) {
+            WIFI -> {
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = s * 0.22f
+                val py = cy + s * 0.75f
+                for (i in 1..3) {
+                    val r = s * 0.62f * i
+                    c.drawArc(RectF(cx - r, py - r, cx + r, py + r), 225f, 90f, false, p)
+                }
+                p.style = Paint.Style.FILL
+                c.drawCircle(cx, py, s * 0.16f, p)
+            }
+            SUN_A, SUN -> {
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = s * 0.16f
+                val core = if (kind == SUN_A) s * 0.62f else s * 0.46f
+                c.drawCircle(cx, cy, core, p)
+                for (i in 0 until 8) {
+                    val a = Math.toRadians(i * 45.0)
+                    val r1 = core + s * 0.22f
+                    val r2 = s * 1.05f
+                    c.drawLine(
+                        cx + (cos(a) * r1).toFloat(), cy + (sin(a) * r1).toFloat(),
+                        cx + (cos(a) * r2).toFloat(), cy + (sin(a) * r2).toFloat(), p
+                    )
+                }
+                if (kind == SUN_A) {
+                    p.style = Paint.Style.FILL
+                    p.typeface = Typeface.DEFAULT_BOLD
+                    p.textAlign = Paint.Align.CENTER
+                    p.textSize = core * 1.15f
+                    c.drawText("A", cx, cy - (p.ascent() + p.descent()) / 2f, p)
+                }
+            }
+            MOON -> {
+                p.style = Paint.Style.FILL
+                val r = s * 0.95f
+                val moon = Path().apply { addCircle(cx, cy, r, Path.Direction.CW) }
+                val cut = Path().apply { addCircle(cx + r * 0.55f, cy - r * 0.35f, r * 0.85f, Path.Direction.CW) }
+                moon.op(cut, Path.Op.DIFFERENCE)
+                c.drawPath(moon, p)
+            }
+        }
+    }
+}
+
+/** Sonnenstand am letzten bekannten Standort (ohne Internet). */
+object SunCalc {
+    private var lat = 0.0
+    private var lon = 0.0
+    private var has = false
+
+    @SuppressLint("MissingPermission")
+    private fun locate(ctx: Context) {
+        try {
+            val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            for (name in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)) {
+                val l = lm.getLastKnownLocation(name)
+                if (l != null) {
+                    lat = l.latitude
+                    lon = l.longitude
+                    has = true
+                    return
+                }
+            }
+        } catch (e: Exception) {
+            // ohne Standort: feste Zeiten
+        }
+    }
+
+    fun isNight(ctx: Context): Boolean {
+        locate(ctx)
+        if (!has) {
+            val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            return h < 7 || h >= 19
+        }
+        val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
+        val n = cal.get(java.util.Calendar.DAY_OF_YEAR)
+        val utcH = cal.get(java.util.Calendar.HOUR_OF_DAY) + cal.get(java.util.Calendar.MINUTE) / 60.0
+        val g = 2 * Math.PI / 365.0 * (n - 1 + (utcH - 12) / 24.0)
+        val eqTime = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) -
+            0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g))
+        val decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) -
+            0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) -
+            0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g)
+        val solarMin = utcH * 60.0 + eqTime + 4.0 * lon
+        val ha = Math.toRadians(solarMin / 4.0 - 180.0)
+        val la = Math.toRadians(lat)
+        val sinElev = Math.sin(la) * Math.sin(decl) + Math.cos(la) * Math.cos(decl) * Math.cos(ha)
+        val elev = Math.toDegrees(Math.asin(sinElev.coerceIn(-1.0, 1.0)))
+        return elev < -1.0
+    }
+}
+
+/** Dimmt das Display ohne Root: per Überlagerung oder über die Systemhelligkeit. */
+object Dimmer {
+    private val handler = Handler(Looper.getMainLooper())
+    private var app: Context? = null
+    private var overlay: View? = null
+    private val tick = Runnable { app?.let { apply(it) } }
+
+    fun hasPermission(ctx: Context): Boolean =
+        if (Prefs(ctx).dimMethod == "system") Settings.System.canWrite(ctx)
+        else Settings.canDrawOverlays(ctx)
+
+    /** Öffnet die passende Freigabe-Seite der Systemeinstellungen. */
+    fun requestPermission(ctx: Context) {
+        val action = if (Prefs(ctx).dimMethod == "system") Settings.ACTION_MANAGE_WRITE_SETTINGS
+        else Settings.ACTION_MANAGE_OVERLAY_PERMISSION
+        try {
+            ctx.startActivity(
+                Intent(action, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (e: Exception) {
+            Toast.makeText(ctx, tr("Diese Freigabe lässt sich auf dem Gerät nicht öffnen"), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun isNight(ctx: Context): Boolean {
+        val p = Prefs(ctx)
+        return when (p.dimMode) {
+            "night" -> true
+            "day" -> false
+            else -> SunCalc.isNight(ctx)
+        }
+    }
+
+    /** Wendet den gewählten Modus an (beim Start, beim Tippen und im Auto-Modus jede Minute). */
+    fun apply(ctx: Context) {
+        val c = ctx.applicationContext
+        app = c
+        val p = Prefs(c)
+        handler.removeCallbacks(tick)
+        val level = if (isNight(c)) p.dimLevel else 100
+        if (p.dimMethod == "system") {
+            removeOverlay(c)
+            applySystem(c, p, level)
+        } else {
+            restoreSystem(c, p)
+            applyOverlay(c, level)
+        }
+        if (p.dimMode == "auto") handler.postDelayed(tick, 60_000L)
+    }
+
+    private fun applyOverlay(c: Context, level: Int) {
+        if (level >= 100 || !Settings.canDrawOverlays(c)) {
+            removeOverlay(c)
+            return
+        }
+        val alpha = ((100 - level) * 255 / 100).coerceIn(0, 235)
+        val v = overlay ?: View(c).also { overlay = it }
+        v.setBackgroundColor((alpha shl 24))
+        val wm = c.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        )
+        try {
+            if (v.parent == null) wm.addView(v, lp) else wm.updateViewLayout(v, lp)
+        } catch (e: Exception) {
+            // ohne Freigabe nichts tun
+        }
+    }
+
+    private fun removeOverlay(c: Context) {
+        val v = overlay ?: return
+        try {
+            if (v.parent != null) (c.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v)
+        } catch (e: Exception) {
+            // schon entfernt
+        }
+    }
+
+    private fun applySystem(c: Context, p: Prefs, level: Int) {
+        if (!Settings.System.canWrite(c)) return
+        try {
+            val r = c.contentResolver
+            if (level >= 100) {
+                restoreSystem(c, p)
+                return
+            }
+            if (!p.dimSaved) {
+                p.dimOrigMode = Settings.System.getInt(r, Settings.System.SCREEN_BRIGHTNESS_MODE, 0)
+                p.dimOrigValue = Settings.System.getInt(r, Settings.System.SCREEN_BRIGHTNESS, 128)
+                p.dimSaved = true
+            }
+            Settings.System.putInt(r, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+            Settings.System.putInt(r, Settings.System.SCREEN_BRIGHTNESS, (level * 255 / 100).coerceIn(1, 255))
+        } catch (e: Exception) {
+            // Gerät erlaubt es nicht
+        }
+    }
+
+    /** Ursprüngliche Systemhelligkeit wiederherstellen, falls sie vorher geändert wurde. */
+    private fun restoreSystem(c: Context, p: Prefs) {
+        if (!p.dimSaved || !Settings.System.canWrite(c)) return
+        try {
+            val r = c.contentResolver
+            Settings.System.putInt(r, Settings.System.SCREEN_BRIGHTNESS, p.dimOrigValue)
+            Settings.System.putInt(r, Settings.System.SCREEN_BRIGHTNESS_MODE, p.dimOrigMode)
+            p.dimSaved = false
+        } catch (e: Exception) {
+            // ignorieren
+        }
+    }
+}
+
+/** Status-Kachel: Geschwindigkeit, WLAN-Knopf und Helligkeit (Auto / Tag / Nacht). */
+class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
+    private val prefs = Prefs(ctx)
+    private val speed = SpeedTile(ctx)
+    private val wifi = StatusIcon(ctx, StatusIcon.WIFI)
+    private val bright = StatusIcon(ctx, StatusIcon.SUN_A)
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val poll = object : Runnable {
+        override fun run() {
+            updateWifi()
+            handler.postDelayed(this, 3000L)
+        }
+    }
+
+    private fun divider() = View(ctx).apply { setBackgroundColor(Colors.WHITE_20) }
+
+    override val view: View = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        background = roundedBg(Colors.TILE, ctx.tileRadius())
+        speed.view.background = null
+        addView(speed.view, LinearLayout.LayoutParams(0, MATCH, 2f))
+        addView(divider(), LinearLayout.LayoutParams(ctx.dp(1), MATCH).apply {
+            topMargin = ctx.dp(14); bottomMargin = ctx.dp(14)
+        })
+        addView(wifi, LinearLayout.LayoutParams(0, MATCH, 1f))
+        addView(divider(), LinearLayout.LayoutParams(ctx.dp(1), MATCH).apply {
+            topMargin = ctx.dp(14); bottomMargin = ctx.dp(14)
+        })
+        addView(bright, LinearLayout.LayoutParams(0, MATCH, 1f))
+    }
+
+    init {
+        wifi.setOnClickListener { openWifi() }
+        wifi.setOnLongClickListener { onLong(); true }
+        bright.setOnClickListener { cycle() }
+        bright.setOnLongClickListener { onLong(); true }
+        updateBright()
+    }
+
+    private fun openWifi() {
+        try {
+            ctx.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            try {
+                ctx.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (e2: Exception) {
+                Toast.makeText(ctx, tr("Einstellungen lassen sich nicht öffnen"), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    /** Auto (Sonne mit A) → Nacht (Mond) → Tag (Sonne) → Auto. */
+    private fun cycle() {
+        prefs.dimMode = when (prefs.dimMode) {
+            "auto" -> "night"
+            "night" -> "day"
+            else -> "auto"
+        }
+        if (!Dimmer.hasPermission(ctx)) {
+            Toast.makeText(ctx, tr("Bitte die Freigabe zum Dimmen erteilen"), Toast.LENGTH_LONG).show()
+            Dimmer.requestPermission(ctx)
+        }
+        Dimmer.apply(ctx)
+        updateBright()
+    }
+
+    private fun updateBright() {
+        bright.kind = when (prefs.dimMode) {
+            "night" -> StatusIcon.MOON
+            "day" -> StatusIcon.SUN
+            else -> StatusIcon.SUN_A
+        }
+        bright.invalidate()
+    }
+
+    private fun updateWifi() {
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val on = try {
+            cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        } catch (e: Exception) {
+            false
+        }
+        wifi.tint = if (on) Colors.TEXT else Colors.WHITE_70
+    }
+
+    /** Tippen auf die Geschwindigkeit öffnet deren Einstellungen. */
+    override fun onTap() {
+        openSettings(SettingsPage.PAGE_SPEED)
+    }
+
+    override fun onStart() {
+        speed.onStart()
+        handler.removeCallbacks(poll)
+        handler.post(poll)
+        Dimmer.apply(ctx)
+        updateBright()
+    }
+
+    override fun onStop() {
+        speed.onStop()
+        handler.removeCallbacks(poll)
+    }
+}

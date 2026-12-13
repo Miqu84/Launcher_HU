@@ -463,6 +463,29 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
             }
         }
         note("Die Skala passt sich der Höchstgeschwindigkeit an. Tippen auf die Geschwindigkeits-Kachel öffnet diese Seite.")
+
+        section("Display dimmen (Status-Kachel)")
+        val methods = listOf("overlay" to "Überlagerung (empfohlen)", "system" to "Systemhelligkeit")
+        row("Dimm-Methode", methods.first { it.first == a.prefs.dimMethod }.second) {
+            choose("Dimm-Methode", methods, a.prefs.dimMethod) {
+                a.prefs.dimMethod = it
+                Dimmer.apply(a)
+                refresh()
+            }
+        }
+        val levels = (10..80 step 10).map { it.toString() to "$it %" }
+        row("Helligkeit bei Nacht", "${a.prefs.dimLevel} %") {
+            choose("Helligkeit bei Nacht", levels, a.prefs.dimLevel.toString()) {
+                a.prefs.dimLevel = it.toInt()
+                Dimmer.apply(a)
+                refresh()
+            }
+        }
+        val ok = Dimmer.hasPermission(a)
+        row("Freigabe zum Dimmen", if (ok) "Erteilt" else "Fehlt, tippen zum Erteilen", status = ok) {
+            Dimmer.requestPermission(a)
+        }
+        note("Sonne mit A schaltet automatisch nach Sonnenstand, der Mond dimmt immer, die Sonne nie. Die Überlagerung braucht „Über anderen Apps einblenden“, die Systemhelligkeit „Systemeinstellungen ändern“. Beides geht ohne Root.")
     }
 
     private fun pageApps() {

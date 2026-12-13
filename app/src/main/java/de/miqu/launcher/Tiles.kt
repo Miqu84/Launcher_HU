@@ -46,6 +46,7 @@ enum class TileType(val id: String, val label: String) {
     WEATHER("weather", "Wetter"),
     MEDIA("media", "Musik"),
     SPEED("speed", "Geschwindigkeit"),
+    STATUS("status", "Status (km/h, WLAN, Helligkeit)"),
     EMPTY("empty", "Leer");
 
     companion object {

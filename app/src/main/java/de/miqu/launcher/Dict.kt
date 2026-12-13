@@ -771,5 +771,18 @@ object Dict {
         e("Große Kachel rechts, links zwei kleine, eine breite und eine flache",
           "Big tile right, two small tiles, a wide and a flat one on the left",
           "Mosaico grande a la derecha, a la izquierda dos pequeños, uno ancho y uno plano")
+        e("Status (km/h, WLAN, Helligkeit)", "Status (km/h, Wi-Fi, brightness)", "Estado (km/h, Wi-Fi, brillo)")
+        e("Display dimmen (Status-Kachel)", "Dim display (status tile)", "Atenuar pantalla (mosaico de estado)")
+        e("Dimm-Methode", "Dimming method", "Método de atenuación")
+        e("Überlagerung (empfohlen)", "Overlay (recommended)", "Superposición (recomendado)")
+        e("Systemhelligkeit", "System brightness", "Brillo del sistema")
+        e("Helligkeit bei Nacht", "Brightness at night", "Brillo de noche")
+        e("Freigabe zum Dimmen", "Permission for dimming", "Permiso para atenuar")
+        e("Erteilt", "Granted", "Concedido")
+        e("Fehlt, tippen zum Erteilen", "Missing, tap to grant", "Falta, toca para conceder")
+        e("Sonne mit A schaltet automatisch nach Sonnenstand, der Mond dimmt immer, die Sonne nie. Die Überlagerung braucht „Über anderen Apps einblenden“, die Systemhelligkeit „Systemeinstellungen ändern“. Beides geht ohne Root.", "Sun with A switches automatically by the sun's position, the moon always dims, the sun never. The overlay needs \"Display over other apps\", system brightness needs \"Modify system settings\". Both work without root.", "El sol con A cambia automáticamente según el sol, la luna siempre atenúa, el sol nunca. La superposición necesita «Mostrar sobre otras apps», el brillo del sistema «Modificar ajustes del sistema». Ambos funcionan sin root.")
+        e("Diese Freigabe lässt sich auf dem Gerät nicht öffnen", "This permission page cannot be opened on this device", "Esta página de permisos no se puede abrir en este dispositivo")
+        e("Einstellungen lassen sich nicht öffnen", "Settings cannot be opened", "No se pueden abrir los ajustes")
+        e("Bitte die Freigabe zum Dimmen erteilen", "Please grant the dimming permission", "Concede el permiso para atenuar")
     }
 }

@@ -27,6 +27,31 @@ class Prefs(ctx: Context) {
             sp.edit().putInt("layout_mode", v).apply()
         }
 
+    /** Helligkeit: "auto" (nach Sonnenstand), "day" oder "night" */
+    var dimMode: String
+        get() = sp.getString("dim_mode", "auto") ?: "auto"
+        set(v) { sp.edit().putString("dim_mode", v).apply() }
+
+    /** Dimm-Methode: "overlay" (Überlagerung) oder "system" (Systemhelligkeit) */
+    var dimMethod: String
+        get() = sp.getString("dim_method", "overlay") ?: "overlay"
+        set(v) { sp.edit().putString("dim_method", v).apply() }
+
+    /** Helligkeit bei Nacht in Prozent */
+    var dimLevel: Int
+        get() = sp.getInt("dim_level", 30)
+        set(v) { sp.edit().putInt("dim_level", v).apply() }
+
+    var dimSaved: Boolean
+        get() = sp.getBoolean("dim_saved", false)
+        set(v) { sp.edit().putBoolean("dim_saved", v).apply() }
+    var dimOrigMode: Int
+        get() = sp.getInt("dim_orig_mode", 0)
+        set(v) { sp.edit().putInt("dim_orig_mode", v).apply() }
+    var dimOrigValue: Int
+        get() = sp.getInt("dim_orig_value", 128)
+        set(v) { sp.edit().putInt("dim_orig_value", v).apply() }
+
     /** Kippwinkel der eingebauten Karte in Grad (0 = flach von oben) */
     var mapTilt: Int
         get() = sp.getInt("map_tilt", 60)
