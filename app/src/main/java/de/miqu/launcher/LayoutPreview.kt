@@ -15,7 +15,8 @@ object Layouts {
         "Große Kachel links, rechts zwei kleine über einer breiten",
         "Große Kachel rechts, links zwei kleine über einer breiten",
         "Zwei große Kacheln nebeneinander",
-        "Zwei große Kacheln, darunter drei gleich große"
+        "Zwei große Kacheln, darunter drei gleich große",
+        "Große Kachel rechts, links zwei kleine, eine breite und eine flache"
     )
     val COUNT = names.size
 
@@ -25,6 +26,12 @@ object Layouts {
     const val BOTTOM_WIDE = 1.25f
     const val ROW_BIG = 2.2f
     const val ROW_NARROW = 1f
+
+    // Anordnung 7: große Kachel rechts, links zwei kleine, eine breite und eine flache
+    const val BIG7 = 1.06f
+    const val L7_TOP = 2.2f
+    const val L7_MID = 2.6f
+    const val L7_LOW = 1.0f
 
     /** Plätze (Slots), die eine Anordnung benutzt. Die übrigen bleiben unsichtbar. */
     fun slots(mode: Int): List<Int> = when (mode) {
@@ -73,12 +80,27 @@ object Layouts {
                 out[4] = RectF(r - sw, my + g / 2, r, b)
             }
             3 -> {
-                out[0] = RectF(l, t, l + bw, b)
-                topTwoBottomOne(l + bw + g, r)
+                val hw = (total - g) / 2f
+                out[0] = RectF(l, t, l + hw, b)
+                topTwoBottomOne(l + hw + g, r)
             }
             4 -> {
-                topTwoBottomOne(l, r - bw - g)
-                out[0] = RectF(r - bw, t, r, b)
+                val hw = (total - g) / 2f
+                topTwoBottomOne(l, r - hw - g)
+                out[0] = RectF(r - hw, t, r, b)
+            }
+            7 -> {
+                val bigW = (total - g) * BIG7 / (BIG7 + 1f)
+                val lx = r - bigW - g
+                out[0] = RectF(r - bigW, t, r, b)
+                val u = (b - t - 2 * g) / (L7_TOP + L7_MID + L7_LOW)
+                val mx = (l + lx) / 2f
+                val y1 = t + L7_TOP * u
+                val y2 = y1 + g + L7_MID * u
+                out[1] = RectF(l, t, mx - g / 2, y1)
+                out[2] = RectF(mx + g / 2, t, lx, y1)
+                out[3] = RectF(l, y1 + g, lx, y2)
+                out[4] = RectF(l, y2 + g, lx, b)
             }
             5 -> {
                 out[0] = RectF(l, t, l + bw, b)

@@ -194,7 +194,8 @@ class SpeedGauge(ctx: Context) : View(ctx) {
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
-        if (h < context.dp(110)) {
+        // Flache oder sehr breite Kachel: große Zahl mit Einheit statt der kleinen runden Skala
+        if (h < context.dp(110) || w >= h * 1.7f) {
             drawCompact(canvas, w, h)
             return
         }

@@ -230,7 +230,8 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
     override fun onResized(w: Int, h: Int) {
         val compact = h < ctx.dp(150)
         val vis = if (compact) View.GONE else View.VISIBLE
-        desc.visibility = vis
+        // Mittlere Höhe: Vorhersage ja, Beschreibung ("Regen") nein, sonst wird Text abgeschnitten
+        desc.visibility = if (h < ctx.dp(215)) View.GONE else vis
         hours.visibility = vis
         credit.visibility = vis
         val size = if (compact) minOf(ctx.dp(84), (h - ctx.dp(16)).coerceAtLeast(ctx.dp(36))) else ctx.dp(84)

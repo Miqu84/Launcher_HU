@@ -5,7 +5,7 @@ Android-Auto-ähnlicher Launcher für Head Units. Paketname: `de.miqu.launcher`.
 ## Funktionen
 
 - Frei tauschbare Kacheln: Karte, Uhr (digital oder analog, mehrere Zifferblätter), Wetter, Musik, km/h
-- Sieben Anordnungen des Startbildschirms, Kachel lange drücken zum Tauschen
+- Acht Anordnungen des Startbildschirms, Kachel lange drücken zum Tauschen
 - Dock unten: Favoriten-Apps, App-Übersicht, Telefon, Sprachsuche, Einstellungen
 - Hell, Dunkel oder automatisch nach Uhrzeit; Sprachen: System, Deutsch, Englisch, Spanisch
 - Eigene Hintergründe, Skalierung von Text und Darstellung, Vollbildmodus

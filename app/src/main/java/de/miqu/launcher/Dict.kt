@@ -768,5 +768,8 @@ object Dict {
         e("Mit PayPal spenden",
           "Donate with PayPal",
           "Donar con PayPal")
+        e("Große Kachel rechts, links zwei kleine, eine breite und eine flache",
+          "Big tile right, two small tiles, a wide and a flat one on the left",
+          "Mosaico grande a la derecha, a la izquierda dos pequeños, uno ancho y uno plano")
     }
 }

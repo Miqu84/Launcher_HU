@@ -256,7 +256,26 @@ class ClockTile(ctx: Context) : Tile(ctx) {
         if (compact) box.setPadding(ctx.dp(10), ctx.dp(5), ctx.dp(10), ctx.dp(5))
         else box.setPadding(ctx.dp(14), ctx.dp(12), ctx.dp(14), ctx.dp(12))
         if (analog) dateView.visibility = if (compact) View.GONE else View.VISIBLE
+        if (!analog) {
+            val flat = h < ctx.dp(62) && w >= h * 3f
+            if (flat != flatMode) {
+                flatMode = flat
+                if (flat) {
+                    box.orientation = LinearLayout.HORIZONTAL
+                    timeView.layoutParams = LinearLayout.LayoutParams(0, MATCH, 1f)
+                    dateView.layoutParams = LinearLayout.LayoutParams(0, MATCH, 1.3f)
+                } else {
+                    box.orientation = LinearLayout.VERTICAL
+                    timeView.layoutParams = LinearLayout.LayoutParams(MATCH, 0, 2f)
+                    dateView.layoutParams = LinearLayout.LayoutParams(MATCH, 0, 1f)
+                }
+                dateView.gravity = Gravity.CENTER
+                box.requestLayout()
+            }
+        }
     }
+
+    private var flatMode = false
 
     /** Tippen öffnet die Einstellungen für Uhr und Wetter. */
     override fun onTap() {

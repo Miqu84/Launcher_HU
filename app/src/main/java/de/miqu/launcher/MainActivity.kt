@@ -156,12 +156,24 @@ class MainActivity : Activity() {
         when (prefs.layoutMode) {
             3 -> {
                 // Große Kachel links, rechts oben zwei niedrige, darunter eine breite
-                content.addView(makeHolder(0), lp(0, MATCH, Layouts.BIG, r = m))
+                content.addView(makeHolder(0), lp(0, MATCH, 1f, r = m))
                 content.addView(topTwoBottomOne(m), lp(0, MATCH, 1f))
             }
             4 -> {
                 content.addView(topTwoBottomOne(m), lp(0, MATCH, 1f, r = m))
-                content.addView(makeHolder(0), lp(0, MATCH, Layouts.BIG))
+                content.addView(makeHolder(0), lp(0, MATCH, 1f))
+            }
+            7 -> {
+                // Große Kachel rechts, links zwei kleine, eine breite und eine flache
+                val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                row.addView(makeHolder(1), lp(0, MATCH, 1f, r = m))
+                row.addView(makeHolder(2), lp(0, MATCH, 1f))
+                col.addView(row, lp(MATCH, 0, Layouts.L7_TOP, b = m))
+                col.addView(makeHolder(3), lp(MATCH, 0, Layouts.L7_MID, b = m))
+                col.addView(makeHolder(4), lp(MATCH, 0, Layouts.L7_LOW))
+                content.addView(col, lp(0, MATCH, 1f, r = m))
+                content.addView(makeHolder(0), lp(0, MATCH, Layouts.BIG7))
             }
             5 -> {
                 // Zwei große Kacheln nebeneinander
