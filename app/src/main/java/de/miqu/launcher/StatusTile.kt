@@ -40,14 +40,28 @@ class StatusIcon(ctx: Context, var kind: Int) : View(ctx) {
         }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
+    private fun star(path: Path, x: Float, y: Float, big: Float) {
+        val small = big * 0.28f
+        for (i in 0 until 8) {
+            val r = if (i % 2 == 0) big else small
+            val a = Math.toRadians(i * 45.0 - 90.0)
+            val px = x + (cos(a) * r).toFloat()
+            val py = y + (sin(a) * r).toFloat()
+            if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+        }
+        path.close()
+    }
+
     override fun onDraw(c: Canvas) {
-        val s = minOf(width, height) * 0.30f      // Halbmesser des Symbols
+        val m = minOf(width, height)
         val cx = width / 2f
         val cy = height / 2f
         p.color = tint
         p.strokeCap = Paint.Cap.ROUND
+        p.strokeJoin = Paint.Join.ROUND
         when (kind) {
             WIFI -> {
+                val s = m * 0.20f
                 p.style = Paint.Style.STROKE
                 p.strokeWidth = s * 0.22f
                 val py = cy + s * 0.75f
@@ -59,21 +73,30 @@ class StatusIcon(ctx: Context, var kind: Int) : View(ctx) {
                 c.drawCircle(cx, py, s * 0.16f, p)
             }
             SUN_A, SUN -> {
+                val s = m * 0.30f
+                // Ring
+                val core = s * 0.68f
                 p.style = Paint.Style.STROKE
-                p.strokeWidth = s * 0.16f
-                val core = if (kind == SUN_A) s * 0.62f else s * 0.46f
+                p.strokeWidth = s * 0.11f
                 c.drawCircle(cx, cy, core, p)
-                for (i in 0 until 8) {
-                    val a = Math.toRadians(i * 45.0)
-                    val r1 = core + s * 0.22f
-                    val r2 = s * 1.05f
-                    c.drawLine(
-                        cx + (cos(a) * r1).toFloat(), cy + (sin(a) * r1).toFloat(),
-                        cx + (cos(a) * r2).toFloat(), cy + (sin(a) * r2).toFloat(), p
-                    )
+                // zwölf spitze Strahlen
+                p.style = Paint.Style.FILL
+                val r1 = core + s * 0.20f
+                val r2 = s * 1.22f
+                val hw = s * 0.12f
+                for (i in 0 until 12) {
+                    val a = Math.toRadians(i * 30.0)
+                    val ux = cos(a).toFloat()
+                    val uy = sin(a).toFloat()
+                    val path = Path().apply {
+                        moveTo(cx + ux * r2, cy + uy * r2)
+                        lineTo(cx + ux * r1 - uy * hw, cy + uy * r1 + ux * hw)
+                        lineTo(cx + ux * r1 + uy * hw, cy + uy * r1 - ux * hw)
+                        close()
+                    }
+                    c.drawPath(path, p)
                 }
                 if (kind == SUN_A) {
-                    p.style = Paint.Style.FILL
                     p.typeface = Typeface.DEFAULT_BOLD
                     p.textAlign = Paint.Align.CENTER
                     p.textSize = core * 1.15f
@@ -81,12 +104,23 @@ class StatusIcon(ctx: Context, var kind: Int) : View(ctx) {
                 }
             }
             MOON -> {
-                p.style = Paint.Style.FILL
-                val r = s * 0.95f
-                val moon = Path().apply { addCircle(cx, cy, r, Path.Direction.CW) }
-                val cut = Path().apply { addCircle(cx + r * 0.55f, cy - r * 0.35f, r * 0.85f, Path.Direction.CW) }
+                val s = m * 0.30f
+                val mx = cx - s * 0.30f
+                val r = s * 1.0f
+                val moon = Path().apply { addCircle(mx, cy + s * 0.05f, r, Path.Direction.CW) }
+                val cut = Path().apply {
+                    addCircle(mx + r * 0.55f, cy + s * 0.05f - r * 0.30f, r * 0.86f, Path.Direction.CW)
+                }
                 moon.op(cut, Path.Op.DIFFERENCE)
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = s * 0.11f
                 c.drawPath(moon, p)
+                p.strokeWidth = s * 0.08f
+                val stars = Path()
+                star(stars, cx + s * 0.55f, cy - s * 0.62f, s * 0.34f)
+                star(stars, cx + s * 1.02f, cy + s * 0.05f, s * 0.30f)
+                star(stars, cx + s * 0.50f, cy + s * 0.42f, s * 0.34f)
+                c.drawPath(stars, p)
             }
         }
     }
