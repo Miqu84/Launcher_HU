@@ -106,6 +106,8 @@ class SpeedGauge(ctx: Context) : View(ctx) {
             invalidate()
         }
     var maxValue: Float = 240f
+    /** Immer die Zahlenanzeige ohne Skala */
+    var forceCompact: Boolean = false
     var needleColor: Int = 0xFF7BD81F.toInt()
     var numberText: String = "0"
         set(v) {
@@ -196,7 +198,7 @@ class SpeedGauge(ctx: Context) : View(ctx) {
         val w = width.toFloat()
         val h = height.toFloat()
         // Flache oder sehr breite Kachel: große Zahl mit Einheit statt der kleinen runden Skala
-        if (h < context.dp(110) || w >= h * 1.7f) {
+        if (forceCompact || h < context.dp(110) || w >= h * 1.7f) {
             drawCompact(canvas, w, h)
             return
         }
@@ -270,7 +272,7 @@ class SpeedGauge(ctx: Context) : View(ctx) {
     }
 }
 
-class SpeedTile(ctx: Context) : Tile(ctx) {
+class SpeedTile(ctx: Context, compactOnly: Boolean = false) : Tile(ctx) {
     private val prefs = Prefs(ctx)
     private val mph = prefs.speedUnit == "mph"
     private val unitName = if (mph) "mph" else "km/h"
@@ -278,6 +280,7 @@ class SpeedTile(ctx: Context) : Tile(ctx) {
         maxValue = prefs.speedMax.toFloat().coerceAtLeast(40f)
         needleColor = prefs.speedColor
         unitText = unitName
+        forceCompact = compactOnly
     }
     private val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
 

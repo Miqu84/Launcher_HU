@@ -39,9 +39,29 @@ Hilfe bei Problemen: Einstellungen > Hilfe > Protokoll teilen (erzeugt eine TXT-
 - Ein Tag wie `v0.1.0` erstellt zusätzlich ein Release mit der APK:
   `git tag v0.1.0 && git push origin v0.1.0`
 
-Die APK ist mit dem Schlüssel `app/miqu.keystore` signiert, damit Updates über die installierte Version möglich sind.
+Die APK wird mit deinem eigenen Schlüssel signiert (siehe „Signieren mit eigenem Schlüssel“), damit Updates über die installierte Version möglich sind.
 
 ## Noch nicht enthalten
 
 - Android-Widgets von anderen Apps als Kacheln
 - Dock-Favoriten per Drag and Drop sortieren
+
+## Signieren mit eigenem Schlüssel
+
+Der Build signiert mit deinem privaten Schlüssel aus GitHub-Secrets (Repo → Settings → Secrets and variables → Actions):
+
+- `MIQU_KEYSTORE_BASE64`: die Keystore-Datei als Base64
+- `MIQU_STORE_PASSWORD`, `MIQU_KEY_ALIAS`, `MIQU_KEY_PASSWORD`
+
+Schlüssel erzeugen (z. B. in Termux oder am PC):
+
+```
+keytool -genkeypair -v -keystore miqu.jks -alias miqu -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 miqu.jks
+```
+
+Die Keystore-Datei und die Passwörter nie ins Repo legen. Ohne Secrets signiert der Build mit dem Android-Debug-Schlüssel. Ein Wechsel des Schlüssels erfordert einmal Deinstallieren der alten Version.
+
+## Lizenz
+
+Alle Rechte vorbehalten, siehe `LICENSE`. Weitergabe, Vorinstallation (z. B. als Standard-Launcher auf Head Units) und Neu-Signieren nur mit schriftlicher Zustimmung des Urhebers.

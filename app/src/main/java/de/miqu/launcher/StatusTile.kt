@@ -73,7 +73,7 @@ class StatusIcon(ctx: Context, var kind: Int) : View(ctx) {
                 c.drawCircle(cx, py, s * 0.16f, p)
             }
             SUN_A, SUN -> {
-                val s = m * 0.30f
+                val s = m * 0.22f
                 // Ring
                 val core = s * 0.68f
                 p.style = Paint.Style.STROKE
@@ -104,7 +104,7 @@ class StatusIcon(ctx: Context, var kind: Int) : View(ctx) {
                 }
             }
             MOON -> {
-                val s = m * 0.30f
+                val s = m * 0.21f
                 val mx = cx - s * 0.30f
                 val r = s * 1.0f
                 val moon = Path().apply { addCircle(mx, cy + s * 0.05f, r, Path.Direction.CW) }
@@ -296,7 +296,7 @@ object Dimmer {
 /** Status-Kachel: Geschwindigkeit, WLAN-Knopf und Helligkeit (Auto / Tag / Nacht). */
 class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
     private val prefs = Prefs(ctx)
-    private val speed = SpeedTile(ctx)
+    private val speed = SpeedTile(ctx, true)
     private val wifi = StatusIcon(ctx, StatusIcon.WIFI)
     private val bright = StatusIcon(ctx, StatusIcon.SUN_A)
     private val handler = Handler(Looper.getMainLooper())
@@ -310,20 +310,47 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
 
     private fun divider() = View(ctx).apply { setBackgroundColor(Colors.WHITE_20) }
 
-    override val view: View = LinearLayout(ctx).apply {
+    private val sep = divider()
+    private val iconRow = LinearLayout(ctx).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        background = roundedBg(Colors.TILE, ctx.tileRadius())
-        speed.view.background = null
-        addView(speed.view, LinearLayout.LayoutParams(0, MATCH, 2f))
-        addView(divider(), LinearLayout.LayoutParams(ctx.dp(1), MATCH).apply {
-            topMargin = ctx.dp(14); bottomMargin = ctx.dp(14)
-        })
         addView(wifi, LinearLayout.LayoutParams(0, MATCH, 1f))
         addView(divider(), LinearLayout.LayoutParams(ctx.dp(1), MATCH).apply {
             topMargin = ctx.dp(14); bottomMargin = ctx.dp(14)
         })
         addView(bright, LinearLayout.LayoutParams(0, MATCH, 1f))
+    }
+    private val box = LinearLayout(ctx).apply {
+        gravity = Gravity.CENTER
+        background = roundedBg(Colors.TILE, ctx.tileRadius())
+        speed.view.background = null
+        addView(speed.view)
+        addView(sep)
+        addView(iconRow)
+    }
+    private var tall: Boolean? = null
+
+    override val view: View = box
+
+    /** Breit und flach: alles nebeneinander. Höher und schmal: km/h oben, WLAN und Helligkeit darunter. */
+    override fun onResized(w: Int, h: Int) {
+        if (w <= 0 || h <= 0) return
+        val t = w < h * 2.0f
+        if (t == tall) return
+        tall = t
+        val m = ctx.dp(14)
+        if (t) {
+            box.orientation = LinearLayout.VERTICAL
+            speed.view.layoutParams = LinearLayout.LayoutParams(MATCH, 0, 1.4f)
+            sep.layoutParams = LinearLayout.LayoutParams(MATCH, ctx.dp(1)).apply { leftMargin = m; rightMargin = m }
+            iconRow.layoutParams = LinearLayout.LayoutParams(MATCH, 0, 1f)
+        } else {
+            box.orientation = LinearLayout.HORIZONTAL
+            speed.view.layoutParams = LinearLayout.LayoutParams(0, MATCH, 2f)
+            sep.layoutParams = LinearLayout.LayoutParams(ctx.dp(1), MATCH).apply { topMargin = m; bottomMargin = m }
+            iconRow.layoutParams = LinearLayout.LayoutParams(0, MATCH, 2f)
+        }
+        box.requestLayout()
     }
 
     init {

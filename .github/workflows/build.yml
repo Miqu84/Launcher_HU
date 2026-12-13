@@ -30,12 +30,28 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             V="${GITHUB_REF_NAME#v}"
           else
-            V="0.1.${GITHUB_RUN_NUMBER}"
+            # Ab Version 1.0: dieser Lauf (Nr. 39) ist 1.0, danach 1.1, 1.2, ...
+            V="1.$((GITHUB_RUN_NUMBER - 39))"
           fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "apk=MiQu-Launcher-v$V.apk" >> "$GITHUB_OUTPUT"
 
+      - name: Signierschluessel bereitstellen
+        env:
+          KS_B64: ${{ secrets.MIQU_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/miqu.jks"
+            echo "MIQU_KEYSTORE_FILE=$RUNNER_TEMP/miqu.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Kein Secret MIQU_KEYSTORE_BASE64 gesetzt, es wird mit dem Debug-Schluessel signiert."
+          fi
+
       - name: APK bauen
+        env:
+          MIQU_STORE_PASSWORD: ${{ secrets.MIQU_STORE_PASSWORD }}
+          MIQU_KEY_ALIAS: ${{ secrets.MIQU_KEY_ALIAS }}
+          MIQU_KEY_PASSWORD: ${{ secrets.MIQU_KEY_PASSWORD }}
         run: >
           gradle assembleRelease --no-daemon --stacktrace
           -PappVersion=${{ steps.ver.outputs.version }}

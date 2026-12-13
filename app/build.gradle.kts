@@ -16,24 +16,28 @@ android {
         versionName = (project.findProperty("appVersion") as String?) ?: "0.1.0"
     }
 
-    // Fester Schluessel, damit Updates ueber eine installierte Version moeglich sind.
-    // Fuer eine oeffentliche Verteilung spaeter durch einen Key aus GitHub-Secrets ersetzen.
+    // Eigener privater Schluessel: kommt aus GitHub-Secrets (siehe README, "Signieren").
+    // Ohne diese Angaben wird mit dem Standard-Debug-Schluessel signiert.
+    val ksPath = System.getenv("MIQU_KEYSTORE_FILE")
+    val ownKey = ksPath != null && file(ksPath).exists()
     signingConfigs {
-        create("miqu") {
-            storeFile = file("miqu.keystore")
-            storePassword = "GEHEIM"
-            keyAlias = "miqu"
-            keyPassword = "GEHEIM"
+        if (ownKey) {
+            create("miqu") {
+                storeFile = file(ksPath!!)
+                storePassword = System.getenv("MIQU_STORE_PASSWORD")
+                keyAlias = System.getenv("MIQU_KEY_ALIAS")
+                keyPassword = System.getenv("MIQU_KEY_PASSWORD")
+            }
         }
     }
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("miqu")
+            signingConfig = signingConfigs.findByName("miqu") ?: signingConfigs.getByName("debug")
         }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("miqu")
+            signingConfig = signingConfigs.findByName("miqu") ?: signingConfigs.getByName("debug")
         }
     }
 
