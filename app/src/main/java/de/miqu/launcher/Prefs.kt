@@ -188,6 +188,11 @@ class Prefs(ctx: Context) {
             sp.edit().putString("ui_size", v).apply()
         }
 
+    /** Alle Dock-Symbole in Graustufen (schwarz-weiß) zeigen */
+    var dockGray: Boolean
+        get() = sp.getBoolean("dock_gray", false)
+        set(v) { sp.edit().putBoolean("dock_gray", v).apply() }
+
     /** Alle Dock-Symbole auf gleichem Hintergrund zeigen */
     var dockUniform: Boolean
         get() = sp.getBoolean("dock_uniform", true)

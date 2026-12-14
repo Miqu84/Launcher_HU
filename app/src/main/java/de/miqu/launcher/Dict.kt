@@ -791,5 +791,7 @@ object Dict {
         e("Zurücksetzen, Datei-Apps des Systems wieder zeigen", "Reset, show the system file apps again", "Restablecer, mostrar de nuevo las apps de archivos del sistema")
         e("Mit einem gewählten Dateimanager werden die Datei-Apps des Systems im App-Raster ausgeblendet. Dein Dateimanager erscheint dort wie jede andere App.", "With a file manager selected, the system file apps are hidden in the app grid. Your file manager appears there like any other app.", "Con un gestor de archivos elegido, las apps de archivos del sistema se ocultan en la cuadrícula. Tu gestor aparece como cualquier otra app.")
         e("Der Standort ist schon erlaubt", "Location is already allowed", "La ubicación ya está permitida")
+        e("Dock-Symbole in Graustufen", "Dock icons in grayscale", "Iconos del dock en escala de grises")
+        e("Alle Symbole im Dock schwarz-weiß statt bunt", "All dock icons black and white instead of colour", "Todos los iconos del dock en blanco y negro")
     }
 }

@@ -641,6 +641,7 @@ class MainActivity : Activity() {
             val iv: View = if (prefs.dockUniform) uniformIcon(icon, size) else ImageView(this).apply {
                 setImageDrawable(icon)
                 setPadding(dp(6), dp(6), dp(6), dp(6))
+                if (prefs.dockGray) colorFilter = grayFilter()
             }
             iv.setOnClickListener { launchApp(pkg) }
             val idx = shown.size
@@ -739,10 +740,16 @@ class MainActivity : Activity() {
     }
 
     /** App-Symbol auf einheitlichem Hintergrund: bei adaptiven Symbolen nur der Vordergrund. */
+    /** Farbfilter, der ein Symbol in Graustufen darstellt. */
+    private fun grayFilter() = android.graphics.ColorMatrixColorFilter(
+        android.graphics.ColorMatrix().apply { setSaturation(0f) }
+    )
+
     private fun uniformIcon(icon: android.graphics.drawable.Drawable, size: Int): View {
         val box = FrameLayout(this)
         val iv = ImageView(this)
         iv.scaleType = ImageView.ScaleType.FIT_CENTER
+        if (prefs.dockGray) iv.colorFilter = grayFilter()
         val fg = (icon as? android.graphics.drawable.AdaptiveIconDrawable)?.foreground
         // Dunkle Symbole (z. B. schwarze Schrift) bekommen im dunklen Design einen hellen Untergrund,
         // helle Symbole im hellen Design einen dunklen, damit sie lesbar bleiben

@@ -250,6 +250,10 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
             a.prefs.dockUniform = it
             a.applyBackground()
         }
+        switchRow("Dock-Symbole in Graustufen", "Alle Symbole im Dock schwarz-weiß statt bunt", a.prefs.dockGray) {
+            a.prefs.dockGray = it
+            a.applyBackground()
+        }
         note("Tipp: Lange auf eine Kachel tippen, um sie zu tauschen.")
         section("Kacheln")
         for (i in Layouts.slots(mode)) {
