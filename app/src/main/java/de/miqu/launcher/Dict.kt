@@ -797,5 +797,16 @@ object Dict {
         e("Einfarbig", "Single colour", "Un solo color")
         e("Graustufen", "Grayscale", "Escala de grises")
         e("Bunt", "Colourful", "Colorido")
+        e("Hintergründe und Display", "Backgrounds and display", "Fondos y pantalla")
+        e("Hintergrund", "Background", "Fondo")
+        e("Hintergrund wählen", "Choose background", "Elegir fondo")
+        e("Eigenes Bild", "Own picture", "Imagen propia")
+        e("Eigene Bilder bleiben auf diesem Gerät.", "Your own pictures stay on this device.", "Tus imágenes se quedan en este dispositivo.")
+        e("Schwarzer Sand", "Black sand", "Arena negra")
+        e("Blaue Glut", "Blue glow", "Brillo azul")
+        e("Neon-Strömung", "Neon flow", "Flujo de neón")
+        e("Sechsecke", "Hexagons", "Hexágonos")
+        e("Nachtblau", "Night blue", "Azul noche")
+        e("Nachtblau 2", "Night blue 2", "Azul noche 2")
     }
 }

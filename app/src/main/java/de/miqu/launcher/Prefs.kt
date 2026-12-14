@@ -115,9 +115,21 @@ class Prefs(ctx: Context) {
 
     /** "custom" oder Nummer eines mitgelieferten Hintergrunds */
     var background: String
-        get() = sp.getString("background", "0") ?: "0"
+        get() {
+            val v = sp.getString("background", "0") ?: "0"
+            if (sp.getBoolean("bg_v2", false)) return v
+            // Einmalig: Nummern der alten Liste (Glut, Wald, Würfel, Tunnel, Carbon sind entfallen)
+            val n = when (v) {
+                "custom" -> "custom"
+                "0", "1", "2", "3" -> v
+                "6" -> "4"
+                else -> "0"
+            }
+            sp.edit().putString("background", n).putBoolean("bg_v2", true).apply()
+            return n
+        }
         set(v) {
-            sp.edit().putString("background", v).apply()
+            sp.edit().putString("background", v).putBoolean("bg_v2", true).apply()
         }
 
     /** "auto", "de", "en", "es" */

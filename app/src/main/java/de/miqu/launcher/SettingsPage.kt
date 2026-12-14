@@ -18,7 +18,7 @@ import android.widget.TextView
 class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
 
     private val names = listOf(
-        "Einrichtung", "Startbildschirm", "Darstellung", "Hintergründe",
+        "Einrichtung", "Startbildschirm", "Darstellung", "Hintergründe und Display",
         "Uhr & Wetter", "Geschwindigkeit", "Apps", "Karte", "Info und Hilfe"
     )
     private val navItems = ArrayList<TextView>()
@@ -269,29 +269,95 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         }
     }
 
+    private fun backgroundName(): String {
+        val cur = a.prefs.background
+        return if (cur == Backgrounds.CUSTOM) tr("Eigenes Bild")
+        else tr(Backgrounds.presets.getOrNull(cur.toIntOrNull() ?: 0)?.name ?: "Standard")
+    }
+
     private fun pageBackgrounds() {
         section("Hintergründe")
+        // Ein Feld mit Vorschau, ein Tipp öffnet die Auswahl
+        val box = cardBox()
+        box.setOnClickListener { chooseBackground() }
+        box.addView(Backgrounds.thumb(a, a.prefs.background, a.dp(96), a.dp(56)),
+            LinearLayout.LayoutParams(a.dp(96), a.dp(56)).apply { rightMargin = a.dp(16) })
+        box.addView(texts(tr("Hintergrund"), backgroundName()), LinearLayout.LayoutParams(0, WRAP, 1f))
+        box.addView(a.label("›", 30f, Colors.WHITE_70))
+        addCard(box)
+        note("Eigene Bilder bleiben auf diesem Gerät.")
+
+        section("Display dimmen (Status-Kachel)")
+        dimOptions()
+    }
+
+    /** Auswahl der Hintergründe mit kleinen Vorschaubildern. */
+    private fun chooseBackground() {
+        var dlg: android.app.Dialog? = null
+        val list = LinearLayout(a)
+        list.orientation = LinearLayout.VERTICAL
+        fun item(key: String, name: String, sub: String?, on: Boolean, action: () -> Unit) {
+            val box = LinearLayout(a)
+            box.orientation = LinearLayout.HORIZONTAL
+            box.gravity = Gravity.CENTER_VERTICAL
+            box.background = pressableBg(a, if (on) 0xFF18403F.toInt() else Colors.CARD, Colors.CARD_PRESSED)
+            box.setPadding(a.dp(16), a.dp(10), a.dp(20), a.dp(10))
+            box.isClickable = true
+            box.setOnClickListener {
+                dlg?.dismiss()
+                action()
+            }
+            box.addView(Backgrounds.thumb(a, key, a.dp(112), a.dp(64)),
+                LinearLayout.LayoutParams(a.dp(112), a.dp(64)).apply { rightMargin = a.dp(18) })
+            val t = a.label(name, 21f, if (on) Colors.TEAL else Colors.TEXT, on)
+            box.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
+            if (sub != null) box.addView(a.label(sub, 15f, Colors.WHITE_70))
+            list.addView(box, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = a.dp(10) })
+        }
         val cur = a.prefs.background
         Backgrounds.presets.forEachIndexed { i, p ->
             val on = cur == i.toString()
-            row(p.name, if (on) "Aktiv" else null, on) {
+            item(i.toString(), tr(p.name), if (on) tr("Aktiv") else null, on) {
                 a.prefs.background = i.toString()
                 a.applyBackground()
             }
         }
         val custom = cur == Backgrounds.CUSTOM
-        row(
-            "Eigenes Bild wählen",
-            if (custom) "Aktiv, tippen zum Ändern" else "Aus Galerie oder Dateien",
-            custom
-        ) { a.pickBackgroundImage() }
+        item(Backgrounds.CUSTOM, tr("Eigenes Bild wählen"),
+            if (custom) tr("Aktiv") else null, custom) { a.pickBackgroundImage() }
         if (!custom && Backgrounds.hasCustom(a)) {
-            row("Zuletzt gewähltes Bild wieder nutzen") {
+            item(Backgrounds.CUSTOM, tr("Zuletzt gewähltes Bild wieder nutzen"), null, false) {
                 a.prefs.background = Backgrounds.CUSTOM
                 a.applyBackground()
             }
         }
-        note("Die mitgelieferten Hintergründe sind selbst erzeugte Farbverläufe und frei von Lizenzen. Eigene Bilder bleiben auf diesem Gerät.")
+        val scroll = android.widget.ScrollView(a)
+        scroll.addView(list)
+        dlg = styledDialog(a, tr("Hintergrund wählen"), scroll, 720)
+    }
+
+    private fun dimOptions() {
+        val methods = listOf("overlay" to "Überlagerung (empfohlen)", "system" to "Systemhelligkeit")
+        row("Dimm-Methode", methods.first { it.first == a.prefs.dimMethod }.second) {
+            choose("Dimm-Methode", methods, a.prefs.dimMethod) {
+                a.prefs.dimMethod = it
+                Dimmer.apply(a)
+                refresh()
+            }
+        }
+        val levels = (10..80 step 10).map { it.toString() to "$it %" }
+        row("Helligkeit bei Nacht", "${a.prefs.dimLevel} %") {
+            choose("Helligkeit bei Nacht", levels, a.prefs.dimLevel.toString()) {
+                a.prefs.dimLevel = it.toInt()
+                Dimmer.apply(a)
+                refresh()
+            }
+        }
+        val ok = Dimmer.hasPermission(a)
+        row("Freigabe zum Dimmen", if (ok) "Erteilt" else "Fehlt, tippen zum Erteilen", status = ok) {
+            Dimmer.requestPermission(a)
+        }
+        note("Sonne mit A schaltet automatisch nach Sonnenstand, der Mond dimmt immer, die Sonne nie. Die Überlagerung braucht „Über anderen Apps einblenden“, die Systemhelligkeit „Systemeinstellungen ändern“. Beides geht ohne Root.")
     }
 
     private fun choose(title: String, options: List<Pair<String, String>>, current: String, onPick: (String) -> Unit) {
@@ -467,29 +533,6 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
             }
         }
         note("Die Skala passt sich der Höchstgeschwindigkeit an. Tippen auf die Geschwindigkeits-Kachel öffnet diese Seite.")
-
-        section("Display dimmen (Status-Kachel)")
-        val methods = listOf("overlay" to "Überlagerung (empfohlen)", "system" to "Systemhelligkeit")
-        row("Dimm-Methode", methods.first { it.first == a.prefs.dimMethod }.second) {
-            choose("Dimm-Methode", methods, a.prefs.dimMethod) {
-                a.prefs.dimMethod = it
-                Dimmer.apply(a)
-                refresh()
-            }
-        }
-        val levels = (10..80 step 10).map { it.toString() to "$it %" }
-        row("Helligkeit bei Nacht", "${a.prefs.dimLevel} %") {
-            choose("Helligkeit bei Nacht", levels, a.prefs.dimLevel.toString()) {
-                a.prefs.dimLevel = it.toInt()
-                Dimmer.apply(a)
-                refresh()
-            }
-        }
-        val ok = Dimmer.hasPermission(a)
-        row("Freigabe zum Dimmen", if (ok) "Erteilt" else "Fehlt, tippen zum Erteilen", status = ok) {
-            Dimmer.requestPermission(a)
-        }
-        note("Sonne mit A schaltet automatisch nach Sonnenstand, der Mond dimmt immer, die Sonne nie. Die Überlagerung braucht „Über anderen Apps einblenden“, die Systemhelligkeit „Systemeinstellungen ändern“. Beides geht ohne Root.")
     }
 
     private fun pageApps() {
