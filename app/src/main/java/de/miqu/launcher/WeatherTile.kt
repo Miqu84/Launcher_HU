@@ -296,12 +296,23 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
         val provider = prefs.weatherProvider
         thread {
             try {
-                val result = when (provider) {
-                    "openmeteo" -> fetchOpenMeteo(lat, lon)
-                    "brightsky" -> fetchBrightSky(lat, lon)
-                    else -> fetchMetNo(lat, lon)
+                var used = provider
+                val result = try {
+                    when (provider) {
+                        "openmeteo" -> fetchOpenMeteo(lat, lon)
+                        "brightsky" -> fetchBrightSky(lat, lon)
+                        else -> fetchMetNo(lat, lon)
+                    }
+                } catch (e: Exception) {
+                    // Anbieter liefert nichts (z. B. Bright Sky ohne Messwerte): MET Norway als Ersatz
+                    if (provider == "metno") throw e
+                    used = "metno"
+                    fetchMetNo(lat, lon)
                 }
-                handler.post { show(result) }
+                handler.post {
+                    credit.text = WeatherProviders.name(used)
+                    show(result)
+                }
             } catch (e: Exception) {
                 handler.post { desc.text = tr("Wetter offline") }
             }
@@ -407,6 +418,8 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
             String.format(Locale.US, "https://api.brightsky.dev/current_weather?lat=%.4f&lon=%.4f", lat, lon)
         )
         val w = JSONObject(curBody).getJSONObject("weather")
+        // Ohne Temperatur (Station liefert nichts) gilt der Anbieter als ausgefallen
+        if (w.isNull("temperature")) throw java.io.IOException("keine Temperatur")
         val icon = w.optString("icon", "")
         val cond = w.optString("condition", "")
 
