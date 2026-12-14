@@ -3,6 +3,8 @@ package de.miqu.launcher
 import android.app.Notification
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Handler
+import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.view.View
@@ -23,7 +25,9 @@ object NavInfo {
         /** Restliche Fahrzeit, z. B. "12 min" (leer, wenn nicht erkannt) */
         val dur: String = "",
         /** "Navigation beenden" aus der Benachrichtigung (null, wenn die App keine solche Aktion hat) */
-        val stop: android.app.PendingIntent? = null
+        val stop: android.app.PendingIntent? = null,
+        /** Benachrichtigungskanal der Navi-Meldung (für die Systemeinstellung "Banner aus") */
+        val channelId: String = ""
     )
 
     /**
@@ -82,6 +86,8 @@ object NavInfo {
  */
 class MediaListener : NotificationListenerService() {
     companion object {
+        @Volatile var instance: MediaListener? = null
+
         /** Restliche Strecke: nur km oder mi (kurze Meterangaben sind meist der nächste Abbiegepunkt) */
         private val DIST_KM = Regex("""\d+(?:[.,]\d+)?\s?(?:km|mi)\b""")
 
@@ -104,6 +110,8 @@ class MediaListener : NotificationListenerService() {
         )
     }
 
+    private var lastPickKey: String? = null
+    private var lastPostTime = 0L
     private var lastSig = ""
     private var lastLog = 0L
 
@@ -111,35 +119,96 @@ class MediaListener : NotificationListenerService() {
         refresh()
     }
 
-    private var cancelledAt = 0L
+    // ------------------------------------------------------------ Ausblenden auf dem Startbildschirm
+    // Löschen (cancel) ist für Navi-Meldungen verboten (Vordergrunddienst). Zurückstellen (snooze) ist erlaubt:
+    // Die Meldung verschwindet, Updates der App landen ebenfalls im Zurückgestellten. Die Daten für die Karte
+    // werden dann aus den zurückgestellten Meldungen gelesen. Beim Verlassen des Startbildschirms kommt sie zurück.
+
+    private val snoozedKeys = HashSet<String>()
+    private val poll = Handler(Looper.getMainLooper())
+    private var polling = false
     private var lastCancelLog = 0L
+
+    private val pollTask = object : Runnable {
+        override fun run() {
+            if (!hideActive()) {
+                polling = false
+                return
+            }
+            refresh()
+            poll.postDelayed(this, 1500L)
+        }
+    }
+
+    private fun hideActive() = NavInfo.homeVisible && Prefs(this).hideNavNotif
+
+    private fun startPolling() {
+        if (polling) return
+        polling = true
+        poll.postDelayed(pollTask, 1500L)
+    }
+
+    private fun snooze(sbn: StatusBarNotification) {
+        try {
+            snoozeNotification(sbn.key, 60L * 60L * 1000L)
+            snoozedKeys.add(sbn.key)
+            logCancel("Navi-Meldung ausgeblendet (zurückgestellt)")
+            startPolling()
+        } catch (e: Exception) {
+            logCancel("Ausblenden fehlgeschlagen: " + e.javaClass.simpleName)
+        }
+    }
+
+    /** Alle laufenden Navi-Meldungen jetzt ausblenden (Startbildschirm kam nach vorn). */
+    fun hideNow() {
+        if (!hideActive()) return
+        try {
+            for (s in activeNotifications ?: return) if (NavInfo.isNav(s) && s.isOngoing) snooze(s)
+        } catch (e: Exception) {
+        }
+    }
+
+    /** Zurückgestellte Navi-Meldungen wieder einblenden (Startbildschirm verlassen oder Schalter aus). */
+    fun restoreNow() {
+        poll.removeCallbacks(pollTask)
+        polling = false
+        for (k in snoozedKeys.toList()) {
+            try {
+                snoozeNotification(k, 0L)
+            } catch (e: Exception) {
+            }
+        }
+        snoozedKeys.clear()
+    }
+
+    override fun onListenerConnected() {
+        instance = this
+        refresh()
+        hideNow()
+    }
+
+    override fun onListenerDisconnected() {
+        restoreNow()
+        if (instance === this) instance = null
+    }
+
+    override fun onDestroy() {
+        restoreNow()
+        if (instance === this) instance = null
+        super.onDestroy()
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null || !NavInfo.isNav(sbn)) return
-        if (NavInfo.homeVisible && sbn.isOngoing && Prefs(this).hideNavNotif) {
-            // Daten erst aus dieser Meldung lesen, dann versuchen, sie auszublenden
-            try {
-                parse(sbn)?.let { NavInfo.set(it) }
-            } catch (e: Exception) {
-            }
-            cancelledAt = System.currentTimeMillis()
-            try {
-                cancelNotification(sbn.key)
-            } catch (e: Exception) {
-                logCancel("Ausblenden fehlgeschlagen: " + e.javaClass.simpleName)
-            }
-            return
-        }
         refresh()
+        if (hideActive() && sbn.isOngoing) snooze(sbn)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         if (sbn == null || !NavInfo.isNav(sbn)) return
-        // Selbst ausgeblendet: Hinweis in der Karte nicht löschen
-        if (System.currentTimeMillis() - cancelledAt < 2500L && NavInfo.homeVisible && Prefs(this).hideNavNotif) {
-            logCancel("Navi-Hinweis ausgeblendet")
-            return
-        }
+        // Selbst zurückgestellt: Hinweis in der Karte nicht löschen, die Abfrage übernimmt
+        if (sbn.key in snoozedKeys && hideActive()) return
+        snoozedKeys.remove(sbn.key)
         refresh()
     }
 
@@ -158,9 +227,23 @@ class MediaListener : NotificationListenerService() {
             } catch (e: Exception) {
                 emptyList()
             }
-            val navs = all.filter { NavInfo.isNav(it) && it.isOngoing }
+            val hidden = if (snoozedKeys.isNotEmpty()) {
+                try {
+                    snoozedNotifications?.toList() ?: emptyList()
+                } catch (e: Exception) {
+                    emptyList()
+                }
+            } else emptyList()
+            // Zurückgestellte, die es nicht mehr gibt (Navigation beendet), vergessen
+            val hiddenKeys = hidden.map { it.key }.toSet()
+            snoozedKeys.retainAll(hiddenKeys + all.map { it.key }.toSet())
+            val navs = (all + hidden).filter { NavInfo.isNav(it) && it.isOngoing }
             val wanted = Prefs(this).navPackage
             val pick = navs.firstOrNull { it.packageName == wanted } ?: navs.firstOrNull()
+            // Unverändert seit dem letzten Lesen (gleiche Meldung, gleicher Zeitstempel): nichts neu auslesen
+            if (pick != null && NavInfo.current != null && pick.key == lastPickKey && pick.postTime == lastPostTime) return
+            lastPickKey = pick?.key
+            lastPostTime = pick?.postTime ?: 0L
             val info = pick?.let { parse(it) }
             NavInfo.set(info)
         } catch (e: Exception) {
@@ -254,7 +337,7 @@ class MediaListener : NotificationListenerService() {
             )
         }
         if (title.isEmpty() && text.isEmpty()) return null
-        return NavInfo.Info(sbn.packageName, title, text, sub, iconBitmap(n), dist, dur, stopAction(n))
+        return NavInfo.Info(sbn.packageName, title, text, sub, iconBitmap(n), dist, dur, stopAction(n), n.channelId.orEmpty())
     }
 
     /** Aktion "Navigation beenden" der Benachrichtigung finden */

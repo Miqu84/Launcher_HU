@@ -111,6 +111,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         NavInfo.homeVisible = false
+        MediaListener.instance?.restoreNow()
         super.onPause()
     }
 
@@ -133,6 +134,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         NavInfo.homeVisible = true
+        MediaListener.instance?.hideNow()
         checkTheme()
         Dimmer.apply(this)
         applyFullscreen()

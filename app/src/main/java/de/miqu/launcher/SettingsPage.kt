@@ -606,9 +606,23 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         }
         switchRow("Maps-Hinweis auf dem Startbildschirm ausblenden (Test)", "Versucht, die grüne Navi-Meldung zu verbergen, solange der Launcher vorne ist", a.prefs.hideNavNotif) {
             a.prefs.hideNavNotif = it
+            if (it) MediaListener.instance?.hideNow() else MediaListener.instance?.restoreNow()
             refresh()
         }
-        note("Android erlaubt es Apps nicht immer, laufende Navi-Meldungen zu entfernen. Wenn die Meldung bleibt, geht es auf diesem Gerät nicht.")
+        note("Die Meldung wird zurückgestellt, solange der Launcher vorne ist, und kommt wieder, sobald du eine andere App öffnest. Die Karte zeigt weiter alles an.")
+        row("Banner der Navi-Meldung (Systemeinstellung)", "Öffnet die Android-Einstellung der Maps-Meldung, dort Banner/Einblenden ausschalten") {
+            val cur = NavInfo.current
+            val pkg = cur?.pkg ?: a.prefs.navPackage ?: "com.google.android.apps.maps"
+            val intent = if (cur != null && cur.channelId.isNotEmpty()) {
+                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, cur.channelId)
+            } else {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
+            }
+            a.openSafely(intent)
+        }
+        note("Das ist der sichere Weg, falls das Ausblenden auf deinem Gerät nicht klappt. Der Kanal der Meldung ist erst bekannt, während navigiert wird.")
         note("Unten in der Karte erscheint der nächste Hinweis aus Google Maps und anderen Navi-Apps (Waze liefert keine). Dafür muss der Benachrichtigungszugriff aktiv sein. Tippen auf die Karte öffnet die Navi-App.")
     }
 

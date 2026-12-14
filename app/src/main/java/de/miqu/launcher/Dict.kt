@@ -820,5 +820,9 @@ object Dict {
         e("Versucht, die grüne Navi-Meldung zu verbergen, solange der Launcher vorne ist", "Tries to hide the green navigation notice while the launcher is in front", "Intenta ocultar el aviso verde de navegación mientras el launcher está delante")
         e("Android erlaubt es Apps nicht immer, laufende Navi-Meldungen zu entfernen. Wenn die Meldung bleibt, geht es auf diesem Gerät nicht.", "Android does not always let apps remove ongoing navigation notices. If the notice stays, it does not work on this device.", "Android no siempre permite quitar avisos de navegación en curso. Si el aviso sigue, no funciona en este dispositivo.")
         e("Mittel-groß", "Medium-large", "Mediano-grande")
+        e("Die Meldung wird zurückgestellt, solange der Launcher vorne ist, und kommt wieder, sobald du eine andere App öffnest. Die Karte zeigt weiter alles an.", "The notice is snoozed while the launcher is in front and comes back when you open another app. The map keeps showing everything.", "El aviso se pospone mientras el launcher está delante y vuelve al abrir otra app. El mapa sigue mostrando todo.")
+        e("Banner der Navi-Meldung (Systemeinstellung)", "Navigation notice banner (system setting)", "Banner del aviso de navegación (ajuste del sistema)")
+        e("Öffnet die Android-Einstellung der Maps-Meldung, dort Banner/Einblenden ausschalten", "Opens the Android setting of the Maps notice, turn off banner/pop-up there", "Abre el ajuste de Android del aviso de Maps, desactiva allí el banner/aviso emergente")
+        e("Das ist der sichere Weg, falls das Ausblenden auf deinem Gerät nicht klappt. Der Kanal der Meldung ist erst bekannt, während navigiert wird.", "This is the safe way if hiding does not work on your device. The channel of the notice is only known while navigating.", "Esta es la vía segura si ocultarlo no funciona en tu dispositivo. El canal del aviso solo se conoce mientras se navega.")
     }
 }
