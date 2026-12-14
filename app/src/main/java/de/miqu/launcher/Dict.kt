@@ -814,5 +814,6 @@ object Dict {
         e("Kachel-Transparenz", "Tile transparency", "Transparencia de los mosaicos")
         e("Transparenz", "Transparency", "Transparencia")
         e("Gilt für alle Kacheln außer der Karte (höchstens 50 %)", "Applies to all tiles except the map (50 % at most)", "Vale para todos los mosaicos salvo el mapa (máximo 50 %)")
+        e("Große Kachel links, rechts zwei kleine, eine breite und eine flache", "Big tile on the left, two small, one wide and one flat on the right", "Mosaico grande a la izquierda, a la derecha dos pequeños, uno ancho y uno plano")
     }
 }

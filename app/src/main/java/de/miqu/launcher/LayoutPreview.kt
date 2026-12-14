@@ -16,7 +16,8 @@ object Layouts {
         "Große Kachel rechts, links zwei kleine über einer breiten",
         "Zwei große Kacheln nebeneinander",
         "Zwei große Kacheln, darunter drei gleich große",
-        "Große Kachel rechts, links zwei kleine, eine breite und eine flache"
+        "Große Kachel rechts, links zwei kleine, eine breite und eine flache",
+        "Große Kachel links, rechts zwei kleine, eine breite und eine flache"
     )
     val COUNT = names.size
 
@@ -101,6 +102,19 @@ object Layouts {
                 out[2] = RectF(mx + g / 2, t, lx, y1)
                 out[3] = RectF(l, y1 + g, lx, y2)
                 out[4] = RectF(l, y2 + g, lx, b)
+            }
+            8 -> {
+                val bigW = (total - g) * BIG7 / (BIG7 + 1f)
+                val rx = l + bigW + g
+                out[0] = RectF(l, t, l + bigW, b)
+                val u = (b - t - 2 * g) / (L7_TOP + L7_MID + L7_LOW)
+                val mx = (rx + r) / 2f
+                val y1 = t + L7_TOP * u
+                val y2 = y1 + g + L7_MID * u
+                out[1] = RectF(rx, t, mx - g / 2, y1)
+                out[2] = RectF(mx + g / 2, t, r, y1)
+                out[3] = RectF(rx, y1 + g, r, y2)
+                out[4] = RectF(rx, y2 + g, r, b)
             }
             5 -> {
                 out[0] = RectF(l, t, l + bw, b)
