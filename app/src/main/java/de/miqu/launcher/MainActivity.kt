@@ -79,7 +79,11 @@ class MainActivity : Activity() {
             addAction(Intent.ACTION_PACKAGE_REPLACED)
             addDataScheme("package")
         }
-        registerReceiver(pkgReceiver, pkgFilter)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(pkgReceiver, pkgFilter, Context.RECEIVER_EXPORTED)
+        } else {
+            registerReceiver(pkgReceiver, pkgFilter)
+        }
     }
 
     private val pkgReceiver = object : android.content.BroadcastReceiver() {

@@ -10,7 +10,7 @@ android {
     defaultConfig {
         applicationId = "de.miqu.launcher"
         minSdk = 26
-        targetSdk = 33
+        targetSdk = 34
         // Wird vom GitHub-Workflow gesetzt (Tag v1.2.3 ergibt Version 1.2.3)
         versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
         versionName = (project.findProperty("appVersion") as String?) ?: "0.1.0"
