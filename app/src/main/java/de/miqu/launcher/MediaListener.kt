@@ -115,10 +115,6 @@ class MediaListener : NotificationListenerService() {
     private var lastSig = ""
     private var lastLog = 0L
 
-    override fun onListenerConnected() {
-        refresh()
-    }
-
     // ------------------------------------------------------------ Ausblenden auf dem Startbildschirm
     // Löschen (cancel) ist für Navi-Meldungen verboten (Vordergrunddienst). Zurückstellen (snooze) ist erlaubt:
     // Die Meldung verschwindet, Updates der App landen ebenfalls im Zurückgestellten. Die Daten für die Karte
