@@ -113,10 +113,13 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
     private var stopIntent: android.app.PendingIntent? = null
 
     /** Beendet die Navigation über die Aktion der Benachrichtigung. */
-    private val stopBtn: TextView = ctx.label("Beenden", 17f, Color.WHITE, true).apply {
+    private val stopBtn: TextView = ctx.label("✕", 24f, Color.WHITE, true).apply {
         gravity = Gravity.CENTER
-        background = roundedBg(0xFFC62828.toInt(), ctx.dp(14).toFloat())
-        setPadding(ctx.dp(14), ctx.dp(8), ctx.dp(14), ctx.dp(8))
+        background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(0xB3D32F2F.toInt())
+        }
+        contentDescription = "Navigation beenden"
         visibility = View.GONE
         isClickable = true
         setOnClickListener {
@@ -152,7 +155,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
             },
             LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = ctx.dp(12) }
         )
-        addView(stopBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = ctx.dp(12) })
+        addView(stopBtn, LinearLayout.LayoutParams(ctx.dp(46), ctx.dp(46)).apply { leftMargin = ctx.dp(12) })
     }
 
     private val gpsHint: TextView = ctx.label("GPS wird gesucht …", 13f, Color.WHITE).apply {
@@ -260,7 +263,6 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
             icon.visibility = View.GONE
         }
         stopIntent = info.stop
-        stopBtn.text = tr("Beenden")
         stopBtn.visibility = if (info.stop != null) View.VISIBLE else View.GONE
         bar.visibility = View.VISIBLE
         applyPadding()

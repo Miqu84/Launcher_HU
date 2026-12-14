@@ -275,7 +275,44 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
 
     override fun onStart() {
         handler.removeCallbacks(task)
+        // Zuletzt geladene Werte sofort zeigen, damit die Kachel nicht erst auf das Netz wartet
+        if (!hasData) cached()?.let { (r, used) ->
+            credit.text = WeatherProviders.name(used)
+            show(r)
+        }
         handler.post(task)
+    }
+
+    private var hasData = false
+
+    private fun saveCache(r: Result, used: String) {
+        try {
+            val o = JSONObject()
+            o.put("t", r.temp)
+            o.put("wx", r.wx.name)
+            o.put("night", r.night)
+            o.put("used", used)
+            o.put("at", System.currentTimeMillis())
+            val arr = org.json.JSONArray()
+            for ((k, v) in r.rows) arr.put(JSONObject().put("k", k).put("v", v))
+            o.put("rows", arr)
+            ctx.getSharedPreferences("weather_cache", Context.MODE_PRIVATE).edit().putString("last", o.toString()).apply()
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun cached(): Pair<Result, String>? {
+        return try {
+            val s = ctx.getSharedPreferences("weather_cache", Context.MODE_PRIVATE).getString("last", null) ?: return null
+            val o = JSONObject(s)
+            if (System.currentTimeMillis() - o.getLong("at") > 3 * 60 * 60 * 1000L) return null
+            val arr = o.getJSONArray("rows")
+            val rows = ArrayList<Pair<String, Double>>()
+            for (i in 0 until arr.length()) rows.add(Pair(arr.getJSONObject(i).getString("k"), arr.getJSONObject(i).getDouble("v")))
+            Pair(Result(o.getDouble("t"), Wx.valueOf(o.getString("wx")), o.getBoolean("night"), rows), o.getString("used"))
+        } catch (e: Exception) {
+            null
+        }
     }
 
     override fun onStop() {
@@ -324,9 +361,19 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
                     used = "metno"
                     fetchMetNo(lat, lon)
                 }
+                // Fehlt die Vorschau (manche Anbieter liefern keine), kommt sie von MET Norway
+                var shown = result
+                if (result.rows.isEmpty() && used != "metno") {
+                    try {
+                        shown = Result(result.temp, result.wx, result.night, fetchMetNo(lat, lon).rows)
+                    } catch (e: Exception) {
+                    }
+                }
+                Logger.log(ctx, "Wetter $used: Vorschau ${shown.rows.size} Einträge")
+                saveCache(shown, used)
                 handler.post {
                     credit.text = WeatherProviders.name(used)
-                    show(result)
+                    show(shown)
                 }
             } catch (e: Exception) {
                 handler.post { desc.text = tr("Wetter offline") }
@@ -337,8 +384,8 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
     private fun httpGet(url: String): String {
         val con = URL(url).openConnection() as HttpURLConnection
         con.setRequestProperty("User-Agent", "MiQuLauncher/0.1 github.com/Miqu84/Launcher_Hu")
-        con.connectTimeout = 10000
-        con.readTimeout = 10000
+        con.connectTimeout = 6000
+        con.readTimeout = 6000
         try {
             return con.inputStream.bufferedReader().use { it.readText() }
         } finally {
@@ -498,6 +545,7 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
     }
 
     private fun show(r: Result) {
+        hasData = true
         lastRows = r.rows
         fillSide()
         temp.text = "${r.temp.roundToInt()}°"

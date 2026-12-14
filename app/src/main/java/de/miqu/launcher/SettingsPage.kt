@@ -22,6 +22,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         "Uhr & Wetter", "Geschwindigkeit", "Apps", "Karte", "Info und Hilfe"
     )
     private val navItems = ArrayList<TextView>()
+    private val navPages = ArrayList<Int>()
     private lateinit var dialog: Dialog
     private lateinit var content: LinearLayout
     private var current = startPage
@@ -67,7 +68,11 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
 
         val navBox = LinearLayout(a)
         navBox.orientation = LinearLayout.VERTICAL
-        names.forEachIndexed { i, n ->
+        // Nach der ersten Einrichtung rutscht "Einrichtung" nach unten, direkt über "Info und Hilfe"
+        val order = if (a.prefs.setupDone) listOf(1, 2, 3, 4, 5, 6, 7, 0, 8) else names.indices.toList()
+        order.forEach { i ->
+            val n = names[i]
+            navPages.add(i)
             val tv = a.label(n, 20f)
             tv.setPadding(a.dp(24), a.dp(16), a.dp(16), a.dp(16))
             tv.isClickable = true
@@ -105,7 +110,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
     private fun select(i: Int) {
         current = i
         navItems.forEachIndexed { idx, tv ->
-            val on = idx == i
+            val on = navPages.getOrNull(idx) == i
             tv.setTextColor(if (on) Colors.TEAL else Colors.TEXT)
             tv.background = if (on) roundedBg(0x332EE6C5, a.dp(24).toFloat()) else null
         }
