@@ -78,12 +78,33 @@ class Prefs(ctx: Context) {
             sp.edit().putString("favs", v.joinToString(",")).apply()
         }
 
+    /** Eigener Dateimanager; ist er gesetzt, werden die Datei-Apps des Systems im Raster ausgeblendet */
+    var fileManager: String?
+        get() = sp.getString("file_manager", null)
+        set(v) { sp.edit().putString("file_manager", v).apply() }
+
+    /**
+     * Der wirksame Dateimanager: gewählter, sonst automatisch "MiQu Dateien", falls installiert.
+     * "-" heißt: bewusst zurückgesetzt, dann gilt keiner.
+     */
+    fun fileManagerFrom(installed: List<AppEntry>): String? {
+        val v = fileManager
+        if (v == "-") return null
+        if (v != null) return v
+        return if (installed.any { it.pkg == OWN_FILES }) OWN_FILES else null
+    }
+
     /** Apps, die in der App-Übersicht nicht erscheinen */
     var hidden: Set<String>
         get() = (sp.getString("hidden_apps", "") ?: "").split(",").filter { it.isNotBlank() }.toSet()
         set(v) {
             sp.edit().putString("hidden_apps", v.joinToString(",")).apply()
         }
+
+    /** Aktueller Schritt des Einrichtungs-Assistenten, -1 = nicht offen (damit er nach dem Wechsel des Standard-Launchers weitergeht) */
+    var wizardStep: Int
+        get() = sp.getInt("wizard_step", -1)
+        set(v) { sp.edit().putInt("wizard_step", v).apply() }
 
     /** Einrichtungs-Assistent wurde schon einmal gezeigt */
     var setupDone: Boolean
@@ -232,6 +253,7 @@ class Prefs(ctx: Context) {
 
     companion object {
         // Slot 0 = grosse Kachel links, Slot 1-4 = 2x2 rechts
+        const val OWN_FILES = "de.miqu.files"
         val DEFAULT_SLOTS = listOf("map", "clock", "weather", "media", "speed")
         const val SLOT_COUNT = 5
     }

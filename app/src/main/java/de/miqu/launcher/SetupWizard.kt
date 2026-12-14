@@ -51,7 +51,13 @@ class SetupWizard(private val a: MainActivity) {
             { "Für den Tacho (km/h), die eingebaute Karte und das Wetter." },
             { Status.hasLocation(a) },
             listOf(
-                "Standort erlauben" to { a.requestLocationIfNeeded() },
+                "Standort erlauben" to {
+                    if (Status.hasLocation(a)) {
+                        android.widget.Toast.makeText(a, tr("Der Standort ist schon erlaubt"), android.widget.Toast.LENGTH_SHORT).show()
+                    } else {
+                        a.requestLocationIfNeeded()
+                    }
+                },
                 "App-Info öffnen (falls nichts passiert)" to { a.openAppInfo(a.packageName) }
             )
         ),
@@ -126,14 +132,20 @@ class SetupWizard(private val a: MainActivity) {
         } else {
             baseSteps
         }
-        a.prefs.setupDone = true
+        // Nach dem Wechsel des Standard-Launchers startet die App neu: dann beim gleichen Schritt weitermachen
+        idx = a.prefs.wizardStep.coerceIn(0, steps.size - 1)
+        a.prefs.wizardStep = idx
         body = LinearLayout(a)
         body.orientation = LinearLayout.VERTICAL
         val scroll = ScrollView(a)
         scroll.addView(body)
         dialog = styledDialog(a, "Einrichtung", scroll, 780, false)
         dialog.setCanceledOnTouchOutside(false)
-        dialog.setOnDismissListener { if (a.wizard === this) a.wizard = null }
+        dialog.setOnDismissListener {
+            if (a.wizard === this) a.wizard = null
+            a.prefs.wizardStep = -1
+            a.prefs.setupDone = true
+        }
         render()
     }
 
@@ -143,12 +155,15 @@ class SetupWizard(private val a: MainActivity) {
     }
 
     private fun finish() {
+        a.prefs.wizardStep = -1
+        a.prefs.setupDone = true
         dialog.dismiss()
         a.wizard = null
         a.refreshSettings()
     }
 
     private fun render() {
+        a.prefs.wizardStep = idx
         body.removeAllViews()
         val s = steps[idx]
         val last = idx == steps.size - 1

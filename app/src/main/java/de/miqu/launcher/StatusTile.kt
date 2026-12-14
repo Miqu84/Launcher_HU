@@ -217,11 +217,26 @@ object Dimmer {
         if (p.dimMethod == "system") {
             removeOverlay(c)
             applySystem(c, p, level)
+            applyWindow(ctx, level)
         } else {
             restoreSystem(c, p)
             applyOverlay(c, level)
+            applyWindow(ctx, 100)
         }
         if (p.dimMode == "auto") handler.postDelayed(tick, 60_000L)
+    }
+
+    /** Zusätzlich die Helligkeit des Launcher-Fensters setzen (wirkt, solange der Launcher offen ist). */
+    private fun applyWindow(ctx: Context, level: Int) {
+        val act = ctx as? android.app.Activity ?: return
+        try {
+            val lp = act.window.attributes
+            lp.screenBrightness = if (level >= 100) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            else (level / 100f).coerceIn(0.01f, 1f)
+            act.window.attributes = lp
+        } catch (e: Exception) {
+            // ignorieren
+        }
     }
 
     private fun applyOverlay(c: Context, level: Int) {
@@ -260,7 +275,10 @@ object Dimmer {
     }
 
     private fun applySystem(c: Context, p: Prefs, level: Int) {
-        if (!Settings.System.canWrite(c)) return
+        if (!Settings.System.canWrite(c)) {
+            Logger.log(c, "Dimmen (System): Freigabe 'Systemeinstellungen ändern' fehlt")
+            return
+        }
         try {
             val r = c.contentResolver
             if (level >= 100) {
@@ -274,6 +292,8 @@ object Dimmer {
             }
             Settings.System.putInt(r, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
             Settings.System.putInt(r, Settings.System.SCREEN_BRIGHTNESS, (level * 255 / 100).coerceIn(1, 255))
+            Logger.log(c, "Dimmen (System): Stufe $level %, Wert jetzt " +
+                Settings.System.getInt(r, Settings.System.SCREEN_BRIGHTNESS, -1))
         } catch (e: Exception) {
             // Gerät erlaubt es nicht
         }

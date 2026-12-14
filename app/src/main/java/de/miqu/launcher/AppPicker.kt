@@ -13,7 +13,7 @@ import android.widget.GridView
 import android.widget.ImageView
 import android.widget.LinearLayout
 
-data class AppEntry(val label: String, val pkg: String, val icon: Drawable)
+data class AppEntry(val label: String, val pkg: String, val icon: Drawable, val system: Boolean = false)
 
 /**
  * Zwischenspeicher für die App-Liste (Namen und Symbole). Das Laden aller Symbole dauert
@@ -29,7 +29,11 @@ object AppCache {
         val pm = ctx.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         return pm.queryIntentActivities(intent, 0)
-            .map { AppEntry(it.loadLabel(pm).toString(), it.activityInfo.packageName, it.loadIcon(pm)) }
+            .map {
+                val sys = (it.activityInfo.applicationInfo.flags and
+                    (android.content.pm.ApplicationInfo.FLAG_SYSTEM or android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
+                AppEntry(it.loadLabel(pm).toString(), it.activityInfo.packageName, it.loadIcon(pm), sys)
+            }
             .filter { it.pkg != ctx.packageName }
             .distinctBy { it.pkg }
             .sortedBy { it.label.lowercase() }
@@ -64,9 +68,24 @@ object AppCache {
     }
 }
 
+/** Eingebaute Datei-App des Systems (an Paketname oder Name erkannt). */
+private fun isSystemFileManager(e: AppEntry): Boolean {
+    if (!e.system) return false
+    val p = e.pkg.lowercase()
+    val parts = listOf("documentsui", "filemanager", "fileexplorer", "file.manager", "filebrowser", "nbu.files", "explorer")
+    if (parts.any { p.contains(it) }) return true
+    return e.label.lowercase().trim() in setOf("dateien", "files", "dateimanager", "datei-manager", "file manager", "filemanager", "datei manager")
+}
+
 fun loadApps(ctx: Context, includeHidden: Boolean = false): List<AppEntry> {
-    val hidden = if (includeHidden) emptySet() else Prefs(ctx).hidden
-    return AppCache.get(ctx).filter { it.pkg !in hidden }
+    val prefs = Prefs(ctx)
+    val hidden = if (includeHidden) emptySet() else prefs.hidden
+    // Eigener Dateimanager gewählt: die Datei-Apps des Systems im Raster ausblenden
+    val all = AppCache.get(ctx)
+    val fm = if (includeHidden) null else prefs.fileManagerFrom(all)
+    return all.filter {
+        it.pkg !in hidden && !(fm != null && it.pkg != fm && isSystemFileManager(it))
+    }
 }
 
 private class AppAdapter(

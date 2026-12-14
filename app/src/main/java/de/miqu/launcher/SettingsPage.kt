@@ -494,6 +494,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         row("Navigation", a.appLabel(nav)) { a.chooseNavApp() }
         row("Musik", a.appLabel(a.prefs.mediaPackage)) { a.chooseMediaApp() }
         row("Telefon", a.prefs.phonePackage?.let { a.appLabel(it) } ?: tr("Automatisch")) { a.choosePhoneApp() }
+        row("Dateimanager", a.prefs.fileManagerFrom(loadApps(a, true))?.let { a.appLabel(it) } ?: tr("Keiner")) { a.chooseFileManager() }
         row("Sprachsuche", a.voiceLabel()) { a.chooseVoice() }
         row("Sprachassistent in Android einstellen") {
             a.openSafely(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
@@ -509,6 +510,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         row("Versteckte Apps", if (n == 0) "Keine" else tr("%d versteckt, tippen zum Einblenden").format(n)) {
             a.showHiddenApps()
         }
+        note("Mit einem gewählten Dateimanager werden die Datei-Apps des Systems im App-Raster ausgeblendet. Dein Dateimanager erscheint dort wie jede andere App.")
         note("Tipp: In der App-Übersicht lange auf eine App tippen, um sie zu verstecken oder die App-Info zu öffnen.")
     }
 

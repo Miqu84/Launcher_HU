@@ -107,6 +107,8 @@ class MainActivity : Activity() {
         checkTheme()
         Dimmer.apply(this)
         applyFullscreen()
+        // Assistent war offen, die App wurde aber neu gestartet (z. B. nach der Wahl des Standard-Launchers)
+        if (wizard == null && prefs.wizardStep >= 0) handler.post { if (wizard == null) showSetup() }
         wizard?.refresh()
         settings?.refresh()
     }
@@ -522,6 +524,27 @@ class MainActivity : Activity() {
             settings?.refresh()
             openPhone()
         }
+    }
+
+    /** Eigenen Dateimanager wählen (oder zurücksetzen). Die Datei-Apps des Systems verschwinden dann aus dem Raster. */
+    fun chooseFileManager() {
+        val pick = {
+            showAppPicker(this, "Dateimanager wählen") { app ->
+                prefs.fileManager = app.pkg
+                settings?.refresh()
+            }
+        }
+        if (prefs.fileManagerFrom(loadApps(this, true)) == null) {
+            pick()
+            return
+        }
+        showBigMenu(this, "Dateimanager", listOf(
+            MenuItemDef("App ändern") { pick() },
+            MenuItemDef("Zurücksetzen, Datei-Apps des Systems wieder zeigen") {
+                prefs.fileManager = "-"
+                settings?.refresh()
+            }
+        ))
     }
 
     private fun dockButton(res: Int, size: Int, onClick: () -> Unit): ImageButton =

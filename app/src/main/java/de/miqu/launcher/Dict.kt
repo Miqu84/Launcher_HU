@@ -784,5 +784,12 @@ object Dict {
         e("Diese Freigabe lässt sich auf dem Gerät nicht öffnen", "This permission page cannot be opened on this device", "Esta página de permisos no se puede abrir en este dispositivo")
         e("Einstellungen lassen sich nicht öffnen", "Settings cannot be opened", "No se pueden abrir los ajustes")
         e("Bitte die Freigabe zum Dimmen erteilen", "Please grant the dimming permission", "Concede el permiso para atenuar")
+        e("Dateimanager", "File manager", "Gestor de archivos")
+        e("Dateimanager wählen", "Choose file manager", "Elegir gestor de archivos")
+        e("Keiner", "None", "Ninguno")
+        e("App ändern", "Change app", "Cambiar app")
+        e("Zurücksetzen, Datei-Apps des Systems wieder zeigen", "Reset, show the system file apps again", "Restablecer, mostrar de nuevo las apps de archivos del sistema")
+        e("Mit einem gewählten Dateimanager werden die Datei-Apps des Systems im App-Raster ausgeblendet. Dein Dateimanager erscheint dort wie jede andere App.", "With a file manager selected, the system file apps are hidden in the app grid. Your file manager appears there like any other app.", "Con un gestor de archivos elegido, las apps de archivos del sistema se ocultan en la cuadrícula. Tu gestor aparece como cualquier otra app.")
+        e("Der Standort ist schon erlaubt", "Location is already allowed", "La ubicación ya está permitida")
     }
 }
