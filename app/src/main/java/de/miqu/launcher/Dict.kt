@@ -811,5 +811,8 @@ object Dict {
         e("Dock-Transparenz", "Dock transparency", "Transparencia del dock")
         e("Deckkraft", "Opacity", "Opacidad")
         e("0 % = ganz durchsichtig, 100 % = deckend", "0 % = fully transparent, 100 % = opaque", "0 % = totalmente transparente, 100 % = opaco")
+        e("Kachel-Transparenz", "Tile transparency", "Transparencia de los mosaicos")
+        e("Transparenz", "Transparency", "Transparencia")
+        e("Gilt für alle Kacheln außer der Karte (höchstens 50 %)", "Applies to all tiles except the map (50 % at most)", "Vale para todos los mosaicos salvo el mapa (máximo 50 %)")
     }
 }

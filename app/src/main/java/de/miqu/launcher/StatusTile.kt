@@ -342,7 +342,7 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
     }
     private val box = LinearLayout(ctx).apply {
         gravity = Gravity.CENTER
-        background = roundedBg(Colors.TILE, ctx.tileRadius())
+        background = roundedBg(Colors.TILE, ctx.tileRadius()).tileFade(ctx)
         speed.view.background = null
         addView(speed.view)
         addView(sep)

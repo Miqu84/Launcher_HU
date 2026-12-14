@@ -316,6 +316,35 @@ class MainActivity : Activity() {
         return h
     }
 
+    /** Transparenz der Kacheln (ohne Karte) per Schieberegler, 5-%-Schritte bis 50 %. */
+    fun chooseTileTransp() {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(16), dp(8), dp(16), dp(8))
+        val value = label("", 20f, Colors.TEAL, true)
+        value.gravity = Gravity.CENTER
+        box.addView(value, LinearLayout.LayoutParams(MATCH, WRAP))
+        val bar = android.widget.SeekBar(this)
+        bar.max = 10
+        bar.progress = prefs.tileTransp / 5
+        fun show(p: Int) { value.text = tr("Transparenz") + ": " + p + " %" }
+        show(prefs.tileTransp)
+        bar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
+                show(p * 5)
+                if (fromUser) prefs.tileTransp = p * 5
+            }
+            override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(s: android.widget.SeekBar?) { applyBackground() }
+        })
+        val lp = LinearLayout.LayoutParams(MATCH, WRAP)
+        lp.topMargin = dp(16)
+        lp.bottomMargin = dp(8)
+        box.addView(bar, lp)
+        box.addView(label(tr("Gilt für alle Kacheln außer der Karte (höchstens 50 %)"), 14f, Colors.WHITE_70))
+        styledDialog(this, "Kachel-Transparenz", box, 560)
+    }
+
     private var dockBar: View? = null
 
     private fun dockBg(percent: Int) =

@@ -117,3 +117,9 @@ fun Context.label(
     setTextColor(color)
     if (bold) typeface = Typeface.DEFAULT_BOLD
 }
+
+/** Macht einen Kachel-Hintergrund entsprechend der eingestellten Transparenz durchsichtig. */
+fun <T : android.graphics.drawable.Drawable> T.tileFade(ctx: android.content.Context): T {
+    alpha = 255 - 255 * Prefs(ctx).tileTransp / 100
+    return this
+}

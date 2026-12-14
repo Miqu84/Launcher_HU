@@ -210,7 +210,7 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
 
     private val root = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
-        background = fixedOr(0xFF3B8BEB.toInt(), 0xFF1E4FB5.toInt())
+        background = fixedOr(0xFF3B8BEB.toInt(), 0xFF1E4FB5.toInt()).tileFade(ctx)
         setPadding(ctx.dp(18), ctx.dp(14), ctx.dp(18), ctx.dp(10))
 
         val top = topRow
@@ -475,7 +475,7 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
         icon.night = r.night
         icon.wx = r.wx
         val c = colors(r.wx, r.night)
-        root.background = fixedOr(c.first, c.second)
+        root.background = fixedOr(c.first, c.second).tileFade(ctx)
         hours.removeAllViews()
         for ((time, t) in r.rows) {
             val col = LinearLayout(ctx).apply {

@@ -78,7 +78,7 @@ abstract class Tile(protected val ctx: Context) {
 
 class EmptyTile(ctx: Context) : Tile(ctx) {
     override val view: View = FrameLayout(ctx).apply {
-        background = roundedBg(Colors.TILE, ctx.tileRadius())
+        background = roundedBg(Colors.TILE, ctx.tileRadius()).tileFade(ctx)
         addView(
             ctx.label("Lange drücken zum Belegen", 16f, Colors.WHITE_70).apply {
                 gravity = Gravity.CENTER
@@ -301,7 +301,7 @@ class SpeedTile(ctx: Context, compactOnly: Boolean = false) : Tile(ctx) {
     }
 
     override val view: View = FrameLayout(ctx).apply {
-        background = roundedBg(Colors.TILE, ctx.tileRadius())
+        background = roundedBg(Colors.TILE, ctx.tileRadius()).tileFade(ctx)
         addView(
             gauge,
             FrameLayout.LayoutParams(MATCH, MATCH).apply {
@@ -407,7 +407,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
 
     private val root = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
-        background = roundedBg(0xFF18222B.toInt(), ctx.tileRadius())
+        background = roundedBg(0xFF18222B.toInt(), ctx.tileRadius()).tileFade(ctx)
         clipToOutline = true
 
         // Oben: Bild mit Titel; unten: eigene Leiste für die Tasten

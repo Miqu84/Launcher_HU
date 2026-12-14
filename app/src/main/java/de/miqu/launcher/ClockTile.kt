@@ -215,14 +215,14 @@ class ClockTile(ctx: Context) : Tile(ctx) {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         val bg = prefs.clockBg
-        background = if (bg == 0) {
+        background = (if (bg == 0) {
             gradientBg(0xFF7B4DFF.toInt(), 0xFF4A2BC2.toInt(), ctx.tileRadius())
         } else {
             val dark = Color.rgb(
                 (Color.red(bg) * 0.6f).toInt(), (Color.green(bg) * 0.6f).toInt(), (Color.blue(bg) * 0.6f).toInt()
             )
             gradientBg(bg, dark, ctx.tileRadius())
-        }
+        }).tileFade(ctx)
         setPadding(ctx.dp(14), ctx.dp(12), ctx.dp(14), ctx.dp(12))
         if (analog) {
             addView(analogView, LinearLayout.LayoutParams(MATCH, 0, 1f))
