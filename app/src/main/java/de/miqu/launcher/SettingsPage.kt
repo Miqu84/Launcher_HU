@@ -246,13 +246,13 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         row("Anordnung ändern", Layouts.names[mode]) { a.chooseLayout() }
         val dockNames = mapOf(48 to "Klein", 64 to "Mittel", 80 to "Groß", 96 to "Sehr groß")
         row("Dock-Symbolgröße", dockNames[a.prefs.dockIcon] ?: "Mittel") { a.chooseDockSize() }
-        switchRow("Einheitlicher Symbolhintergrund", "Alle Dock-Symbole auf gleichem Hintergrund, weniger bunt", a.prefs.dockUniform) {
-            a.prefs.dockUniform = it
-            a.applyBackground()
-        }
-        switchRow("Dock-Symbole in Graustufen", "Alle Symbole im Dock schwarz-weiß statt bunt", a.prefs.dockGray) {
-            a.prefs.dockGray = it
-            a.applyBackground()
+        val styles = listOf("mono" to "Einfarbig", "gray" to "Graustufen", "color" to "Bunt")
+        row("Dock-Symbolstil", styles.first { it.first == a.prefs.dockStyle }.second) {
+            choose("Dock-Symbolstil", styles, a.prefs.dockStyle) {
+                a.prefs.dockStyle = it
+                a.applyBackground()
+                refresh()
+            }
         }
         note("Tipp: Lange auf eine Kachel tippen, um sie zu tauschen.")
         section("Kacheln")

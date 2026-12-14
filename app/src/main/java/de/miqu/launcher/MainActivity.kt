@@ -638,10 +638,11 @@ class MainActivity : Activity() {
                 continue
             }
             val size = dp(prefs.dockIcon)
-            val iv: View = if (prefs.dockUniform) uniformIcon(icon, size) else ImageView(this).apply {
+            val style = prefs.dockStyle
+            val iv: View = if (style == "mono") monoIcon(icon, size) else ImageView(this).apply {
                 setImageDrawable(icon)
                 setPadding(dp(6), dp(6), dp(6), dp(6))
-                if (prefs.dockGray) colorFilter = grayFilter()
+                if (style == "gray") colorFilter = grayFilter()
             }
             iv.setOnClickListener { launchApp(pkg) }
             val idx = shown.size
@@ -745,33 +746,60 @@ class MainActivity : Activity() {
         android.graphics.ColorMatrix().apply { setSaturation(0f) }
     )
 
-    private fun uniformIcon(icon: android.graphics.drawable.Drawable, size: Int): View {
+    /** Einfarbiges Symbol: gleicher Grund für alle, das Zeichen in der Textfarbe. */
+    private fun monoIcon(icon: android.graphics.drawable.Drawable, size: Int): View {
         val box = FrameLayout(this)
+        box.background = roundedBg(Colors.CARD, size * 0.26f)
         val iv = ImageView(this)
         iv.scaleType = ImageView.ScaleType.FIT_CENTER
-        if (prefs.dockGray) iv.colorFilter = grayFilter()
-        val fg = (icon as? android.graphics.drawable.AdaptiveIconDrawable)?.foreground
-        // Dunkle Symbole (z. B. schwarze Schrift) bekommen im dunklen Design einen hellen Untergrund,
-        // helle Symbole im hellen Design einen dunklen, damit sie lesbar bleiben
-        val lum = glyphBrightness(fg ?: icon)
-        val bg = when {
-            !Colors.light && lum < 0.35f -> 0xFFE9EEF3.toInt()
-            Colors.light && lum > 0.80f -> 0xFF2A3540.toInt()
-            else -> Colors.CARD
-        }
-        box.background = roundedBg(bg, size * 0.26f)
-        box.clipToOutline = true
-        if (fg != null) {
-            iv.setImageDrawable(fg)
-            // Vordergrund-Ebene ist 108 dp breit, sichtbar sind rund 72 dp: leicht vergrößert zeigen
-            val big = (size * 1.3f).toInt()
-            box.addView(iv, FrameLayout.LayoutParams(big, big, Gravity.CENTER))
-        } else {
-            iv.setImageDrawable(icon)
-            val inner = (size * 0.72f).toInt()
-            box.addView(iv, FrameLayout.LayoutParams(inner, inner, Gravity.CENTER))
-        }
+        iv.setImageBitmap(glyphMask(icon))
+        iv.setColorFilter(Colors.TEXT, android.graphics.PorterDuff.Mode.SRC_IN)
+        val inner = (size * 0.78f).toInt()
+        box.addView(iv, FrameLayout.LayoutParams(inner, inner, Gravity.CENTER))
         return box
+    }
+
+    /**
+     * Zeichen eines App-Symbols als Maske (nur Deckkraft). Nimmt die einfarbige Ebene der App, wenn es
+     * eine gibt (Android 13 Themed Icons), sonst alles, was sich vom Hintergrund des Symbols abhebt.
+     */
+    private fun glyphMask(icon: android.graphics.drawable.Drawable): android.graphics.Bitmap {
+        val n = 108
+        val src = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
+        val mono = if (android.os.Build.VERSION.SDK_INT >= 33) {
+            (icon as? android.graphics.drawable.AdaptiveIconDrawable)?.monochrome
+        } else null
+        val d = mono ?: icon
+        d.setBounds(0, 0, n, n)
+        d.draw(android.graphics.Canvas(src))
+        // Sichtbarer Bereich eines adaptiven Symbols: die mittleren zwei Drittel
+        val o = n / 6
+        val w = n - 2 * o
+        val px = IntArray(w * w)
+        src.getPixels(px, 0, w, o, o, w, w)
+        if (mono == null) {
+            // Hintergrundfarbe aus dem Rand bestimmen
+            val rs = ArrayList<Int>(); val gs = ArrayList<Int>(); val bs = ArrayList<Int>()
+            for (i in 0 until w) for (j in 0 until w) {
+                if (i > 2 && i < w - 3 && j > 2 && j < w - 3) continue
+                val c = px[i * w + j]
+                if (Color.alpha(c) > 200) { rs.add(Color.red(c)); gs.add(Color.green(c)); bs.add(Color.blue(c)) }
+            }
+            if (rs.size >= 8) {
+                rs.sort(); gs.sort(); bs.sort()
+                val br = rs[rs.size / 2]; val bg = gs[gs.size / 2]; val bb = bs[bs.size / 2]
+                for (k in px.indices) {
+                    val c = px[k]
+                    val dr = Color.red(c) - br; val dg = Color.green(c) - bg; val db = Color.blue(c) - bb
+                    val dist = Math.sqrt((dr * dr + dg * dg + db * db).toDouble()) / 441.7
+                    val a = ((dist - 0.06) / 0.25).coerceIn(0.0, 1.0) * Color.alpha(c) / 255.0
+                    px[k] = ((a * 255).toInt() shl 24)
+                }
+            }
+        }
+        val out = android.graphics.Bitmap.createBitmap(w, w, android.graphics.Bitmap.Config.ARGB_8888)
+        out.setPixels(px, 0, w, 0, 0, w, w)
+        return out
     }
 
     private fun launchApp(pkg: String) {

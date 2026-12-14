@@ -188,6 +188,11 @@ class Prefs(ctx: Context) {
             sp.edit().putString("ui_size", v).apply()
         }
 
+    /** Stil der Dock-Symbole: "mono" (einfarbig auf gleichem Grund), "gray" (Graustufen) oder "color" (bunt) */
+    var dockStyle: String
+        get() = sp.getString("dock_style", "mono") ?: "mono"
+        set(v) { sp.edit().putString("dock_style", v).apply() }
+
     /** Alle Dock-Symbole in Graustufen (schwarz-weiß) zeigen */
     var dockGray: Boolean
         get() = sp.getBoolean("dock_gray", false)

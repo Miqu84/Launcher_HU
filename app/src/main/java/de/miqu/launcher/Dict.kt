@@ -793,5 +793,9 @@ object Dict {
         e("Der Standort ist schon erlaubt", "Location is already allowed", "La ubicación ya está permitida")
         e("Dock-Symbole in Graustufen", "Dock icons in grayscale", "Iconos del dock en escala de grises")
         e("Alle Symbole im Dock schwarz-weiß statt bunt", "All dock icons black and white instead of colour", "Todos los iconos del dock en blanco y negro")
+        e("Dock-Symbolstil", "Dock icon style", "Estilo de iconos del dock")
+        e("Einfarbig", "Single colour", "Un solo color")
+        e("Graustufen", "Grayscale", "Escala de grises")
+        e("Bunt", "Colourful", "Colorido")
     }
 }
