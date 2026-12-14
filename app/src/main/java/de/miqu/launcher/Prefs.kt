@@ -217,6 +217,11 @@ class Prefs(ctx: Context) {
             sp.edit().putBoolean("dock_uniform", v).apply()
         }
 
+    /** Deckkraft des Dock-Hintergrunds in Prozent (0 = durchsichtig, 100 = deckend) */
+    var dockOpacity: Int
+        get() = sp.getInt("dock_opacity", 90)
+        set(v) { sp.edit().putInt("dock_opacity", v.coerceIn(0, 100)).apply() }
+
     /** Symbolgröße im Dock in dp */
     var dockIcon: Int
         get() = sp.getInt("dock_icon", 64)

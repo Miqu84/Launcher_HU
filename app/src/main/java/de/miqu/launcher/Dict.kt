@@ -808,5 +808,8 @@ object Dict {
         e("Sechsecke", "Hexagons", "Hexágonos")
         e("Nachtblau", "Night blue", "Azul noche")
         e("Nachtblau 2", "Night blue 2", "Azul noche 2")
+        e("Dock-Transparenz", "Dock transparency", "Transparencia del dock")
+        e("Deckkraft", "Opacity", "Opacidad")
+        e("0 % = ganz durchsichtig, 100 % = deckend", "0 % = fully transparent, 100 % = opaque", "0 % = totalmente transparente, 100 % = opaco")
     }
 }

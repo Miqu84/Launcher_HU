@@ -316,13 +316,52 @@ class MainActivity : Activity() {
         return h
     }
 
+    private var dockBar: View? = null
+
+    private fun dockBg(percent: Int) =
+        roundedBg((Colors.DOCK_T and 0x00FFFFFF) or ((percent * 255 / 100) shl 24), dp(32).toFloat())
+
+    /** Dock-Transparenz per Schieberegler (5-%-Schritte), wirkt sofort. */
+    fun chooseDockOpacity() {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(16), dp(8), dp(16), dp(8))
+        val value = label("", 20f, Colors.TEAL, true)
+        value.gravity = Gravity.CENTER
+        box.addView(value, LinearLayout.LayoutParams(MATCH, WRAP))
+        val bar = android.widget.SeekBar(this)
+        bar.max = 20
+        bar.progress = prefs.dockOpacity / 5
+        fun show(p: Int) { value.text = tr("Deckkraft") + ": " + p + " %" }
+        show(prefs.dockOpacity)
+        bar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
+                val pct = p * 5
+                show(pct)
+                if (fromUser) {
+                    prefs.dockOpacity = pct
+                    dockBar?.background = dockBg(pct)
+                }
+            }
+            override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(s: android.widget.SeekBar?) { settings?.refresh() }
+        })
+        val lp = LinearLayout.LayoutParams(MATCH, WRAP)
+        lp.topMargin = dp(16)
+        lp.bottomMargin = dp(8)
+        box.addView(bar, lp)
+        box.addView(label(tr("0 % = ganz durchsichtig, 100 % = deckend"), 14f, Colors.WHITE_70))
+        styledDialog(this, "Dock-Transparenz", box, 560)
+    }
+
     private fun buildDock(): View {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = roundedBg(Colors.DOCK_T, dp(32).toFloat())
+            background = dockBg(prefs.dockOpacity)
             setPadding(dp(16), dp(6), dp(16), dp(6))
         }
+        dockBar = bar
         val btn = (dp(prefs.dockIcon) * 0.88f).toInt()
         bar.addView(dockButton(R.drawable.ic_apps, btn) { showAllApps() })
         // Telefon-App (Standard-Telefon des Geräts)

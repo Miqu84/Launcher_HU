@@ -246,6 +246,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         row("Anordnung ändern", Layouts.names[mode]) { a.chooseLayout() }
         val dockNames = mapOf(48 to "Klein", 64 to "Mittel", 80 to "Groß", 96 to "Sehr groß")
         row("Dock-Symbolgröße", dockNames[a.prefs.dockIcon] ?: "Mittel") { a.chooseDockSize() }
+        row("Dock-Transparenz", "${a.prefs.dockOpacity} %") { a.chooseDockOpacity() }
         val styles = listOf("color" to "Bunt", "gray" to "Graustufen")
         row("Dock-Symbolstil", styles.first { it.first == a.prefs.dockStyle }.second) {
             choose("Dock-Symbolstil", styles, a.prefs.dockStyle) {
