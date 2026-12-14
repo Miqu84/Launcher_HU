@@ -1,6 +1,7 @@
 package de.miqu.launcher
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityOptions
 import android.content.ClipData
@@ -20,6 +21,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -29,6 +31,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
+import kotlin.math.roundToInt
 import androidx.core.app.NotificationManagerCompat
 import java.util.Calendar
 
@@ -627,6 +630,7 @@ class MainActivity : Activity() {
 
     private fun refreshFavorites() {
         favBox.removeAllViews()
+        val shown = ArrayList<String>()
         for (pkg in prefs.favorites) {
             val icon = try {
                 packageManager.getApplicationIcon(pkg)
@@ -639,11 +643,73 @@ class MainActivity : Activity() {
                 setPadding(dp(6), dp(6), dp(6), dp(6))
             }
             iv.setOnClickListener { launchApp(pkg) }
-            iv.setOnLongClickListener {
-                confirmRemove(pkg)
-                true
-            }
+            val idx = shown.size
+            shown.add(pkg)
+            makeDraggable(iv, pkg, idx, shown)
             favBox.addView(iv, lp(dp(prefs.dockIcon), dp(prefs.dockIcon), 0f, dp(6), 0, dp(6), 0))
+        }
+    }
+
+    /**
+     * Langer Tipp auf ein Dock-Symbol und dann ziehen verschiebt es, die anderen rücken zur Seite.
+     * Langer Tipp ohne Ziehen fragt wie bisher, ob die App entfernt werden soll.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun makeDraggable(iv: View, pkg: String, idx: Int, shown: List<String>) {
+        var dragging = false
+        var downX = 0f
+        val slotW = (dp(prefs.dockIcon) + dp(12)).toFloat()
+        fun targetFor(dx: Float): Int =
+            (idx + (dx / slotW).roundToInt()).coerceIn(0, (favBox.childCount - 1).coerceAtLeast(0))
+        iv.setOnLongClickListener {
+            dragging = true
+            iv.parent?.requestDisallowInterceptTouchEvent(true)
+            iv.elevation = dp(8).toFloat()
+            iv.animate().scaleX(1.15f).scaleY(1.15f).setDuration(120).start()
+            true
+        }
+        iv.setOnTouchListener { v, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = ev.rawX
+                    false
+                }
+                MotionEvent.ACTION_MOVE -> if (dragging) {
+                    val dx = ev.rawX - downX
+                    v.translationX = dx
+                    val target = targetFor(dx)
+                    for (j in 0 until favBox.childCount) {
+                        if (j == idx) continue
+                        val t = when {
+                            j in (idx + 1)..target -> -slotW
+                            j in target until idx -> slotW
+                            else -> 0f
+                        }
+                        favBox.getChildAt(j).animate().translationX(t).setDuration(120).start()
+                    }
+                    true
+                } else false
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
+                    dragging = false
+                    val dx = ev.rawX - downX
+                    val target = targetFor(dx)
+                    if (ev.actionMasked == MotionEvent.ACTION_UP && target != idx) {
+                        val order = shown.toMutableList()
+                        order.removeAt(idx)
+                        order.add(target, pkg)
+                        prefs.favorites = order + (prefs.favorites - shown.toSet())
+                        refreshFavorites()
+                    } else {
+                        for (j in 0 until favBox.childCount) {
+                            favBox.getChildAt(j).animate().translationX(0f).scaleX(1f).scaleY(1f).setDuration(120).start()
+                        }
+                        v.elevation = 0f
+                        if (ev.actionMasked == MotionEvent.ACTION_UP && kotlin.math.abs(dx) < dp(10)) confirmRemove(pkg)
+                    }
+                    true
+                } else false
+                else -> false
+            }
         }
     }
 

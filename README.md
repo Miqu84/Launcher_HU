@@ -36,7 +36,6 @@ Hilfe bei Problemen: Einstellungen > Hilfe > Protokoll teilen (erzeugt eine TXT-
 ## Noch nicht enthalten
 
 - Android-Widgets von anderen Apps als Kacheln
-- Dock-Favoriten per Drag and Drop sortieren
 
 ## Lizenz
 
