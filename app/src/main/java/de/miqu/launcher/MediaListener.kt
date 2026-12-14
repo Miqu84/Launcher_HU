@@ -21,7 +21,9 @@ object NavInfo {
         /** Restliche Strecke zum Ziel, z. B. "5,2 km" (leer, wenn nicht erkannt) */
         val dist: String = "",
         /** Restliche Fahrzeit, z. B. "12 min" (leer, wenn nicht erkannt) */
-        val dur: String = ""
+        val dur: String = "",
+        /** "Navigation beenden" aus der Benachrichtigung (null, wenn die App keine solche Aktion hat) */
+        val stop: android.app.PendingIntent? = null
     )
 
     /**
@@ -52,6 +54,9 @@ object NavInfo {
             sbn.notification.category == android.app.Notification.CATEGORY_NAVIGATION
     }
 
+    /** Der Startbildschirm ist gerade vorne */
+    @Volatile var homeVisible = false
+
     var current: Info? = null
         private set
     private val listeners = mutableListOf<(Info?) -> Unit>()
@@ -80,6 +85,12 @@ class MediaListener : NotificationListenerService() {
         /** Restliche Strecke: nur km oder mi (kurze Meterangaben sind meist der nächste Abbiegepunkt) */
         private val DIST_KM = Regex("""\d+(?:[.,]\d+)?\s?(?:km|mi)\b""")
 
+        /** Titel der Aktion zum Beenden der Navigation ("Navigation beenden", "Exit navigation" …) */
+        private val STOP = Regex(
+            """beend|stopp|stop\b|exit|end\s+nav|finaliz|termin|salir|detener|quit""",
+            RegexOption.IGNORE_CASE
+        )
+
         /** Ankunftszeit, z. B. "Ankunft um 02:04" */
         private val ARRIVAL = Regex(
             """(?:ankunft|arrival|arrive|eta|llegada)\D{0,12}(\d{1,2})[:.](\d{2})""",
@@ -100,12 +111,44 @@ class MediaListener : NotificationListenerService() {
         refresh()
     }
 
+    private var cancelledAt = 0L
+    private var lastCancelLog = 0L
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        if (sbn != null && NavInfo.isNav(sbn)) refresh()
+        if (sbn == null || !NavInfo.isNav(sbn)) return
+        if (NavInfo.homeVisible && sbn.isOngoing && Prefs(this).hideNavNotif) {
+            // Daten erst aus dieser Meldung lesen, dann versuchen, sie auszublenden
+            try {
+                parse(sbn)?.let { NavInfo.set(it) }
+            } catch (e: Exception) {
+            }
+            cancelledAt = System.currentTimeMillis()
+            try {
+                cancelNotification(sbn.key)
+            } catch (e: Exception) {
+                logCancel("Ausblenden fehlgeschlagen: " + e.javaClass.simpleName)
+            }
+            return
+        }
+        refresh()
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
-        if (sbn != null && NavInfo.isNav(sbn)) refresh()
+        if (sbn == null || !NavInfo.isNav(sbn)) return
+        // Selbst ausgeblendet: Hinweis in der Karte nicht löschen
+        if (System.currentTimeMillis() - cancelledAt < 2500L && NavInfo.homeVisible && Prefs(this).hideNavNotif) {
+            logCancel("Navi-Hinweis ausgeblendet")
+            return
+        }
+        refresh()
+    }
+
+    private fun logCancel(msg: String) {
+        val now = System.currentTimeMillis()
+        if (now - lastCancelLog > 30000L) {
+            lastCancelLog = now
+            Logger.log(this, msg)
+        }
     }
 
     private fun refresh() {
@@ -211,7 +254,17 @@ class MediaListener : NotificationListenerService() {
             )
         }
         if (title.isEmpty() && text.isEmpty()) return null
-        return NavInfo.Info(sbn.packageName, title, text, sub, iconBitmap(n), dist, dur)
+        return NavInfo.Info(sbn.packageName, title, text, sub, iconBitmap(n), dist, dur, stopAction(n))
+    }
+
+    /** Aktion "Navigation beenden" der Benachrichtigung finden */
+    private fun stopAction(n: Notification): android.app.PendingIntent? {
+        val acts = n.actions ?: return null
+        for (a in acts) {
+            val t = a.title?.toString().orEmpty()
+            if (STOP.containsMatchIn(t) && a.actionIntent != null) return a.actionIntent
+        }
+        return null
     }
 
     private fun iconBitmap(n: Notification): Bitmap? {

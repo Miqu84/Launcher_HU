@@ -86,19 +86,19 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
 
     // ------------------------------------------------------------ Oberfläche
 
-    private val title = ctx.label("", 20f, Color.WHITE, true).apply {
+    private val title = ctx.label("", 24f, Color.WHITE, true).apply {
         maxLines = 2
         ellipsize = android.text.TextUtils.TruncateAt.END
     }
-    private val text = ctx.label("", 14f, Colors.ON_TILE_70).apply {
+    private val text = ctx.label("", 17f, Colors.ON_TILE_70).apply {
         maxLines = 1
         ellipsize = android.text.TextUtils.TruncateAt.END
     }
-    private val sub = ctx.label("", 14f, Colors.ON_TILE_70).apply {
+    private val sub = ctx.label("", 17f, Colors.ON_TILE_70).apply {
         gravity = Gravity.END
         maxLines = 2
     }
-    private val dest: TextView = ctx.label("", 14f, Color.WHITE).apply {
+    private val dest: TextView = ctx.label("", 17f, Color.WHITE).apply {
         gravity = Gravity.END
         maxLines = 1
         compoundDrawablePadding = ctx.dp(6)
@@ -108,6 +108,24 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
     private val icon = ImageView(ctx).apply {
         scaleType = ImageView.ScaleType.FIT_CENTER
         visibility = View.GONE
+    }
+
+    private var stopIntent: android.app.PendingIntent? = null
+
+    /** Beendet die Navigation über die Aktion der Benachrichtigung. */
+    private val stopBtn: TextView = ctx.label("Beenden", 17f, Color.WHITE, true).apply {
+        gravity = Gravity.CENTER
+        background = roundedBg(0xFFC62828.toInt(), ctx.dp(14).toFloat())
+        setPadding(ctx.dp(14), ctx.dp(8), ctx.dp(14), ctx.dp(8))
+        visibility = View.GONE
+        isClickable = true
+        setOnClickListener {
+            try {
+                stopIntent?.send()
+            } catch (e: Exception) {
+                Logger.log(ctx, "Navigation beenden: " + e.javaClass.simpleName)
+            }
+        }
     }
 
     private val bar = LinearLayout(ctx).apply {
@@ -134,6 +152,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
             },
             LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = ctx.dp(12) }
         )
+        addView(stopBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = ctx.dp(12) })
     }
 
     private val gpsHint: TextView = ctx.label("GPS wird gesucht …", 13f, Color.WHITE).apply {
@@ -197,6 +216,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         background = roundedBg(Colors.CARD, ctx.tileRadius())
         clipToOutline = true
         addView(mapView, FrameLayout.LayoutParams(MATCH, MATCH))
+        addView(touch, FrameLayout.LayoutParams(MATCH, MATCH))
         addView(bar, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         addView(
             gpsHint,
@@ -209,7 +229,6 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
                 .apply { setMargins(ctx.dp(12), ctx.dp(12), 0, 0) }
         )
         addView(puck, FrameLayout.LayoutParams(ctx.dp(44), ctx.dp(44), Gravity.TOP or Gravity.START))
-        addView(touch, FrameLayout.LayoutParams(MATCH, MATCH))
     }
 
     // ------------------------------------------------------------ Hinweis aus der Navi-App
@@ -240,6 +259,9 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         } else {
             icon.visibility = View.GONE
         }
+        stopIntent = info.stop
+        stopBtn.text = tr("Beenden")
+        stopBtn.visibility = if (info.stop != null) View.VISIBLE else View.GONE
         bar.visibility = View.VISIBLE
         applyPadding()
     }

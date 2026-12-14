@@ -190,6 +190,14 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
     private val desc = ctx.label("Lade…", 18f, Colors.ON_TILE)
     private val icon = WeatherIcon(ctx)
     private val hours = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+    /** Breite, niedrige Kachel: Vorhersage rechts untereinander */
+    private val side = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
+        visibility = View.GONE
+    }
+    private var lastRows: List<Pair<String, Double>> = emptyList()
+    private var sideRows = 3
     private val credit = ctx.label(WeatherProviders.name(prefs.weatherProvider), 11f, Colors.ON_TILE_70)
         .apply { gravity = Gravity.END }
     private val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -219,6 +227,7 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
         texts.addView(desc)
         top.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
         top.addView(icon, LinearLayout.LayoutParams(ctx.dp(84), ctx.dp(84)))
+        top.addView(side, LinearLayout.LayoutParams(0, MATCH, 1f).apply { leftMargin = ctx.dp(16) })
         addView(top, LinearLayout.LayoutParams(MATCH, 0, 1f))
         addView(hours, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(6) })
         addView(credit, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(4) })
@@ -229,6 +238,10 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
     /** In niedrigen Kacheln nur Temperatur und Symbol, ohne Vorhersage. */
     override fun onResized(w: Int, h: Int) {
         val compact = h < ctx.dp(150)
+        val wide = compact && w >= ctx.dp(220)
+        sideRows = ((h - ctx.dp(12)) / ctx.dp(26)).coerceIn(1, 4)
+        side.visibility = if (wide) View.VISIBLE else View.GONE
+        fillSide()
         val vis = if (compact) View.GONE else View.VISIBLE
         // Mittlere Höhe: Vorhersage ja, Beschreibung ("Regen") nein, sonst wird Text abgeschnitten
         desc.visibility = if (h < ctx.dp(215)) View.GONE else vis
@@ -242,8 +255,10 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
             icon.layoutParams = lp
         }
         // Kompakt: Temperatur und Symbol als Gruppe in der Mitte
-        topRow.gravity = if (compact) Gravity.CENTER else Gravity.CENTER_VERTICAL
-        textBox.layoutParams = if (compact) {
+        topRow.gravity = if (wide) Gravity.CENTER_VERTICAL else if (compact) Gravity.CENTER else Gravity.CENTER_VERTICAL
+        textBox.layoutParams = if (wide) {
+            LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = ctx.dp(6) }
+        } else if (compact) {
             LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = ctx.dp(14) }
         } else {
             LinearLayout.LayoutParams(0, WRAP, 1f)
@@ -469,7 +484,22 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
 
     // ------------------------------------------------------------ Anzeige
 
+    private fun fillSide() {
+        side.removeAllViews()
+        for ((time, t) in lastRows.take(sideRows)) {
+            val line = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(ctx.label(time, 14f, Colors.ON_TILE_70), LinearLayout.LayoutParams(0, WRAP, 1f))
+                addView(ctx.label("${t.roundToInt()}°", 17f, Colors.ON_TILE, true))
+            }
+            side.addView(line, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(2); bottomMargin = ctx.dp(2) })
+        }
+    }
+
     private fun show(r: Result) {
+        lastRows = r.rows
+        fillSide()
         temp.text = "${r.temp.roundToInt()}°"
         desc.text = tr(describe(r.wx))
         icon.night = r.night

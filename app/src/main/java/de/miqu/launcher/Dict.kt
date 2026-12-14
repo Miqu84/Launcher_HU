@@ -815,5 +815,10 @@ object Dict {
         e("Transparenz", "Transparency", "Transparencia")
         e("Gilt für alle Kacheln außer der Karte (höchstens 50 %)", "Applies to all tiles except the map (50 % at most)", "Vale para todos los mosaicos salvo el mapa (máximo 50 %)")
         e("Große Kachel links, rechts zwei kleine, eine breite und eine flache", "Big tile on the left, two small, one wide and one flat on the right", "Mosaico grande a la izquierda, a la derecha dos pequeños, uno ancho y uno plano")
+        e("Beenden", "End", "Terminar")
+        e("Maps-Hinweis auf dem Startbildschirm ausblenden (Test)", "Hide Maps notice on the home screen (test)", "Ocultar el aviso de Maps en la pantalla de inicio (prueba)")
+        e("Versucht, die grüne Navi-Meldung zu verbergen, solange der Launcher vorne ist", "Tries to hide the green navigation notice while the launcher is in front", "Intenta ocultar el aviso verde de navegación mientras el launcher está delante")
+        e("Android erlaubt es Apps nicht immer, laufende Navi-Meldungen zu entfernen. Wenn die Meldung bleibt, geht es auf diesem Gerät nicht.", "Android does not always let apps remove ongoing navigation notices. If the notice stays, it does not work on this device.", "Android no siempre permite quitar avisos de navegación en curso. Si el aviso sigue, no funciona en este dispositivo.")
+        e("Mittel-groß", "Medium-large", "Mediano-grande")
     }
 }

@@ -244,7 +244,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         section("Startbildschirm")
         val mode = a.prefs.layoutMode.coerceIn(0, Layouts.COUNT - 1)
         row("Anordnung ändern", Layouts.names[mode]) { a.chooseLayout() }
-        val dockNames = mapOf(48 to "Klein", 64 to "Mittel", 80 to "Groß", 96 to "Sehr groß")
+        val dockNames = mapOf(48 to "Klein", 64 to "Mittel", 72 to "Mittel-groß", 80 to "Groß", 96 to "Sehr groß")
         row("Dock-Symbolgröße", dockNames[a.prefs.dockIcon] ?: "Mittel") { a.chooseDockSize() }
         row("Kachel-Transparenz", "${a.prefs.tileTransp} %") { a.chooseTileTransp() }
         row("Dock-Transparenz", "${a.prefs.dockOpacity} %") { a.chooseDockOpacity() }
@@ -599,6 +599,11 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         row("Benachrichtigungszugriff", if (notif) "Aktiv" else "Nicht aktiv, tippen zum Einschalten", notif) {
             a.openSafely(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
+        switchRow("Maps-Hinweis auf dem Startbildschirm ausblenden (Test)", "Versucht, die grüne Navi-Meldung zu verbergen, solange der Launcher vorne ist", a.prefs.hideNavNotif) {
+            a.prefs.hideNavNotif = it
+            refresh()
+        }
+        note("Android erlaubt es Apps nicht immer, laufende Navi-Meldungen zu entfernen. Wenn die Meldung bleibt, geht es auf diesem Gerät nicht.")
         note("Unten in der Karte erscheint der nächste Hinweis aus Google Maps und anderen Navi-Apps (Waze liefert keine). Dafür muss der Benachrichtigungszugriff aktiv sein. Tippen auf die Karte öffnet die Navi-App.")
     }
 

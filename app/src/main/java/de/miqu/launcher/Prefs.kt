@@ -14,6 +14,11 @@ class Prefs(ctx: Context) {
         sp.edit().putString("slot_$i", type.id).apply()
     }
 
+    /** Maps-Hinweis ausblenden, solange der Startbildschirm vorne ist (Versuch, das System kann es verweigern) */
+    var hideNavNotif: Boolean
+        get() = sp.getBoolean("hide_nav_notif", false)
+        set(v) { sp.edit().putBoolean("hide_nav_notif", v).apply() }
+
     var navPackage: String?
         get() = sp.getString("nav_pkg", null)
         set(v) {

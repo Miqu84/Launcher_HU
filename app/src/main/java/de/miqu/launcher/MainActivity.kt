@@ -105,8 +105,30 @@ class MainActivity : Activity() {
         handler.postDelayed(themeTicker, 60000L)
     }
 
+    override fun onPause() {
+        NavInfo.homeVisible = false
+        super.onPause()
+    }
+
+    private var edgeSwipe = false
+
+    /** Im Vollbild gehört ein Wisch vom oberen Rand dem System (Statusleiste), nicht den Kacheln. */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (prefs.fullscreen) {
+            if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) edgeSwipe = ev.rawY < dp(32)
+            if (edgeSwipe) {
+                if (ev.actionMasked == android.view.MotionEvent.ACTION_UP ||
+                    ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL
+                ) edgeSwipe = false
+                return true
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun onResume() {
         super.onResume()
+        NavInfo.homeVisible = true
         checkTheme()
         Dimmer.apply(this)
         applyFullscreen()
@@ -983,7 +1005,7 @@ class MainActivity : Activity() {
 
     /** Dock-Symbolgröße wählen, mit Vorschau der echten Größe. */
     fun chooseDockSize() {
-        val sizes = listOf(48 to "Klein", 64 to "Mittel", 80 to "Groß", 96 to "Sehr groß")
+        val sizes = listOf(48 to "Klein", 64 to "Mittel", 72 to "Mittel-groß", 80 to "Groß", 96 to "Sehr groß")
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         var dialog: Dialog? = null

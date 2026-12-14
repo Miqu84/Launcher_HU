@@ -351,6 +351,9 @@ class MediaTile(ctx: Context) : Tile(ctx) {
     // Das Bild wird immer ganz gezeigt; dahinter ein unscharfes, füllendes Abbild
     private val art = ImageView(ctx).apply {
         scaleType = ImageView.ScaleType.FIT_CENTER
+        // Etwas Rand, damit das Bild nie an die Kachelkante stößt oder darüber hinausragt
+        setPadding(ctx.dp(10), ctx.dp(10), ctx.dp(10), ctx.dp(10))
+        adjustViewBounds = false
     }
     private val artBack = ImageView(ctx).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -418,7 +421,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
                 View(ctx).apply {
                     background = android.graphics.drawable.GradientDrawable(
                         android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
-                        intArrayOf(0xCC000000.toInt(), 0x00000000)
+                        intArrayOf(0x80000000.toInt(), 0x00000000)
                     )
                 },
                 FrameLayout.LayoutParams(MATCH, MATCH)
@@ -439,7 +442,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             // Leiste und Tasten fast durchsichtig, damit sie zum Kachelhintergrund passen
-            setBackgroundColor(0x33000000)
+            setBackgroundColor(0x1A000000)
             setPadding(ctx.dp(14), ctx.dp(8), ctx.dp(8), ctx.dp(8))
             addView(play)
             addView(prev)
@@ -489,8 +492,8 @@ class MediaTile(ctx: Context) : Tile(ctx) {
                 else -> LinearLayout.LayoutParams(ctx.dp(38), ctx.dp(38)).apply { marginEnd = ctx.dp(4) }
             }
             // Runde Tasten rechts, breite Pillen unten
-            b.background = roundedBg(0x14FFFFFF, ctx.dp(if (m == 0) 20 else 30).toFloat())
-            if (m == 1) b.background = roundedBg(0x26FFFFFF, btnSize / 2f)
+            b.background = roundedBg(0x0AFFFFFF, ctx.dp(if (m == 0) 20 else 30).toFloat())
+            if (m == 1) b.background = roundedBg(0x14FFFFFF, btnSize / 2f)
         }
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (m == 2) 16f else 20f) * UiScale.f)
         artist.setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (m == 2) 12f else 15f) * UiScale.f)
@@ -500,7 +503,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         ImageButton(ctx).apply {
             setImageResource(res)
             setColorFilter(Color.WHITE)
-            background = roundedBg(0x14FFFFFF, ctx.dp(20).toFloat())
+            background = roundedBg(0x0AFFFFFF, ctx.dp(20).toFloat())
             setOnClickListener { onClick() }
             // Gleich breite Tasten, damit sie auch in schmalen Kacheln nicht abgeschnitten werden
             layoutParams = LinearLayout.LayoutParams(0, ctx.dp(40), 1f).apply {
