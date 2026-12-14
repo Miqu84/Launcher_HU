@@ -754,7 +754,7 @@ class MainActivity : Activity() {
         iv.scaleType = ImageView.ScaleType.FIT_CENTER
         iv.setImageBitmap(glyphMask(icon))
         iv.setColorFilter(Colors.TEXT, android.graphics.PorterDuff.Mode.SRC_IN)
-        val inner = (size * 0.78f).toInt()
+        val inner = (size * 0.56f).toInt()
         box.addView(iv, FrameLayout.LayoutParams(inner, inner, Gravity.CENTER))
         return box
     }
@@ -797,8 +797,26 @@ class MainActivity : Activity() {
                 }
             }
         }
-        val out = android.graphics.Bitmap.createBitmap(w, w, android.graphics.Bitmap.Config.ARGB_8888)
-        out.setPixels(px, 0, w, 0, 0, w, w)
+        // Auf das tatsächliche Zeichen zuschneiden, damit alle Symbole gleich groß wirken
+        var x0 = w; var y0 = w; var x1 = -1; var y1 = -1
+        for (i in 0 until w) for (j in 0 until w) {
+            if (Color.alpha(px[i * w + j]) > 60) {
+                if (j < x0) x0 = j
+                if (j > x1) x1 = j
+                if (i < y0) y0 = i
+                if (i > y1) y1 = i
+            }
+        }
+        if (x1 < 0) {
+            val empty = android.graphics.Bitmap.createBitmap(w, w, android.graphics.Bitmap.Config.ARGB_8888)
+            empty.setPixels(px, 0, w, 0, 0, w, w)
+            return empty
+        }
+        val bw = x1 - x0 + 1
+        val bh = y1 - y0 + 1
+        val side = maxOf(bw, bh)
+        val out = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888)
+        out.setPixels(px, y0 * w + x0, w, (side - bw) / 2, (side - bh) / 2, bw, bh)
         return out
     }
 
