@@ -9,6 +9,7 @@ import android.graphics.drawable.StateListDrawable
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
@@ -252,8 +253,26 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0, private val 
     }
 
     private fun pageHome() {
-        section("Startbildschirm")
         val mode = a.prefs.layoutMode.coerceIn(0, Layouts.COUNT - 1)
+        // Hinweis ganz oben: kleine Vorschau der Anordnung mit Finger auf einer Kachel
+        val hint = cardBox()
+        hint.isClickable = false
+        val slots = Layouts.slots(mode)
+        val demo = FrameLayout(a)
+        demo.addView(LayoutPreview(a, mode, slots.getOrElse(1) { slots.first() }), FrameLayout.LayoutParams(a.dp(120), a.dp(70)))
+        demo.addView(
+            a.label("\uD83D\uDC46", 30f),
+            FrameLayout.LayoutParams(WRAP, WRAP, Gravity.END or Gravity.BOTTOM).apply {
+                rightMargin = a.dp(6); bottomMargin = a.dp(-10)
+            }
+        )
+        hint.addView(demo, LinearLayout.LayoutParams(a.dp(120), a.dp(70)).apply { rightMargin = a.dp(20) })
+        hint.addView(
+            texts(tr("Kachel tauschen"), tr("Lange auf eine Kachel tippen, um sie zu tauschen oder neu zu belegen.")),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        addCard(hint)
+        section("Startbildschirm")
         row("Anordnung ändern", Layouts.names[mode]) { a.chooseLayout() }
         val dockNames = mapOf(48 to "Klein", 64 to "Mittel", 72 to "Mittel-groß", 80 to "Groß", 96 to "Sehr groß")
         row("Dock-Symbolgröße", dockNames[a.prefs.dockIcon] ?: "Mittel") { a.chooseDockSize() }
@@ -267,7 +286,6 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0, private val 
                 refresh()
             }
         }
-        note("Tipp: Lange auf eine Kachel tippen, um sie zu tauschen.")
         pageLook()
     }
 

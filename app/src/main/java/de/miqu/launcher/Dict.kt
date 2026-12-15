@@ -829,5 +829,7 @@ object Dict {
         e("Digital (nur Zahl)", "Digital (number only)", "Digital (solo número)")
         e("Mit Nadel (Rundskala)", "With needle (round dial)", "Con aguja (escala redonda)")
         e("Die Skala passt sich der Höchstgeschwindigkeit an. Tippen auf die Geschwindigkeits-Kachel öffnet diese Seite. Automatisch zeigt in breiten oder flachen Kacheln nur die Zahl.", "The scale adapts to the top speed. Tapping the speed tile opens this page. Automatic shows only the number in wide or flat tiles.", "La escala se adapta a la velocidad máxima. Tocar el mosaico de velocidad abre esta página. Automático muestra solo el número en mosaicos anchos o planos.")
+        e("Kachel tauschen", "Swap a tile", "Cambiar mosaico")
+        e("Lange auf eine Kachel tippen, um sie zu tauschen oder neu zu belegen.", "Long-press a tile to swap it or assign something else.", "Mantén pulsado un mosaico para cambiarlo o asignarle otra cosa.")
     }
 }
