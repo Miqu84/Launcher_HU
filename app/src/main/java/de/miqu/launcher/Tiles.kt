@@ -381,15 +381,27 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         isHorizontalFadingEdgeEnabled = true
         isSelected = true
     }
-    /** Weicher Übergang vom Bild zum Tastenbereich rechts */
-    private val edgeFade = View(ctx).apply {
-        background = android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(0x0018222B, 0xFF18222B.toInt())
-        )
-        // Bei durchsichtigen Kacheln entsprechend schwächer
-        alpha = 1f - Prefs(ctx).tileTransp / 100f
+    /** Dezenter Fortschrittsbalken mit Restzeit unter dem Interpreten */
+    private val progress = ProgressLine(ctx)
+    private val remain = ctx.label("", 12f, 0xB3FFFFFF.toInt())
+    private val progressRow = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
         visibility = View.GONE
+        addView(progress, LinearLayout.LayoutParams(0, ctx.dp(14), 1f))
+        addView(remain, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dp(10) })
+    }
+    private lateinit var textsBox: LinearLayout
+    /** Leistenfarbe: helle Tönung der Hauptfarbe des Covers, ohne Cover neutral hell */
+    private var barTint = 0x2EFFFFFF
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val ticker = object : Runnable {
+        override fun run() {
+            updateProgress()
+            if (controller?.playbackState?.state == PlaybackState.STATE_PLAYING) {
+                handler.postDelayed(this, 1000)
+            }
+        }
     }
     private lateinit var imageBox: FrameLayout
     private lateinit var barBox: LinearLayout
@@ -418,12 +430,11 @@ class MediaTile(ctx: Context) : Tile(ctx) {
     private val sessionsChanged =
         MediaSessionManager.OnActiveSessionsChangedListener { list -> pick(list) }
 
-    private val root = LinearLayout(ctx).apply {
-        orientation = LinearLayout.VERTICAL
+    private val root = FrameLayout(ctx).apply {
         background = roundedBg(0xFF18222B.toInt(), ctx.tileRadius()).tileFade(ctx)
         clipToOutline = true
 
-        // Oben: Bild mit Titel; unten: eigene Leiste für die Tasten
+        // Bild mit Titel füllt die Kachel; die Tastenleiste liegt halbtransparent davor
         val image = FrameLayout(ctx).apply {
             addView(artBack, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(art, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -436,31 +447,29 @@ class MediaTile(ctx: Context) : Tile(ctx) {
                 },
                 FrameLayout.LayoutParams(MATCH, MATCH)
             )
-            addView(edgeFade, FrameLayout.LayoutParams(ctx.dp(72), MATCH, Gravity.END))
             val texts = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.BOTTOM
                 setPadding(ctx.dp(20), ctx.dp(12), ctx.dp(20), ctx.dp(10))
                 addView(title)
                 addView(artist)
+                addView(progressRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(4) })
             }
+            textsBox = texts
             addView(texts, FrameLayout.LayoutParams(MATCH, MATCH))
         }
         imageBox = image
-        addView(image, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        addView(image, FrameLayout.LayoutParams(MATCH, MATCH))
 
         val bar = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            // Leiste und Tasten fast durchsichtig, damit sie zum Kachelhintergrund passen
-            setBackgroundColor(0x1A000000)
-            setPadding(ctx.dp(14), ctx.dp(8), ctx.dp(8), ctx.dp(8))
             addView(play)
             addView(prev)
             addView(next)
         }
         barBox = bar
-        addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
+        addView(bar, FrameLayout.LayoutParams(MATCH, ctx.dp(56), Gravity.BOTTOM))
     }
 
     override val view: View = root
@@ -482,21 +491,29 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         sideSize = btnSize
         mode = m
         compact = m == 2
-        root.orientation = if (m == 0) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-        imageBox.layoutParams =
-            if (m == 0) LinearLayout.LayoutParams(MATCH, 0, 1f) else LinearLayout.LayoutParams(0, MATCH, 1f)
-        edgeFade.visibility = if (m == 0) View.GONE else View.VISIBLE
-        // Seitlich geht das Bild weich in den Tastenbereich über, unten bleibt die Leiste leicht abgesetzt
-        barBox.setBackgroundColor(if (m == 0) 0x1A000000 else 0)
+        val barH = ctx.dp(56)
+        // Unten: Leiste unter dem Bild; seitlich: Leiste rechts vor dem Bild
+        imageBox.layoutParams = FrameLayout.LayoutParams(MATCH, MATCH).apply {
+            if (m == 0) bottomMargin = barH
+        }
+        barBox.setBackgroundColor(barTint)
         barBox.orientation = if (m == 1) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         barBox.gravity = Gravity.CENTER
         barBox.layoutParams =
-            if (m == 0) LinearLayout.LayoutParams(MATCH, WRAP) else LinearLayout.LayoutParams(WRAP, MATCH)
+            if (m == 0) FrameLayout.LayoutParams(MATCH, barH, Gravity.BOTTOM)
+            else FrameLayout.LayoutParams(WRAP, MATCH, Gravity.END)
         when (m) {
             0 -> barBox.setPadding(ctx.dp(14), ctx.dp(8), ctx.dp(8), ctx.dp(8))
             1 -> barBox.setPadding(ctx.dp(12), ctx.dp(8), ctx.dp(12), ctx.dp(8))
             else -> barBox.setPadding(ctx.dp(4), ctx.dp(4), ctx.dp(4), ctx.dp(4))
         }
+        // Texte nicht unter die seitliche Leiste laufen lassen
+        val endPad = when (m) {
+            0 -> ctx.dp(20)
+            1 -> btnSize + ctx.dp(24) + ctx.dp(16)
+            else -> ctx.dp(3 * 42 + 8) + ctx.dp(12)
+        }
+        textsBox.setPadding(ctx.dp(20), ctx.dp(12), endPad, ctx.dp(10))
         for (b in listOf(play, prev, next)) {
             b.layoutParams = when (m) {
                 0 -> LinearLayout.LayoutParams(0, ctx.dp(40), 1f).apply { marginEnd = ctx.dp(6) }
@@ -506,8 +523,8 @@ class MediaTile(ctx: Context) : Tile(ctx) {
                 else -> LinearLayout.LayoutParams(ctx.dp(38), ctx.dp(38)).apply { marginEnd = ctx.dp(4) }
             }
             // Runde Tasten rechts, breite Pillen unten
-            b.background = roundedBg(0x0AFFFFFF, ctx.dp(if (m == 0) 20 else 30).toFloat())
-            if (m == 1) b.background = roundedBg(0x14FFFFFF, btnSize / 2f)
+            b.background = roundedBg(0x26FFFFFF, ctx.dp(if (m == 0) 20 else 30).toFloat())
+            if (m == 1) b.background = roundedBg(0x2EFFFFFF, btnSize / 2f)
         }
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (m == 2) 16f else 20f) * UiScale.f)
         artist.setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (m == 2) 12f else 15f) * UiScale.f)
@@ -517,7 +534,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         ImageButton(ctx).apply {
             setImageResource(res)
             setColorFilter(Color.WHITE)
-            background = roundedBg(0x0AFFFFFF, ctx.dp(20).toFloat())
+            background = roundedBg(0x26FFFFFF, ctx.dp(20).toFloat())
             setOnClickListener { onClick() }
             // Gleich breite Tasten, damit sie auch in schmalen Kacheln nicht abgeschnitten werden
             layoutParams = LinearLayout.LayoutParams(0, ctx.dp(40), 1f).apply {
@@ -567,6 +584,8 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             art.setImageDrawable(null)
             artBack.setImageDrawable(null)
             play.setImageResource(android.R.drawable.ic_media_play)
+            setBarTint(null)
+            progressRow.visibility = View.GONE
             return
         }
         title.text = md.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "–"
@@ -577,10 +596,55 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         art.setImageBitmap(bmp)
         artBack.setImageBitmap(bmp)
+        setBarTint(bmp)
         val playing = c.playbackState?.state == PlaybackState.STATE_PLAYING
         play.setImageResource(
             if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
         )
+        updateProgress()
+        handler.removeCallbacks(ticker)
+        if (playing) handler.postDelayed(ticker, 1000)
+    }
+
+    /** Leiste aus der Hauptfarbe des Covers: heller, halbdurchsichtig, passend zum Bild dahinter */
+    private fun setBarTint(bmp: android.graphics.Bitmap?) {
+        barTint = if (bmp == null || bmp.isRecycled) {
+            0x2EFFFFFF
+        } else {
+            try {
+                val px = android.graphics.Bitmap.createScaledBitmap(bmp, 1, 1, true).getPixel(0, 0)
+                fun lift(v: Int) = v + ((255 - v) * 0.3f).toInt()
+                Color.argb(0x70, lift(Color.red(px)), lift(Color.green(px)), lift(Color.blue(px)))
+            } catch (e: Exception) {
+                0x2EFFFFFF
+            }
+        }
+        barBox.setBackgroundColor(barTint)
+    }
+
+    /** Fortschritt und Restzeit; ohne bekannte Länge (Livestream) bleibt die Zeile weg */
+    private fun updateProgress() {
+        val c = controller
+        val dur = c?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        val st = c?.playbackState
+        if (c == null || st == null || dur <= 0L || st.position < 0L) {
+            progressRow.visibility = View.GONE
+            return
+        }
+        var pos = st.position
+        if (st.state == PlaybackState.STATE_PLAYING) {
+            val dt = android.os.SystemClock.elapsedRealtime() - st.lastPositionUpdateTime
+            pos += (dt * st.playbackSpeed).toLong()
+        }
+        pos = pos.coerceIn(0L, dur)
+        progress.frac = pos.toFloat() / dur
+        val left = (dur - pos) / 1000
+        remain.text = if (left >= 3600) {
+            "-%d:%02d:%02d".format(left / 3600, left / 60 % 60, left % 60)
+        } else {
+            "-%d:%02d".format(left / 60, left % 60)
+        }
+        progressRow.visibility = View.VISIBLE
     }
 
     override fun onStart() {
@@ -606,7 +670,27 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         } catch (e: Exception) {
             // ignorieren
         }
+        handler.removeCallbacks(ticker)
         controller?.unregisterCallback(callback)
         controller = null
+    }
+}
+
+/** Dünner Fortschrittsstrich mit abgerundeten Enden */
+private class ProgressLine(ctx: Context) : View(ctx) {
+    var frac = 0f
+        set(v) { field = v.coerceIn(0f, 1f); invalidate() }
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val rect = android.graphics.RectF()
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        val h = 3f * resources.displayMetrics.density
+        val top = (height - h) / 2f
+        paint.color = 0x40FFFFFF
+        rect.set(0f, top, width.toFloat(), top + h)
+        canvas.drawRoundRect(rect, h / 2, h / 2, paint)
+        paint.color = 0xD9FFFFFF.toInt()
+        rect.set(0f, top, width * frac, top + h)
+        canvas.drawRoundRect(rect, h / 2, h / 2, paint)
     }
 }
