@@ -87,9 +87,9 @@ object Dict {
         e("App-Info öffnen (eingeschränkte Einstellungen)",
           "Open app info (restricted settings)",
           "Abrir info de la app (ajustes restringidos)")
-        e("Schalte „MiQu Launcher“ in der Liste ein. Ist der Schalter grau, wähle in der App-Info über die drei Punkte „Eingeschränkte Einstellungen zulassen“. Der Dienst liest nur, welche App in welchem Fenster läuft, und verschiebt das Navi-Fenster.",
-          "Switch on “MiQu Launcher” in the list. If the switch is greyed out, open the app info, tap the three dots and choose “Allow restricted settings”. The service only reads which app is in which window and moves the navigation window.",
-          "Activa «MiQu Launcher» en la lista. Si el interruptor está en gris, abre la info de la app, toca los tres puntos y elige «Permitir ajustes restringidos». El servicio solo lee qué app está en qué ventana y mueve la ventana de navegación.")
+        e("Schalte „MiQu Car Launcher“ in der Liste ein. Ist der Schalter grau, wähle in der App-Info über die drei Punkte „Eingeschränkte Einstellungen zulassen“. Der Dienst liest nur, welche App in welchem Fenster läuft, und verschiebt das Navi-Fenster.",
+          "Switch on “MiQu Car Launcher” in the list. If the switch is greyed out, open the app info, tap the three dots and choose “Allow restricted settings”. The service only reads which app is in which window and moves the navigation window.",
+          "Activa «MiQu Car Launcher» en la lista. Si el interruptor está en gris, abre la info de la app, toca los tres puntos y elige «Permitir ajustes restringidos». El servicio solo lee qué app está en qué ventana y mueve la ventana de navegación.")
         e("Entwickleroptionen nicht direkt erreichbar. Hier mehrmals auf die Build-Nummer tippen.",
           "Developer options are not directly reachable. Tap the build number here several times.",
           "No se puede acceder directamente a las opciones de desarrollador. Toca varias veces el número de compilación aquí.")
@@ -339,9 +339,9 @@ object Dict {
         e("In wenigen Schritten richtest du alle Rechte und Hilfen ein. Alles geht ohne Root. Jeden Schritt kannst du überspringen und später unter Einstellungen > Einrichtung nachholen.",
           "In a few steps you set up all permissions and helpers. Everything works without root. You can skip any step and catch up later under Settings > Setup.",
           "En pocos pasos configuras todos los permisos y ayudas. Todo funciona sin root. Puedes omitir cualquier paso y completarlo luego en Ajustes > Configuración.")
-        e("Damit die Home-Taste den MiQu Launcher öffnet, wähle ihn als Startbildschirm und dann „Immer“.",
-          "So the Home button opens MiQu Launcher, choose it as the home screen and then “Always”.",
-          "Para que el botón Inicio abra MiQu Launcher, elígelo como pantalla de inicio y luego «Siempre».")
+        e("Damit die Home-Taste den MiQu Car Launcher öffnet, wähle ihn als Startbildschirm und dann „Immer“.",
+          "So the Home button opens MiQu Car Launcher, choose it as the home screen and then “Always”.",
+          "Para que el botón Inicio abra MiQu Car Launcher, elígelo como pantalla de inicio y luego «Siempre».")
         e("Startbildschirm wählen",
           "Choose home screen",
           "Elegir pantalla de inicio")
@@ -357,18 +357,18 @@ object Dict {
         e("Benachrichtigungszugriff",
           "Notification access",
           "Acceso a notificaciones")
-        e("Damit die Musik-Kachel Titel, Cover und Tasten zeigt und die Karte den nächsten Navi-Hinweis einblendet. Schalte „MiQu Launcher“ ein. Ist der Schalter grau: In der App-Info oben rechts die drei Punkte öffnen, „Eingeschränkte Einstellungen zulassen“ wählen und dann zurückgehen.",
-          "So the music tile shows title, cover and buttons of the running music app. Switch on “MiQu Launcher”. If the switch is greyed out: in the app info open the three dots at the top right, choose “Allow restricted settings” and go back.",
-          "Para que el mosaico de música muestre título, carátula y botones de la app de música. Activa «MiQu Launcher». Si el interruptor está en gris: en la info de la app abre los tres puntos arriba a la derecha, elige «Permitir ajustes restringidos» y vuelve.")
+        e("Damit die Musik-Kachel Titel, Cover und Tasten zeigt und die Karte den nächsten Navi-Hinweis einblendet. Schalte „MiQu Car Launcher“ ein. Ist der Schalter grau: In der App-Info oben rechts die drei Punkte öffnen, „Eingeschränkte Einstellungen zulassen“ wählen und dann zurückgehen.",
+          "So the music tile shows title, cover and buttons of the running music app. Switch on “MiQu Car Launcher”. If the switch is greyed out: in the app info open the three dots at the top right, choose “Allow restricted settings” and go back.",
+          "Para que el mosaico de música muestre título, carátula y botones de la app de música. Activa «MiQu Car Launcher». Si el interruptor está en gris: en la info de la app abre los tres puntos arriba a la derecha, elige «Permitir ajustes restringidos» y vuelve.")
         e("Benachrichtigungszugriff öffnen",
           "Open notification access",
           "Abrir acceso a notificaciones")
         e("App-Info öffnen (Eingeschränkte Einstellungen)",
           "Open app info (restricted settings)",
           "Abrir info de la app (ajustes restringidos)")
-        e("Damit der Launcher das Navi-Fenster auf die Navi-Kachel schieben kann. Der Dienst liest nur, welche App in welchem Fenster läuft. Schalte „MiQu Launcher“ ein. Ist der Schalter grau, hilft wieder „Eingeschränkte Einstellungen zulassen“ in der App-Info.",
-          "So the launcher can move the navigation window onto the navigation tile. The service only reads which app is in which window. Switch on “MiQu Launcher”. If the switch is greyed out, “Allow restricted settings” in the app info helps again.",
-          "Para que el launcher pueda mover la ventana de navegación al mosaico de navegación. El servicio solo lee qué app está en qué ventana. Activa «MiQu Launcher». Si el interruptor está en gris, vuelve a ayudar «Permitir ajustes restringidos» en la info de la app.")
+        e("Damit der Launcher das Navi-Fenster auf die Navi-Kachel schieben kann. Der Dienst liest nur, welche App in welchem Fenster läuft. Schalte „MiQu Car Launcher“ ein. Ist der Schalter grau, hilft wieder „Eingeschränkte Einstellungen zulassen“ in der App-Info.",
+          "So the launcher can move the navigation window onto the navigation tile. The service only reads which app is in which window. Switch on “MiQu Car Launcher”. If the switch is greyed out, “Allow restricted settings” in the app info helps again.",
+          "Para que el launcher pueda mover la ventana de navegación al mosaico de navegación. El servicio solo lee qué app está en qué ventana. Activa «MiQu Car Launcher». Si el interruptor está en gris, vuelve a ayudar «Permitir ajustes restringidos» en la info de la app.")
         e("Bedienungshilfe öffnen",
           "Open accessibility",
           "Abrir accesibilidad")

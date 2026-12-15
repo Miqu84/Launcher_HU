@@ -1084,7 +1084,7 @@ class MainActivity : Activity() {
         val dm = resources.displayMetrics
         val navPkg = prefs.navPackage ?: NavApps.default(this)
         val sb = StringBuilder()
-        sb.append("MiQu Launcher $version, Protokoll\n")
+        sb.append("MiQu Car Launcher $version, Protokoll\n")
         sb.append("Gerät: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})\n")
         sb.append("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.DISPLAY}\n")
         sb.append("Anzeige: ${dm.widthPixels}x${dm.heightPixels}, ${dm.densityDpi} dpi\n")
@@ -1103,7 +1103,7 @@ class MainActivity : Activity() {
 
     fun copyLog() {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("MiQu Launcher Protokoll", buildReport()))
+        cm.setPrimaryClip(ClipData.newPlainText("MiQu Car Launcher Protokoll", buildReport()))
         Toast.makeText(this, tr("Protokoll kopiert"), Toast.LENGTH_SHORT).show()
     }
 
@@ -1117,7 +1117,7 @@ class MainActivity : Activity() {
             val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
             val send = Intent(Intent.ACTION_SEND)
             send.type = "text/plain"
-            send.putExtra(Intent.EXTRA_SUBJECT, "MiQu Launcher Protokoll")
+            send.putExtra(Intent.EXTRA_SUBJECT, "MiQu Car Launcher Protokoll")
             send.putExtra(Intent.EXTRA_STREAM, uri)
             send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             startActivity(Intent.createChooser(send, "Protokoll teilen"))

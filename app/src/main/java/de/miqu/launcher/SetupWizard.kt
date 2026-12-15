@@ -38,7 +38,7 @@ class SetupWizard(private val a: MainActivity) {
         Step(
             "Standard-Startbildschirm",
             {
-                "Damit die Home-Taste den MiQu Launcher öffnet, wähle ihn als " +
+                "Damit die Home-Taste den MiQu Car Launcher öffnet, wähle ihn als " +
                     "Startbildschirm und dann „Immer“."
             },
             { Status.isDefaultLauncher(a) },
@@ -65,7 +65,7 @@ class SetupWizard(private val a: MainActivity) {
             "Benachrichtigungszugriff",
             {
                 "Damit die Musik-Kachel Titel, Cover und Tasten zeigt und die Karte den nächsten Navi-Hinweis einblendet. " +
-                    "Schalte „MiQu Launcher“ ein. Ist der Schalter grau: In der App-Info oben " +
+                    "Schalte „MiQu Car Launcher“ ein. Ist der Schalter grau: In der App-Info oben " +
                     "rechts die drei Punkte öffnen, „Eingeschränkte Einstellungen zulassen“ " +
                     "wählen und dann zurückgehen."
             },

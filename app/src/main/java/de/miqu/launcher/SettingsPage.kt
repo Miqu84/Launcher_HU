@@ -661,7 +661,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0, private val 
         } catch (e: Exception) {
             "?"
         }
-        note("MiQu Launcher $version")
+        note("MiQu Car Launcher $version")
         section("Unterstützen")
         val box = cardBox()
         box.setOnClickListener { a.openSafely(Intent(Intent.ACTION_VIEW, Uri.parse(Donate.PAYPAL_URL))) }
