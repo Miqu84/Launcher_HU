@@ -832,5 +832,7 @@ object Dict {
         e("Kachel tauschen", "Swap a tile", "Cambiar mosaico")
         e("Lange auf eine Kachel tippen, um sie zu tauschen oder neu zu belegen.", "Long-press a tile to swap it or assign something else.", "Mantén pulsado un mosaico para cambiarlo o asignarle otra cosa.")
         e("Uhr und Wetter", "Clock and weather", "Reloj y tiempo")
+        e("Maps hat die Navigation nicht beendet. Bitte in Maps beenden.", "Maps did not end the navigation. Please end it in Maps.", "Maps no ha terminado la navegación. Termínala en Maps.")
+        e("Navigation lässt sich von hier nicht beenden. Bitte in Maps beenden.", "Navigation can't be ended from here. Please end it in Maps.", "No se puede terminar la navegación desde aquí. Termínala en Maps.")
     }
 }

@@ -125,9 +125,16 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         setOnClickListener {
             try {
                 stopIntent?.send()
+                Logger.log(ctx, "Navigation beenden: Aktion gesendet")
             } catch (e: Exception) {
                 Logger.log(ctx, "Navigation beenden: " + e.javaClass.simpleName)
+                android.widget.Toast.makeText(
+                    ctx, tr("Navigation lässt sich von hier nicht beenden. Bitte in Maps beenden."),
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
             }
+            // Leiste sofort ausblenden, auch wenn die Meldung kurz weiterläuft
+            MediaListener.instance?.dismissCurrent()
         }
     }
 

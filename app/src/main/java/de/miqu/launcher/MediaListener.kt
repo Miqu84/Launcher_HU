@@ -215,6 +215,20 @@ class MediaListener : NotificationListenerService() {
     }
 
     private var lastUnsnooze = 0L
+    private var dismissedKey: String? = null
+    private var dismissedPost = 0L
+    private var dismissedAt = 0L
+
+    /** Rotes X in der Navi-Kachel: Leiste sofort ausblenden, die Aktion zum Beenden schickt die Kachel. */
+    fun dismissCurrent() {
+        val key = lastPickKey ?: return
+        dismissedKey = key
+        dismissedPost = lastPostTime
+        dismissedAt = System.currentTimeMillis()
+        lastPickKey = null
+        NavInfo.set(null)
+        startPolling()
+    }
 
     /** Von außen anstoßen, z. B. wenn der Startbildschirm nach vorn kommt. */
     fun refreshNow() {
@@ -261,7 +275,27 @@ class MediaListener : NotificationListenerService() {
             snoozedKeys.retainAll(hiddenKeys + all.map { it.key }.toSet())
             val navs = (all + hidden).filter { NavInfo.isNav(it) && it.isOngoing }
             val wanted = Prefs(this).navPackage
-            val pick = navs.firstOrNull { it.packageName == wanted } ?: navs.firstOrNull()
+            var pick = navs.firstOrNull { it.packageName == wanted } ?: navs.firstOrNull()
+            // Mit dem roten X beendet: Leiste bleibt weg, bis die Meldung verschwindet oder neu gesendet wird
+            val dk = dismissedKey
+            if (dk != null) {
+                if (navs.none { it.key == dk }) {
+                    dismissedKey = null
+                } else if (pick != null && pick.key == dk) {
+                    val age = System.currentTimeMillis() - dismissedAt
+                    if (pick.postTime == dismissedPost || age < 6000L) {
+                        pick = null
+                    } else {
+                        // Die Meldung läuft nach dem Beenden weiter: Maps hat die Navigation nicht beendet
+                        dismissedKey = null
+                        Logger.log(this, "Navigation beenden: Maps sendet weiter, Leiste wieder sichtbar")
+                        android.widget.Toast.makeText(
+                            this, tr("Maps hat die Navigation nicht beendet. Bitte in Maps beenden."),
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
             // Unverändert seit dem letzten Lesen (gleiche Meldung, gleicher Zeitstempel): nichts neu auslesen
             if (pick != null && NavInfo.current != null && pick.key == lastPickKey && pick.postTime == lastPostTime) return
             lastPickKey = pick?.key
