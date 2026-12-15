@@ -392,6 +392,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         addView(remain, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dp(10) })
     }
     private lateinit var textsBox: LinearLayout
+    private var showProgress = true
     /** Leistenfarbe: helle Tönung der Hauptfarbe des Covers, ohne Cover neutral hell */
     private var barTint = 0x2EFFFFFF
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -479,6 +480,12 @@ class MediaTile(ctx: Context) : Tile(ctx) {
      * (breite Kachel) und kompakt (sehr niedrige Kachel, Tasten nebeneinander rechts).
      */
     override fun onResized(w: Int, h: Int) {
+        // In kleinen Kacheln nur Titel und Interpret, ohne Fortschrittszeile
+        val wantProgress = h >= ctx.dp(150)
+        if (wantProgress != showProgress) {
+            showProgress = wantProgress
+            updateProgress()
+        }
         // Runde Tasten rechts nur in mittelgroßen, breiten Kacheln, in kleinen Feldern bleiben sie unten
         val btn = minOf(ctx.dp(56), ((h - ctx.dp(16)) / 3f).toInt() - ctx.dp(6))
         val m = when {
@@ -627,7 +634,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         val c = controller
         val dur = c?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
         val st = c?.playbackState
-        if (c == null || st == null || dur <= 0L || st.position < 0L) {
+        if (!showProgress || c == null || st == null || dur <= 0L || st.position < 0L) {
             progressRow.visibility = View.GONE
             return
         }
