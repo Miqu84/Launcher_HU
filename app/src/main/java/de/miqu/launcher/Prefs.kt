@@ -227,10 +227,10 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("dock_opacity", 90)
         set(v) { sp.edit().putInt("dock_opacity", v.coerceIn(0, 100)).apply() }
 
-    /** Transparenz der Kachel-Hintergründe in Prozent (0 bis 50), Karte ausgenommen */
+    /** Transparenz der Kachel-Hintergründe in Prozent (0 bis 100), Karte ausgenommen */
     var tileTransp: Int
-        get() = sp.getInt("tile_transp", 0).coerceIn(0, 50)
-        set(v) { sp.edit().putInt("tile_transp", v.coerceIn(0, 50)).apply() }
+        get() = sp.getInt("tile_transp", 0).coerceIn(0, 100)
+        set(v) { sp.edit().putInt("tile_transp", v.coerceIn(0, 100)).apply() }
 
     /** Symbolgröße im Dock in dp */
     var dockIcon: Int

@@ -381,6 +381,16 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         isHorizontalFadingEdgeEnabled = true
         isSelected = true
     }
+    /** Weicher Übergang vom Bild zum Tastenbereich rechts */
+    private val edgeFade = View(ctx).apply {
+        background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(0x0018222B, 0xFF18222B.toInt())
+        )
+        // Bei durchsichtigen Kacheln entsprechend schwächer
+        alpha = 1f - Prefs(ctx).tileTransp / 100f
+        visibility = View.GONE
+    }
     private lateinit var imageBox: FrameLayout
     private lateinit var barBox: LinearLayout
     private var compact = false
@@ -426,6 +436,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
                 },
                 FrameLayout.LayoutParams(MATCH, MATCH)
             )
+            addView(edgeFade, FrameLayout.LayoutParams(ctx.dp(72), MATCH, Gravity.END))
             val texts = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.BOTTOM
@@ -474,6 +485,9 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         root.orientation = if (m == 0) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         imageBox.layoutParams =
             if (m == 0) LinearLayout.LayoutParams(MATCH, 0, 1f) else LinearLayout.LayoutParams(0, MATCH, 1f)
+        edgeFade.visibility = if (m == 0) View.GONE else View.VISIBLE
+        // Seitlich geht das Bild weich in den Tastenbereich über, unten bleibt die Leiste leicht abgesetzt
+        barBox.setBackgroundColor(if (m == 0) 0x1A000000 else 0)
         barBox.orientation = if (m == 1) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         barBox.gravity = Gravity.CENTER
         barBox.layoutParams =

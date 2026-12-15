@@ -120,7 +120,7 @@ class MainActivity : Activity() {
     /** Im Vollbild gehört ein Wisch vom oberen Rand dem System (Statusleiste), nicht den Kacheln. */
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         if (prefs.fullscreen) {
-            if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) edgeSwipe = ev.rawY < dp(32)
+            if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) edgeSwipe = ev.rawY < dp(48)
             if (edgeSwipe) {
                 if (ev.actionMasked == android.view.MotionEvent.ACTION_UP ||
                     ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL
@@ -134,6 +134,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         NavInfo.homeVisible = true
+        MediaListener.instance?.refreshNow()
         MediaListener.instance?.hideNow()
         checkTheme()
         Dimmer.apply(this)
@@ -365,7 +366,7 @@ class MainActivity : Activity() {
         value.gravity = Gravity.CENTER
         box.addView(value, LinearLayout.LayoutParams(MATCH, WRAP))
         val bar = android.widget.SeekBar(this)
-        bar.max = 10
+        bar.max = 20
         bar.progress = prefs.tileTransp / 5
         fun show(p: Int) { value.text = tr("Transparenz") + ": " + p + " %" }
         show(prefs.tileTransp)
@@ -381,7 +382,7 @@ class MainActivity : Activity() {
         lp.topMargin = dp(16)
         lp.bottomMargin = dp(8)
         box.addView(bar, lp)
-        box.addView(label(tr("Gilt für alle Kacheln außer der Karte (höchstens 50 %)"), 14f, Colors.WHITE_70))
+        box.addView(label(tr("Gilt für alle Kacheln außer der Karte (0 bis 100 %)"), 14f, Colors.WHITE_70))
         styledDialog(this, "Kachel-Transparenz", box, 560)
     }
 

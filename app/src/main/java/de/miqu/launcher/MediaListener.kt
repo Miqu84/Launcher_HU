@@ -127,12 +127,16 @@ class MediaListener : NotificationListenerService() {
 
     private val pollTask = object : Runnable {
         override fun run() {
-            if (!hideActive()) {
-                polling = false
-                return
-            }
             refresh()
-            poll.postDelayed(this, 1500L)
+            // Solange die Karte etwas zeigt oder etwas zurückgestellt ist, weiter nachsehen
+            // (fängt verpasste Meldungen ab, z. B. wenn die Route in Maps beendet wurde)
+            if (hideActive()) {
+                poll.postDelayed(this, 1500L)
+            } else if (NavInfo.current != null || snoozedKeys.isNotEmpty()) {
+                poll.postDelayed(this, 3000L)
+            } else {
+                polling = false
+            }
         }
     }
 
@@ -170,11 +174,13 @@ class MediaListener : NotificationListenerService() {
         polling = false
         for (k in snoozedKeys.toList()) {
             try {
-                snoozeNotification(k, 0L)
+                snoozeNotification(k, 300L)
             } catch (e: Exception) {
             }
         }
         snoozedKeys.clear()
+        // Weiter nachsehen, damit die Karte nicht stehen bleibt, falls die Route inzwischen endet
+        if (NavInfo.current != null) startPolling()
     }
 
     override fun onListenerConnected() {
@@ -208,6 +214,13 @@ class MediaListener : NotificationListenerService() {
         refresh()
     }
 
+    private var lastUnsnooze = 0L
+
+    /** Von außen anstoßen, z. B. wenn der Startbildschirm nach vorn kommt. */
+    fun refreshNow() {
+        refresh()
+    }
+
     private fun logCancel(msg: String) {
         val now = System.currentTimeMillis()
         if (now - lastCancelLog > 30000L) {
@@ -223,13 +236,26 @@ class MediaListener : NotificationListenerService() {
             } catch (e: Exception) {
                 emptyList()
             }
-            val hidden = if (snoozedKeys.isNotEmpty()) {
-                try {
-                    snoozedNotifications?.toList() ?: emptyList()
-                } catch (e: Exception) {
-                    emptyList()
+            // Zurückgestellte immer mitlesen: Hat das Wiedereinblenden nicht geklappt, laufen die Daten dort weiter
+            val hidden = try {
+                snoozedNotifications?.toList() ?: emptyList()
+            } catch (e: Exception) {
+                emptyList()
+            }
+            if (!hideActive()) {
+                val now = System.currentTimeMillis()
+                if (now - lastUnsnooze > 5000L) {
+                    for (s in hidden) {
+                        if (NavInfo.isNav(s) && s.isOngoing) {
+                            try {
+                                snoozeNotification(s.key, 300L)
+                                lastUnsnooze = now
+                            } catch (e: Exception) {
+                            }
+                        }
+                    }
                 }
-            } else emptyList()
+            }
             // Zurückgestellte, die es nicht mehr gibt (Navigation beendet), vergessen
             val hiddenKeys = hidden.map { it.key }.toSet()
             snoozedKeys.retainAll(hiddenKeys + all.map { it.key }.toSet())
@@ -242,6 +268,7 @@ class MediaListener : NotificationListenerService() {
             lastPostTime = pick?.postTime ?: 0L
             val info = pick?.let { parse(it) }
             NavInfo.set(info)
+            if (info != null) startPolling()
         } catch (e: Exception) {
             Logger.log(this, "Navi-Hinweis: Fehler " + e.javaClass.simpleName)
         }
