@@ -824,5 +824,10 @@ object Dict {
         e("Banner der Navi-Meldung (Systemeinstellung)", "Navigation notice banner (system setting)", "Banner del aviso de navegación (ajuste del sistema)")
         e("Öffnet die Android-Einstellung der Maps-Meldung, dort Banner/Einblenden ausschalten", "Opens the Android setting of the Maps notice, turn off banner/pop-up there", "Abre el ajuste de Android del aviso de Maps, desactiva allí el banner/aviso emergente")
         e("Das ist der sichere Weg, falls das Ausblenden auf deinem Gerät nicht klappt. Der Kanal der Meldung ist erst bekannt, während navigiert wird.", "This is the safe way if hiding does not work on your device. The channel of the notice is only known while navigating.", "Esta es la vía segura si ocultarlo no funciona en tu dispositivo. El canal del aviso solo se conoce mientras se navega.")
+        e("Startbildschirm und Darstellung", "Home screen and appearance", "Pantalla de inicio y apariencia")
+        e("Automatisch (nach Kachelform)", "Automatic (by tile shape)", "Automático (según la forma del mosaico)")
+        e("Digital (nur Zahl)", "Digital (number only)", "Digital (solo número)")
+        e("Mit Nadel (Rundskala)", "With needle (round dial)", "Con aguja (escala redonda)")
+        e("Die Skala passt sich der Höchstgeschwindigkeit an. Tippen auf die Geschwindigkeits-Kachel öffnet diese Seite. Automatisch zeigt in breiten oder flachen Kacheln nur die Zahl.", "The scale adapts to the top speed. Tapping the speed tile opens this page. Automatic shows only the number in wide or flat tiles.", "La escala se adapta a la velocidad máxima. Tocar el mosaico de velocidad abre esta página. Automático muestra solo el número en mosaicos anchos o planos.")
     }
 }

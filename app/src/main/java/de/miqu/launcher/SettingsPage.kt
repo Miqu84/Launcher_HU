@@ -15,10 +15,10 @@ import android.widget.Switch
 import android.widget.TextView
 
 /** Einstellungen als Vollbildseite: Kategorien links, Optionen rechts. */
-class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
+class SettingsPage(private val a: MainActivity, startPage: Int = 0, private val startScroll: Int = 0) {
 
     private val names = listOf(
-        "Einrichtung", "Startbildschirm", "Darstellung", "Hintergründe und Display",
+        "Einrichtung", "Startbildschirm und Darstellung", "Darstellung", "Hintergründe und Display",
         "Uhr & Wetter", "Geschwindigkeit", "Apps", "Karte", "Info und Hilfe"
     )
     private val navItems = ArrayList<TextView>()
@@ -29,6 +29,9 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
 
     /** Aktuell gezeigte Kategorie */
     val page: Int get() = current
+
+    /** Aktuelle Scrollposition der rechten Seite */
+    val scroll: Int get() = if (::contentScroll.isInitialized) contentScroll.scrollY else 0
 
     fun close() {
         if (::dialog.isInitialized) dialog.dismiss()
@@ -69,7 +72,8 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         val navBox = LinearLayout(a)
         navBox.orientation = LinearLayout.VERTICAL
         // Nach der ersten Einrichtung rutscht "Einrichtung" nach unten, direkt über "Info und Hilfe"
-        val order = if (a.prefs.setupDone) listOf(1, 2, 3, 4, 5, 6, 7, 0, 8) else names.indices.toList()
+        // "Darstellung" (2) steckt jetzt in "Startbildschirm und Darstellung" (1)
+        val order = if (a.prefs.setupDone) listOf(1, 3, 4, 5, 6, 7, 0, 8) else listOf(0, 1, 3, 4, 5, 6, 7, 8)
         order.forEach { i ->
             val n = names[i]
             navPages.add(i)
@@ -102,7 +106,8 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
         d.window?.setBackgroundDrawable(ColorDrawable(Colors.BG))
         d.show()
         d.window?.setLayout(MATCH, MATCH)
-        select(current)
+        select(if (current == 2) 1 else current)
+        if (startScroll > 0) contentScroll.post { contentScroll.scrollTo(0, startScroll) }
     }
 
     private lateinit var contentScroll: ScrollView
@@ -125,9 +130,10 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
     /** Baut die rechte Seite neu auf, z. B. nach der Rückkehr aus den Systemeinstellungen. */
     fun refresh() {
         if (::dialog.isInitialized && dialog.isShowing) {
+            // Nach einer Änderung an der gleichen Stelle bleiben
+            val y = scroll
             render()
-            // Nach einer Änderung wieder an den Anfang der Seite
-            if (::contentScroll.isInitialized) contentScroll.post { contentScroll.scrollTo(0, 0) }
+            if (::contentScroll.isInitialized) contentScroll.post { contentScroll.scrollTo(0, y) }
         }
     }
 
@@ -262,18 +268,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
             }
         }
         note("Tipp: Lange auf eine Kachel tippen, um sie zu tauschen.")
-        section("Kacheln")
-        for (i in Layouts.slots(mode)) {
-            val name = if (i == 0) tr("Große Kachel") else tr("Kachel %d").format(i)
-            val box = cardBox()
-            box.setOnClickListener { a.chooseTile(i) }
-            // Kleine Vorschau zeigt, wo diese Kachel liegt
-            val pv = LayoutPreview(a, mode, i)
-            box.addView(pv, LinearLayout.LayoutParams(a.dp(96), a.dp(56)).apply { rightMargin = a.dp(16) })
-            box.addView(texts(name, a.prefs.slot(i).label), LinearLayout.LayoutParams(0, WRAP, 1f))
-            box.addView(a.label("›", 30f, Colors.WHITE_70))
-            addCard(box)
-        }
+        pageLook()
     }
 
     private fun backgroundName(): String {
@@ -513,6 +508,17 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
 
     private fun pageSpeed() {
         section("Geschwindigkeit")
+        val styles = listOf(
+            "auto" to "Automatisch (nach Kachelform)",
+            "digital" to "Digital (nur Zahl)",
+            "needle" to "Mit Nadel (Rundskala)"
+        )
+        row("Anzeige", styles.first { it.first == a.prefs.speedStyle }.second) {
+            choose("Anzeige", styles, a.prefs.speedStyle) {
+                a.prefs.speedStyle = it
+                a.applyBackground()
+            }
+        }
         val units = listOf("kmh" to "km/h", "mph" to "mph")
         val unitName = units.firstOrNull { it.first == a.prefs.speedUnit }?.second ?: "km/h"
         row("Einheit", unitName) {
@@ -539,7 +545,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0) {
                 a.applyBackground()
             }
         }
-        note("Die Skala passt sich der Höchstgeschwindigkeit an. Tippen auf die Geschwindigkeits-Kachel öffnet diese Seite.")
+        note("Die Skala passt sich der Höchstgeschwindigkeit an. Tippen auf die Geschwindigkeits-Kachel öffnet diese Seite. Automatisch zeigt in breiten oder flachen Kacheln nur die Zahl.")
     }
 
     private fun pageApps() {

@@ -281,6 +281,13 @@ class Prefs(ctx: Context) {
             sp.edit().putInt("speed_max", v).apply()
         }
 
+    /** Tacho-Anzeige: "auto" (nach Kachelform), "digital" (nur Zahl) oder "needle" (Rundskala mit Nadel) */
+    var speedStyle: String
+        get() = sp.getString("speed_style", "auto") ?: "auto"
+        set(v) {
+            sp.edit().putString("speed_style", v).apply()
+        }
+
     /** Farbe des Zeigers im Tacho */
     var speedColor: Int
         get() = sp.getInt("speed_color", 0xFF7BD81F.toInt())

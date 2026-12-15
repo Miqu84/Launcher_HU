@@ -971,8 +971,9 @@ class MainActivity : Activity() {
         val s = settings
         if (s != null) {
             val p = s.page
+            val y = s.scroll
             s.close()
-            showSettings(p)
+            showSettings(p, y)
         }
     }
 
@@ -1064,8 +1065,8 @@ class MainActivity : Activity() {
 
     // ------------------------------------------------------------ Einstellungen
 
-    fun showSettings(startPage: Int = 0) {
-        val page = SettingsPage(this, startPage)
+    fun showSettings(startPage: Int = 0, startScroll: Int = 0) {
+        val page = SettingsPage(this, startPage, startScroll)
         settings = page
         page.show()
     }
