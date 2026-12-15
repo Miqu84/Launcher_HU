@@ -220,7 +220,9 @@ private class SideForecast(private val ctx: Context) : View(ctx) {
 }
 
 /** Wetterkachel mit Symbol, Temperatur, Vorschau und wählbarem Anbieter. */
-class WeatherTile(ctx: Context) : Tile(ctx) {
+class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ctx) {
+    /** In der kombinierten Kachel eckig, die äußere Kachel rundet ab */
+    private val radius = if (embedded) 0f else ctx.tileRadius()
     private class Result(
         val temp: Double,
         val wx: Wx,
@@ -612,11 +614,11 @@ class WeatherTile(ctx: Context) : Tile(ctx) {
     /** Eigene Hintergrundfarbe aus den Einstellungen, sonst die Wetterfarben. */
     private fun fixedOr(c1: Int, c2: Int): android.graphics.drawable.GradientDrawable {
         val own = prefs.weatherBg
-        if (own == 0) return gradientBg(c1, c2, ctx.tileRadius())
+        if (own == 0) return gradientBg(c1, c2, radius)
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(own, hsv)
         hsv[2] = (hsv[2] * 0.62f).coerceIn(0f, 1f)
-        return gradientBg(own, android.graphics.Color.HSVToColor(hsv), ctx.tileRadius())
+        return gradientBg(own, android.graphics.Color.HSVToColor(hsv), radius)
     }
 
     private fun describe(wx: Wx): String = when (wx) {

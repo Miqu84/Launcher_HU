@@ -674,6 +674,7 @@ class MainActivity : Activity() {
         TileType.MAP -> MapTile(this, { openNavFullscreen() }, { chooseTile(slot) })
         TileType.CLOCK -> ClockTile(this)
         TileType.WEATHER -> WeatherTile(this)
+        TileType.CLOCKWEATHER -> ClockWeatherTile(this)
         TileType.MEDIA -> MediaTile(this)
         TileType.SPEED -> SpeedTile(this)
         TileType.STATUS -> StatusTile(this) { chooseTile(slot) }

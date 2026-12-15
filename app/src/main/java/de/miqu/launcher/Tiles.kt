@@ -44,6 +44,7 @@ enum class TileType(val id: String, val label: String) {
     MAP("map", "Karte (eingebaut)"),
     CLOCK("clock", "Uhr"),
     WEATHER("weather", "Wetter"),
+    CLOCKWEATHER("clockweather", "Uhr und Wetter"),
     MEDIA("media", "Musik"),
     SPEED("speed", "Geschwindigkeit"),
     STATUS("status", "Status (km/h, WLAN, Helligkeit)"),

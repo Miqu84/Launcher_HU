@@ -170,7 +170,9 @@ class AnalogClockView(ctx: Context) : View(ctx) {
 }
 
 /** Uhr: digital oder analog, mit wählbarem Datumsformat. */
-class ClockTile(ctx: Context) : Tile(ctx) {
+class ClockTile(ctx: Context, private val embedded: Boolean = false) : Tile(ctx) {
+    /** In der kombinierten Kachel eckig, die äußere Kachel rundet ab */
+    private val radius = if (embedded) 0f else ctx.tileRadius()
     private val prefs = Prefs(ctx)
     private val locale = I18n.locale()
     private val analog = prefs.clockAnalog
@@ -216,12 +218,12 @@ class ClockTile(ctx: Context) : Tile(ctx) {
         gravity = Gravity.CENTER
         val bg = prefs.clockBg
         background = (if (bg == 0) {
-            gradientBg(0xFF7B4DFF.toInt(), 0xFF4A2BC2.toInt(), ctx.tileRadius())
+            gradientBg(0xFF7B4DFF.toInt(), 0xFF4A2BC2.toInt(), radius)
         } else {
             val dark = Color.rgb(
                 (Color.red(bg) * 0.6f).toInt(), (Color.green(bg) * 0.6f).toInt(), (Color.blue(bg) * 0.6f).toInt()
             )
-            gradientBg(bg, dark, ctx.tileRadius())
+            gradientBg(bg, dark, radius)
         }).tileFade(ctx)
         setPadding(ctx.dp(14), ctx.dp(12), ctx.dp(14), ctx.dp(12))
         if (analog) {
