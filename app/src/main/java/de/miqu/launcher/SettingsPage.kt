@@ -16,7 +16,7 @@ import android.widget.Switch
 import android.widget.TextView
 
 /** Einstellungen als Vollbildseite: Kategorien links, Optionen rechts. */
-class SettingsPage(private val a: MainActivity, startPage: Int = 0, private val startScroll: Int = 0) {
+class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val startScroll: Int = 0) {
 
     private val names = listOf(
         "Einrichtung", "Startbildschirm und Darstellung", "Darstellung", "Hintergründe und Display",
@@ -75,6 +75,8 @@ class SettingsPage(private val a: MainActivity, startPage: Int = 0, private val 
         // Nach der ersten Einrichtung rutscht "Einrichtung" nach unten, direkt über "Info und Hilfe"
         // "Darstellung" (2) steckt jetzt in "Startbildschirm und Darstellung" (1)
         val order = if (a.prefs.setupDone) listOf(1, 3, 4, 5, 6, 7, 0, 8) else listOf(0, 1, 3, 4, 5, 6, 7, 8)
+        // Ohne Vorgabe beginnt die Liste immer ganz oben
+        if (current < 0) current = order.first()
         order.forEach { i ->
             val n = names[i]
             navPages.add(i)

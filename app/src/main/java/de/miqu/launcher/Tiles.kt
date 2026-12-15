@@ -163,7 +163,7 @@ class SpeedGauge(ctx: Context) : View(ctx) {
         val pad = context.dp(10).toFloat()
         val gap = context.dp(8).toFloat()
         var ns = h * 0.62f
-        var us = h * 0.26f
+        var us = h * 0.62f * 0.34f
         val unit = unitText.uppercase()
         numberPaint.textAlign = Paint.Align.LEFT
         unitPaint.textAlign = Paint.Align.LEFT
@@ -187,12 +187,11 @@ class SpeedGauge(ctx: Context) : View(ctx) {
         val startX = (w - (nw + gap + uw)) / 2f
         val cy = h / 2f
         val nb = android.graphics.Rect()
-        val ub = android.graphics.Rect()
         numberPaint.getTextBounds(numberText, 0, numberText.length, nb)
-        unitPaint.getTextBounds(unit, 0, unit.length, ub)
-        // Beide Texte an der senkrechten Mitte der Ziffern ausrichten
-        canvas.drawText(numberText, startX, cy - (nb.top + nb.bottom) / 2f, numberPaint)
-        canvas.drawText(unit, startX + nw + gap, cy - (ub.top + ub.bottom) / 2f, unitPaint)
+        // Zahl senkrecht mittig, die Einheit sitzt auf derselben Grundlinie (unten bündig)
+        val baseline = cy - (nb.top + nb.bottom) / 2f
+        canvas.drawText(numberText, startX, baseline, numberPaint)
+        canvas.drawText(unit, startX + nw + gap, baseline, unitPaint)
         numberPaint.textAlign = Paint.Align.CENTER
         unitPaint.textAlign = Paint.Align.CENTER
     }
@@ -530,6 +529,13 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             else -> ctx.dp(3 * 42 + 8) + ctx.dp(12)
         }
         textsBox.setPadding(ctx.dp(20), ctx.dp(12), endPad, ctx.dp(10))
+        // Das Cover bleibt links der seitlichen Leiste und ragt nicht in den Tastenbereich
+        val barW = when (m) {
+            1 -> btnSize + ctx.dp(24)
+            2 -> ctx.dp(3 * 42 + 8)
+            else -> 0
+        }
+        art.setPadding(ctx.dp(10), ctx.dp(10), ctx.dp(10) + barW, ctx.dp(10))
         for (b in listOf(play, prev, next)) {
             b.layoutParams = when (m) {
                 0 -> LinearLayout.LayoutParams(0, ctx.dp(40), 1f).apply { marginEnd = ctx.dp(6) }

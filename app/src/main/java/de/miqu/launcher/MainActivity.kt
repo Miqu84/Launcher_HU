@@ -1066,7 +1066,7 @@ class MainActivity : Activity() {
 
     // ------------------------------------------------------------ Einstellungen
 
-    fun showSettings(startPage: Int = 0, startScroll: Int = 0) {
+    fun showSettings(startPage: Int = -1, startScroll: Int = 0) {
         val page = SettingsPage(this, startPage, startScroll)
         settings = page
         page.show()

@@ -31,9 +31,16 @@ class StatusIcon(ctx: Context, var kind: Int) : View(ctx) {
         const val SUN_A = 1
         const val SUN = 2
         const val MOON = 3
+        const val MOBILE = 4
     }
 
     var tint: Int = Colors.TEXT
+        set(v) {
+            field = v
+            invalidate()
+        }
+    /** Kleines rotes X: keine Verbindung */
+    var crossed: Boolean = false
         set(v) {
             field = v
             invalidate()
@@ -71,6 +78,20 @@ class StatusIcon(ctx: Context, var kind: Int) : View(ctx) {
                 }
                 p.style = Paint.Style.FILL
                 c.drawCircle(cx, py, s * 0.16f, p)
+            }
+            MOBILE -> {
+                // Vier ansteigende Balken wie die Mobilfunk-Anzeige
+                val s = m * 0.20f
+                p.style = Paint.Style.FILL
+                val bw = s * 0.5f
+                val gap = s * 0.3f
+                val total = bw * 4 + gap * 3
+                val base = cy + s * 1.3f
+                for (i in 0 until 4) {
+                    val x = cx - total / 2f + i * (bw + gap)
+                    val hgt = s * (0.8f + 0.6f * i)
+                    c.drawRoundRect(RectF(x, base - hgt, x + bw, base), bw * 0.3f, bw * 0.3f, p)
+                }
             }
             SUN_A, SUN -> {
                 val s = m * 0.22f
@@ -122,6 +143,17 @@ class StatusIcon(ctx: Context, var kind: Int) : View(ctx) {
                 star(stars, cx + s * 0.50f, cy + s * 0.42f, s * 0.34f)
                 c.drawPath(stars, p)
             }
+        }
+        if (crossed) {
+            // Rotes X unten rechts neben dem Symbol
+            val r = m * 0.09f
+            val x = cx + m * 0.22f
+            val y = cy + m * 0.20f
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = r * 0.45f
+            p.color = 0xFFFF6B6B.toInt()
+            c.drawLine(x - r, y - r, x + r, y + r, p)
+            c.drawLine(x - r, y + r, x + r, y - r, p)
         }
     }
 }
@@ -419,12 +451,27 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
 
     private fun updateWifi() {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val on = try {
-            cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        // Symbol nach der Art der Verbindung (WLAN oder Mobilfunk), rotes X ohne Internet
+        var kind = StatusIcon.WIFI
+        var online = false
+        var validated = false
+        try {
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            if (caps != null) {
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+                    !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                ) kind = StatusIcon.MOBILE
+                online = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            }
         } catch (e: Exception) {
-            false
+            // ohne Angabe gilt: keine Verbindung
         }
-        wifi.tint = if (on) Colors.TEXT else Colors.WHITE_70
+        wifi.kind = kind
+        wifi.crossed = !online
+        // Verbunden, aber vom System noch nicht als funktionierendes Internet bestätigt: gedimmt
+        wifi.tint = if (online && validated) Colors.TEXT else Colors.WHITE_70
+        wifi.invalidate()
     }
 
     /** Tippen auf die Geschwindigkeit öffnet deren Einstellungen. */

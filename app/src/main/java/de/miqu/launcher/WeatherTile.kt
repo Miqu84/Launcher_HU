@@ -130,8 +130,11 @@ class WeatherIcon(ctx: Context) : View(ctx) {
     override fun onDraw(canvas: Canvas) {
         val s = minOf(width, height).toFloat()
         if (s <= 0f) return
-        val cx = width / 2f
-        val cy = height / 2f
+        drawIcon(canvas, width / 2f, height / 2f, s, wx, night)
+    }
+
+    /** Zeichnet das Symbol an beliebiger Stelle, auch für die kleinen Vorschau-Symbole. */
+    fun drawIcon(canvas: Canvas, cx: Float, cy: Float, s: Float, wx: Wx, night: Boolean) {
         val light = 0xFFF2F5F8.toInt()
         when (wx) {
             Wx.CLEAR -> if (night) moon(canvas, cx, cy, s * 0.32f) else sun(canvas, cx, cy, s * 0.24f)
@@ -176,9 +179,16 @@ class WeatherIcon(ctx: Context) : View(ctx) {
     }
 }
 
-/** Kleine Vorschau-Spalte (Uhrzeit links, Temperatur rechts), von Hand gezeichnet statt per Layout. */
+private class SideRow(val time: String, val temp: String, val wx: Wx?, val night: Boolean)
+
+/** Kleine Vorschau-Spalte (Uhrzeit links, Symbol, Temperatur rechts), von Hand gezeichnet statt per Layout. */
 private class SideForecast(private val ctx: Context) : View(ctx) {
-    private var rows: List<Pair<String, String>> = emptyList()
+    private var rows: List<SideRow> = emptyList()
+    private val icon = WeatherIcon(ctx)
+    private var tw = 0f
+    private var pw = 0f
+    /** Kleine Wettersymbole nur, wenn die Kachel breit genug ist */
+    var showIcons = false
     private val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Colors.ON_TILE_70
         textSize = ctx.dp(15).toFloat()
@@ -190,20 +200,23 @@ private class SideForecast(private val ctx: Context) : View(ctx) {
         textAlign = Paint.Align.RIGHT
     }
 
-    fun setRows(r: List<Pair<String, String>>) {
+    fun setRows(r: List<SideRow>) {
         rows = r
         requestLayout()
         invalidate()
     }
 
+    private fun iconSlot(): Float =
+        if (showIcons && rows.any { it.wx != null }) ctx.dp(24).toFloat() + ctx.dp(10) else 0f
+
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-        var tw = timePaint.measureText("00:00")
-        var pw = tempPaint.measureText("-00°")
-        for ((a, b) in rows) {
-            tw = maxOf(tw, timePaint.measureText(a))
-            pw = maxOf(pw, tempPaint.measureText(b))
+        tw = timePaint.measureText("00:00")
+        pw = tempPaint.measureText("-00°")
+        for (r in rows) {
+            tw = maxOf(tw, timePaint.measureText(r.time))
+            pw = maxOf(pw, tempPaint.measureText(r.temp))
         }
-        val w = (tw + ctx.dp(14) + pw).toInt() + 1
+        val w = (tw + ctx.dp(14) + iconSlot() + pw).toInt() + 1
         setMeasuredDimension(resolveSize(w, widthSpec), resolveSize(ctx.dp(60), heightSpec))
     }
 
@@ -211,10 +224,15 @@ private class SideForecast(private val ctx: Context) : View(ctx) {
         if (rows.isEmpty()) return
         val rowH = minOf(height / rows.size.toFloat(), ctx.dp(30).toFloat())
         val top = (height - rowH * rows.size) / 2f
+        val slot = iconSlot()
+        val iconS = minOf(rowH * 0.95f, ctx.dp(24).toFloat())
         for ((i, r) in rows.withIndex()) {
             val mid = top + rowH * i + rowH / 2f
-            canvas.drawText(r.first, 0f, mid - (timePaint.ascent() + timePaint.descent()) / 2f, timePaint)
-            canvas.drawText(r.second, width.toFloat(), mid - (tempPaint.ascent() + tempPaint.descent()) / 2f, tempPaint)
+            canvas.drawText(r.time, 0f, mid - (timePaint.ascent() + timePaint.descent()) / 2f, timePaint)
+            if (slot > 0f && r.wx != null) {
+                icon.drawIcon(canvas, tw + ctx.dp(7) + ctx.dp(12), mid, iconS, r.wx, r.night)
+            }
+            canvas.drawText(r.temp, width.toFloat(), mid - (tempPaint.ascent() + tempPaint.descent()) / 2f, tempPaint)
         }
     }
 }
@@ -227,7 +245,9 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
         val temp: Double,
         val wx: Wx,
         val night: Boolean,
-        val rows: List<Pair<String, Double>>
+        val rows: List<Pair<String, Double>>,
+        /** Wetter und Nacht je Vorschau-Zeile (kann fehlen) */
+        val rowWx: List<Pair<Wx, Boolean>> = emptyList()
     )
 
     private val prefs = Prefs(ctx)
@@ -238,6 +258,8 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
     /** Breite, niedrige Kachel: Vorhersage rechts untereinander */
     private val side = SideForecast(ctx).apply { visibility = View.GONE }
     private var lastRows: List<Pair<String, Double>> = emptyList()
+    private var lastWx: List<Pair<Wx, Boolean>> = emptyList()
+    private val hourIcons = ArrayList<WeatherIcon>()
     private var sideRows = 3
     private val credit = ctx.label(WeatherProviders.name(prefs.weatherProvider), 11f, Colors.ON_TILE_70)
         .apply { gravity = Gravity.END }
@@ -259,7 +281,7 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
 
     private val root = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
-        background = fixedOr(0xFF3B8BEB.toInt(), 0xFF1E4FB5.toInt()).tileFade(ctx)
+        background = if (embedded) null else fixedOr(0xFF3B8BEB.toInt(), 0xFF1E4FB5.toInt()).tileFade(ctx)
         setPadding(ctx.dp(18), ctx.dp(14), ctx.dp(18), ctx.dp(10))
 
         val top = topRow
@@ -300,6 +322,7 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
         // Mittlere Höhe: Vorhersage ja, Beschreibung ("Regen") nein, sonst wird Text abgeschnitten
         desc.visibility = if (h < ctx.dp(215)) View.GONE else vis
         hours.visibility = vis
+        for (hi in hourIcons) hi.visibility = if (h >= ctx.dp(200)) View.VISIBLE else View.GONE
         credit.visibility = vis
         val size = if (compact) minOf(ctx.dp(84), (h - ctx.dp(16)).coerceAtLeast(ctx.dp(36))) else ctx.dp(84)
         val lp = icon.layoutParams
@@ -348,7 +371,11 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
             o.put("used", used)
             o.put("at", System.currentTimeMillis())
             val arr = org.json.JSONArray()
-            for ((k, v) in r.rows) arr.put(JSONObject().put("k", k).put("v", v))
+            for ((idx, row) in r.rows.withIndex()) {
+                val item = JSONObject().put("k", row.first).put("v", row.second)
+                r.rowWx.getOrNull(idx)?.let { item.put("w", it.first.name).put("n", it.second) }
+                arr.put(item)
+            }
             o.put("rows", arr)
             ctx.getSharedPreferences("weather_cache", Context.MODE_PRIVATE).edit().putString("last", o.toString()).apply()
         } catch (e: Exception) {
@@ -362,8 +389,13 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
             if (System.currentTimeMillis() - o.getLong("at") > 3 * 60 * 60 * 1000L) return null
             val arr = o.getJSONArray("rows")
             val rows = ArrayList<Pair<String, Double>>()
-            for (i in 0 until arr.length()) rows.add(Pair(arr.getJSONObject(i).getString("k"), arr.getJSONObject(i).getDouble("v")))
-            Pair(Result(o.getDouble("t"), Wx.valueOf(o.getString("wx")), o.getBoolean("night"), rows), o.getString("used"))
+            val rowWx = ArrayList<Pair<Wx, Boolean>>()
+            for (i in 0 until arr.length()) {
+                val item = arr.getJSONObject(i)
+                rows.add(Pair(item.getString("k"), item.getDouble("v")))
+                if (item.has("w")) rowWx.add(Pair(Wx.valueOf(item.getString("w")), item.optBoolean("n", false)))
+            }
+            Pair(Result(o.getDouble("t"), Wx.valueOf(o.getString("wx")), o.getBoolean("night"), rows, rowWx), o.getString("used"))
         } catch (e: Exception) {
             null
         }
@@ -419,7 +451,8 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
                 var shown = result
                 if (result.rows.isEmpty() && used != "metno") {
                     try {
-                        shown = Result(result.temp, result.wx, result.night, fetchMetNo(lat, lon).rows)
+                        val m = fetchMetNo(lat, lon)
+                        shown = Result(result.temp, result.wx, result.night, m.rows, m.rowWx)
                     } catch (e: Exception) {
                     }
                 }
@@ -466,9 +499,16 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
         parser.timeZone = TimeZone.getTimeZone("UTC")
         val out = SimpleDateFormat("HH:mm", I18n.locale())
         val rows = ArrayList<Pair<String, Double>>()
+        val rowWx = ArrayList<Pair<Wx, Boolean>>()
         for (i in 1..3) {
             if (i >= series.length()) break
             val e = series.getJSONObject(i)
+            val sym = e.getJSONObject("data").optJSONObject("next_1_hours")
+                ?.optJSONObject("summary")?.optString("symbol_code") ?: ""
+            rowWx.add(
+                if (sym.isNotEmpty()) Pair(metWx(sym), sym.endsWith("_night"))
+                else rowWx.lastOrNull() ?: Pair(metWx(symbol), symbol.endsWith("_night"))
+            )
             val t = e.getJSONObject("data").getJSONObject("instant")
                 .getJSONObject("details").getDouble("air_temperature")
             val time = e.getString("time")
@@ -479,7 +519,11 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
             }
             rows.add(Pair(label, t))
         }
-        val wx = when {
+        val wx = metWx(symbol)
+        return Result(now, wx, symbol.endsWith("_night"), rows, rowWx)
+    }
+
+    private fun metWx(symbol: String): Wx = when {
             symbol.contains("thunder") -> Wx.THUNDER
             symbol.contains("sleet") -> Wx.SLEET
             symbol.contains("snow") -> Wx.SNOW
@@ -489,15 +533,13 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
             symbol.startsWith("cloudy") -> Wx.CLOUDY
             else -> Wx.CLEAR
         }
-        return Result(now, wx, symbol.endsWith("_night"), rows)
-    }
 
     private fun fetchOpenMeteo(lat: Double, lon: Double): Result {
         val body = httpGet(
             String.format(
                 Locale.US,
                 "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" +
-                    "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m" +
+                    "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day" +
                     "&forecast_days=2&timezone=auto",
                 lat, lon
             )
@@ -508,14 +550,22 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
         val curTime = cur.getString("time")
         val times = json.getJSONObject("hourly").getJSONArray("time")
         val temps = json.getJSONObject("hourly").getJSONArray("temperature_2m")
+        val codes = json.getJSONObject("hourly").optJSONArray("weather_code")
+        val days = json.getJSONObject("hourly").optJSONArray("is_day")
         val rows = ArrayList<Pair<String, Double>>()
+        val rowWx = ArrayList<Pair<Wx, Boolean>>()
         for (i in 0 until times.length()) {
             val t = times.getString(i)
             if (t > curTime && rows.size < 3) {
                 rows.add(Pair(t.substring(11, 16), temps.getDouble(i)))
+                if (codes != null) rowWx.add(Pair(omWx(codes.optInt(i, code)), (days?.optInt(i, 1) ?: 1) == 0))
             }
         }
-        val wx = when (code) {
+        val wx = omWx(code)
+        return Result(cur.getDouble("temperature_2m"), wx, cur.optInt("is_day", 1) == 0, rows, rowWx)
+    }
+
+    private fun omWx(code: Int): Wx = when (code) {
             0, 1 -> Wx.CLEAR
             2 -> Wx.PARTLY
             3 -> Wx.CLOUDY
@@ -526,8 +576,6 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
             in 95..99 -> Wx.THUNDER
             else -> Wx.CLOUDY
         }
-        return Result(cur.getDouble("temperature_2m"), wx, cur.optInt("is_day", 1) == 0, rows)
-    }
 
     private fun fetchBrightSky(lat: Double, lon: Double): Result {
         val curBody = httpGet(
@@ -546,6 +594,7 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
         cal.add(Calendar.DAY_OF_MONTH, 1)
         val tomorrow = dayFmt.format(cal.time)
         val rows = ArrayList<Pair<String, Double>>()
+        val rowWx = ArrayList<Pair<Wx, Boolean>>()
         try {
             val fBody = httpGet(
                 String.format(
@@ -564,13 +613,19 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
                 val d = parser.parse(e.getString("timestamp")) ?: continue
                 if (d.time > nowMs && !e.isNull("temperature")) {
                     rows.add(Pair(out.format(d), e.getDouble("temperature")))
+                    val k = e.optString("icon", "").ifEmpty { e.optString("condition", "") }
+                    rowWx.add(Pair(bsWx(k), k.endsWith("night")))
                 }
             }
         } catch (e: Exception) {
             // Vorschau ist optional
         }
         val key = if (icon.isNotEmpty()) icon else cond
-        val wx = when {
+        val wx = bsWx(key)
+        return Result(w.getDouble("temperature"), wx, icon.endsWith("night"), rows, rowWx)
+    }
+
+    private fun bsWx(key: String): Wx = when {
             key.contains("thunder") -> Wx.THUNDER
             key.contains("sleet") || key.contains("hail") -> Wx.SLEET
             key.contains("snow") -> Wx.SNOW
@@ -580,31 +635,46 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
             key.contains("cloud") || key.contains("wind") -> Wx.CLOUDY
             else -> Wx.CLEAR
         }
-        return Result(w.getDouble("temperature"), wx, icon.endsWith("night"), rows)
-    }
 
     // ------------------------------------------------------------ Anzeige
 
     private fun fillSide() {
-        side.setRows(lastRows.take(sideRows).map { Pair(it.first, "${it.second.roundToInt()}°") })
+        side.showIcons = curW >= ctx.dp(300)
+        side.setRows(lastRows.take(sideRows).mapIndexed { i, r ->
+            val w = lastWx.getOrNull(i)
+            SideRow(r.first, "${r.second.roundToInt()}°", w?.first, w?.second ?: false)
+        })
     }
 
     private fun show(r: Result) {
         hasData = true
         lastRows = r.rows
+        lastWx = r.rowWx
         applyLayout()
         temp.text = "${r.temp.roundToInt()}°"
         desc.text = tr(describe(r.wx))
         icon.night = r.night
         icon.wx = r.wx
         val c = colors(r.wx, r.night)
-        root.background = fixedOr(c.first, c.second).tileFade(ctx)
+        if (!embedded) root.background = fixedOr(c.first, c.second).tileFade(ctx)
         hours.removeAllViews()
-        for ((time, t) in r.rows) {
+        hourIcons.clear()
+        for ((idx, row) in r.rows.withIndex()) {
+            val (time, t) = row
+            val w = r.rowWx.getOrNull(idx)
             val col = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 addView(ctx.label(time, 13f, Colors.ON_TILE_70))
+                if (w != null) {
+                    // Kleines Wettersymbol zwischen Uhrzeit und Temperatur, nur in hohen Kacheln
+                    val hi = WeatherIcon(ctx)
+                    hi.wx = w.first
+                    hi.night = w.second
+                    hi.visibility = if (curH >= ctx.dp(200)) View.VISIBLE else View.GONE
+                    hourIcons.add(hi)
+                    addView(hi, LinearLayout.LayoutParams(ctx.dp(24), ctx.dp(24)))
+                }
                 addView(ctx.label("${t.roundToInt()}°", 16f, Colors.ON_TILE, true))
             }
             hours.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))

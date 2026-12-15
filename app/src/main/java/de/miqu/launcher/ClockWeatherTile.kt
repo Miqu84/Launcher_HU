@@ -23,6 +23,8 @@ class ClockWeatherTile(ctx: Context) : Tile(ctx) {
             }
         }
         clipToOutline = true
+        // Ein gemeinsamer Hintergrund in der Farbe der Uhr
+        background = clockBackground(ctx, ctx.tileRadius()).tileFade(ctx)
         addView(clock.view, LinearLayout.LayoutParams(0, MATCH, 1f))
         addView(weather.view, LinearLayout.LayoutParams(0, MATCH, 1f))
     }
@@ -30,7 +32,8 @@ class ClockWeatherTile(ctx: Context) : Tile(ctx) {
     override val view: View = box
 
     override fun onResized(w: Int, h: Int) {
-        val horizontal = w >= h * 1.25f
+        // Nebeneinander nur, wenn jede Hälfte breit genug für Uhr und Wetter ist
+        val horizontal = w >= h * 1.25f && w / 2 >= ctx.dp(150)
         box.orientation = if (horizontal) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         for (v in listOf(clock.view, weather.view)) {
             v.layoutParams = if (horizontal) LinearLayout.LayoutParams(0, MATCH, 1f)
