@@ -430,7 +430,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
     private lateinit var textsBox: LinearLayout
     private var showProgress = true
     /** Leistenfarbe: helle Tönung der Hauptfarbe des Covers, ohne Cover neutral hell */
-    private var barTint = 0x2EFFFFFF
+    private var barTint = 0x99000000.toInt()
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
@@ -480,7 +480,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
                 gravity = Gravity.BOTTOM
                 setPadding(ctx.dp(20), ctx.dp(12), ctx.dp(20), ctx.dp(10))
                 // Das Textfeld hebt sich mit einem halbtransparenten dunklen Grund vom Bild ab
-                setBackgroundColor(0x73000000)
+                setBackgroundColor(0x99000000.toInt())
                 addView(title)
                 addView(artist)
                 addView(progressRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(4) })
@@ -653,19 +653,9 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         if (playing) handler.postDelayed(ticker, 1000)
     }
 
-    /** Leiste aus der Hauptfarbe des Covers: heller, halbdurchsichtig, passend zum Bild dahinter */
+    /** Text und Tasten haben denselben dunklen Grund (40 % durchsichtig); die Farben des Bildes scheinen dahinter durch */
     private fun setBarTint(bmp: android.graphics.Bitmap?) {
-        barTint = if (bmp == null || bmp.isRecycled) {
-            0x2EFFFFFF
-        } else {
-            try {
-                val px = android.graphics.Bitmap.createScaledBitmap(bmp, 1, 1, true).getPixel(0, 0)
-                fun lift(v: Int) = v + ((255 - v) * 0.3f).toInt()
-                Color.argb(0x70, lift(Color.red(px)), lift(Color.green(px)), lift(Color.blue(px)))
-            } catch (e: Exception) {
-                0x2EFFFFFF
-            }
-        }
+        barTint = 0x99000000.toInt()
         barBox.setBackgroundColor(barTint)
     }
 
