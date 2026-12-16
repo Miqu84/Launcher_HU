@@ -852,6 +852,6 @@ object Dict {
         e("Fahrzeit", "Driving time", "Tiempo de conducción")
         e("MiQu Car Launcher", "MiQu Car Launcher", "MiQu Car Launcher")
         e("Fahrzeit wird erfasst", "Driving time is being recorded", "Se está registrando el tiempo de conducción")
-        e("Schmale Spalte links, große Kachel, rechts zwei Kacheln und ein schmales Dock", "Narrow column on the left, big tile, two tiles on the right and a narrow dock", "Columna estrecha a la izquierda, mosaico grande, dos mosaicos a la derecha y un dock estrecho")
+        e("Media", "Media", "Multimedia")
     }
 }

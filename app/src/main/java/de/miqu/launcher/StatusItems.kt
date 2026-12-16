@@ -27,6 +27,7 @@ object StatusItems {
 
     /** Kennung und Beschriftung */
     val all = listOf(
+        "speed" to "Geschwindigkeit",
         "wifi" to "WLAN / Internet",
         "bright" to "Helligkeit",
         "bt" to "Bluetooth",

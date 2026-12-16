@@ -60,6 +60,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        prefs.migrateStatusSpeed()
         I18n.lang = I18n.resolve(prefs.language)
         UiScale.setUser(prefs.uiSize)
         UiScale.update(this)

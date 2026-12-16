@@ -422,7 +422,7 @@ object Dimmer {
 class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
     private val prefs = Prefs(ctx)
     private val items = prefs.statusItems()
-    private val speed = SpeedTile(ctx, true)
+    private val speed = SpeedTile(ctx, true, hideUnit = true)
     private val handler = Handler(Looper.getMainLooper())
 
     private val wifi = StatusIcon(ctx, StatusIcon.WIFI)
@@ -433,12 +433,12 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
     private val drive = StatusIcon(ctx, StatusIcon.DRIVE)
     private val wxIcon = WeatherIcon(ctx)
 
-    private fun value(size: Float = 15f) = ctx.label("", size, Colors.TEXT, true).apply { gravity = Gravity.CENTER }
+    private fun value(size: Float = 14f) = ctx.label("", size, Colors.TEXT, true).apply { gravity = Gravity.CENTER }
     private val satText = value()
     private val altText = value()
     private val driveText = value()
     private val tempText = value()
-    private val clockText = value(24f)
+    private val clockText = value(22f)
 
     private val gps = GpsWatcher(ctx) { refreshValues() }
     private var mini: WeatherTile? = null
@@ -456,7 +456,6 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
 
     private val sep = divider()
     private val iconRow = LinearLayout(ctx).apply { gravity = Gravity.CENTER }
-    private val cellViews = ArrayList<LinearLayout>()
     private val box = LinearLayout(ctx).apply {
         gravity = Gravity.CENTER
         background = roundedBg(Colors.TILE, ctx.tileRadius()).tileFade(ctx)
@@ -502,14 +501,14 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
         setPadding(ctx.dp(10), ctx.dp(10), ctx.dp(10), ctx.dp(10))
     }
 
-    /** Ein Element als Zelle: Symbol, darunter ein Wert. */
-    private fun makeCell(id: String): LinearLayout {
+    /** Ein Element als Zelle: Symbol, direkt darunter ein Wert; beides mittig in der Zelle. */
+    private fun makeCell(id: String, iconSize: Int): LinearLayout {
         val cell = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
         }
-        fun icon(v: View) = cell.addView(v, LinearLayout.LayoutParams(MATCH, 0, 1f))
-        fun text(v: TextView) = cell.addView(v, LinearLayout.LayoutParams(MATCH, WRAP))
+        fun icon(v: View) = cell.addView(v, LinearLayout.LayoutParams(iconSize, iconSize))
+        fun text(v: TextView) = cell.addView(v, LinearLayout.LayoutParams(WRAP, WRAP))
         when (id) {
             "wifi" -> icon(wifi)
             "bright" -> icon(bright)
@@ -517,7 +516,7 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
             "sats" -> { icon(sat); text(satText) }
             "alt" -> { icon(alt); text(altText) }
             "drive" -> { icon(drive); text(driveText) }
-            "clock" -> cell.addView(clockText, LinearLayout.LayoutParams(MATCH, 0, 1f))
+            "clock" -> cell.addView(clockText, LinearLayout.LayoutParams(WRAP, WRAP))
             "weather" -> { icon(wxIcon); text(tempText) }
             "apps" -> icon(drawableIcon(R.drawable.ic_apps))
             "phone" -> icon(drawableIcon(R.drawable.ic_phone))
@@ -531,54 +530,88 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
         return cell
     }
 
-    private fun rebuild(narrow: Boolean) {
-        for (c in cellViews) c.removeAllViews()
-        cellViews.clear()
+    private fun hasText(id: String) = id in setOf("sats", "alt", "drive", "weather")
+
+    /**
+     * Symbole als Raster: zwei nebeneinander, bei 3 oder 4 Symbolen in zwei Reihen,
+     * bei fünf drei oben und zwei unten. Unvollständige Reihen stehen mittig.
+     */
+    private fun rebuild(cols: Int, aw: Int, ah: Int, grid: List<String>) {
         iconRow.removeAllViews()
-        for (id in items) {
-            val c = makeCell(id)
-            cellViews.add(c)
-            iconRow.addView(
-                c,
-                if (narrow) LinearLayout.LayoutParams(MATCH, 0, 1f) else LinearLayout.LayoutParams(0, MATCH, 1f)
-            )
+        iconRow.orientation = LinearLayout.VERTICAL
+        val rows = (grid.size + cols - 1) / cols
+        val cw = aw / cols
+        val ch = ah / maxOf(1, rows)
+        var k = 0
+        for (r in 0 until rows) {
+            val row = LinearLayout(ctx).apply { gravity = Gravity.CENTER }
+            val count = minOf(cols, grid.size - k)
+            val pad = (cols - count) / 2f
+            if (pad > 0f) row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, pad))
+            for (i in 0 until count) {
+                val id = grid[k++]
+                val textH = if (hasText(id)) ctx.dp(20) else 0
+                val size = (minOf(cw, ch - textH) * 0.8f).toInt().coerceIn(ctx.dp(18), ctx.dp(72))
+                row.addView(makeCell(id, size), LinearLayout.LayoutParams(0, MATCH, 1f))
+            }
+            if (pad > 0f) row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, pad))
+            iconRow.addView(row, LinearLayout.LayoutParams(MATCH, 0, 1f))
         }
     }
 
+    private var lastW = -1
+    private var lastH = -1
+
     override fun onResized(w: Int, h: Int) {
         if (w <= 0 || h <= 0) return
+        if (w == lastW && h == lastH) return
+        lastW = w
+        lastH = h
         val m = if (w < h * 0.7f) 2 else if (w < h * 2.0f) 1 else 0
-        if (m == mode) return
         mode = m
         val gap = ctx.dp(14)
+        val hasSpeed = "speed" in items
+        val grid = items.filter { it != "speed" }
+        val n = grid.size
+        val hasGrid = n > 0
+        val cols = when {
+            m == 2 -> 1
+            m == 0 && !hasSpeed -> maxOf(1, n)
+            n >= 5 -> 3
+            n >= 2 -> 2
+            else -> 1
+        }
+        val rows = (maxOf(1, n) + cols - 1) / cols
+        speed.view.visibility = if (hasSpeed) View.VISIBLE else View.GONE
+        sep.visibility = if (hasSpeed && hasGrid) View.VISIBLE else View.GONE
+        iconRow.visibility = if (hasGrid) View.VISIBLE else View.GONE
+        var aw = w
+        var ah = h
         when (m) {
             2 -> {
                 box.orientation = LinearLayout.VERTICAL
-                speed.view.visibility = View.GONE
-                sep.visibility = View.GONE
-                iconRow.orientation = LinearLayout.VERTICAL
-                iconRow.layoutParams = LinearLayout.LayoutParams(MATCH, MATCH)
+                sep.layoutParams = LinearLayout.LayoutParams(MATCH, ctx.dp(1)).apply { leftMargin = gap; rightMargin = gap }
+                speed.view.layoutParams = LinearLayout.LayoutParams(MATCH, 0, 1f)
+                val wgt = if (hasSpeed) n.toFloat() else 1f
+                iconRow.layoutParams = LinearLayout.LayoutParams(MATCH, 0, maxOf(1f, wgt))
+                if (hasSpeed) ah = h * n / (n + 1)
             }
             1 -> {
                 box.orientation = LinearLayout.VERTICAL
-                speed.view.visibility = View.VISIBLE
-                sep.visibility = View.VISIBLE
-                speed.view.layoutParams = LinearLayout.LayoutParams(MATCH, 0, 1.4f)
                 sep.layoutParams = LinearLayout.LayoutParams(MATCH, ctx.dp(1)).apply { leftMargin = gap; rightMargin = gap }
-                iconRow.orientation = LinearLayout.HORIZONTAL
+                speed.view.layoutParams = LinearLayout.LayoutParams(MATCH, 0, if (hasGrid) 1.2f else 1f)
                 iconRow.layoutParams = LinearLayout.LayoutParams(MATCH, 0, 1f)
+                if (hasSpeed && hasGrid) ah = (h / 2.2f).toInt()
             }
             else -> {
                 box.orientation = LinearLayout.HORIZONTAL
-                speed.view.visibility = View.VISIBLE
-                sep.visibility = View.VISIBLE
-                speed.view.layoutParams = LinearLayout.LayoutParams(0, MATCH, 2f)
                 sep.layoutParams = LinearLayout.LayoutParams(ctx.dp(1), MATCH).apply { topMargin = gap; bottomMargin = gap }
-                iconRow.orientation = LinearLayout.HORIZONTAL
-                iconRow.layoutParams = LinearLayout.LayoutParams(0, MATCH, 2f)
+                speed.view.layoutParams = LinearLayout.LayoutParams(0, MATCH, 1f)
+                iconRow.layoutParams = LinearLayout.LayoutParams(0, MATCH, 1f)
+                if (hasSpeed) aw = w / 2
             }
         }
-        rebuild(m == 2)
+        if (hasGrid) rebuild(cols, aw, ah, grid)
         updateWifi()
         updateBt()
         refreshValues()
@@ -680,7 +713,7 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
 
     /** Tippen auf die Geschwindigkeit öffnet deren Einstellungen. */
     override fun onTap() {
-        openSettings(SettingsPage.PAGE_SPEED)
+        openSettings(SettingsPage.PAGE_STATUS)
     }
 
     override fun onStart() {

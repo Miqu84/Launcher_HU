@@ -20,7 +20,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
 
     private val names = listOf(
         "Einrichtung", "Startbildschirm und Darstellung", "Darstellung", "Hintergründe und Display",
-        "Uhr & Wetter", "Geschwindigkeit", "Apps", "Karte", "Info und Hilfe"
+        "Uhr & Wetter", "Geschwindigkeit", "Status-Kachel", "Apps", "Karte", "Info und Hilfe"
     )
     private val navItems = ArrayList<TextView>()
     private val navPages = ArrayList<Int>()
@@ -41,6 +41,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
     companion object {
         const val PAGE_CLOCK = 4
         const val PAGE_SPEED = 5
+        const val PAGE_STATUS = 6
     }
 
     private val red = 0xFFFF6B6B.toInt()
@@ -74,7 +75,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
         navBox.orientation = LinearLayout.VERTICAL
         // Nach der ersten Einrichtung rutscht "Einrichtung" nach unten, direkt über "Info und Hilfe"
         // "Darstellung" (2) steckt jetzt in "Startbildschirm und Darstellung" (1)
-        val order = if (a.prefs.setupDone) listOf(1, 3, 4, 5, 6, 7, 0, 8) else listOf(0, 1, 3, 4, 5, 6, 7, 8)
+        val order = if (a.prefs.setupDone) listOf(1, 3, 4, 5, 6, 7, 8, 0, 9) else listOf(0, 1, 3, 4, 5, 6, 7, 8, 9)
         // Ohne Vorgabe beginnt die Liste immer ganz oben
         if (current < 0) current = order.first()
         order.forEach { i ->
@@ -149,8 +150,9 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
             3 -> pageBackgrounds()
             4 -> pageClockWeather()
             5 -> pageSpeed()
-            6 -> pageApps()
-            7 -> pageNavi()
+            6 -> pageStatus()
+            7 -> pageApps()
+            8 -> pageNavi()
             else -> pageHelp()
         }
     }
@@ -567,6 +569,9 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
         }
         note("Die Skala passt sich der Höchstgeschwindigkeit an. Tippen auf die Geschwindigkeits-Kachel öffnet diese Seite. Automatisch zeigt in breiten oder flachen Kacheln nur die Zahl.")
 
+    }
+
+    private fun pageStatus() {
         section("Status-Kachel")
         note("Bis zu fünf Elemente, frei wählbar. Sie erscheinen in der gewählten Reihenfolge. Die Kachel wählst du per langem Druck auf eine Kachel.")
         for (i in 0 until StatusItems.MAX) {

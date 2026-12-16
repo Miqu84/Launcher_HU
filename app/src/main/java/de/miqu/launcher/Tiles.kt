@@ -45,7 +45,7 @@ enum class TileType(val id: String, val label: String) {
     CLOCK("clock", "Uhr"),
     WEATHER("weather", "Wetter"),
     CLOCKWEATHER("clockweather", "Uhr und Wetter"),
-    MEDIA("media", "Musik"),
+    MEDIA("media", "Media"),
     SPEED("speed", "Geschwindigkeit"),
     STATUS("status", "Status (km/h, WLAN, Helligkeit)"),
     EMPTY("empty", "Leer");
@@ -117,6 +117,8 @@ class SpeedGauge(ctx: Context) : View(ctx) {
             field = v
             invalidate()
         }
+    /** Steht in der Einheit genau dieser Text, wird sie nicht gezeigt (nur die Zahl) */
+    var hideUnitFor: String? = null
     var unitText: String = "km/h"
         set(v) {
             field = v
@@ -163,8 +165,25 @@ class SpeedGauge(ctx: Context) : View(ctx) {
         val pad = context.dp(10).toFloat()
         val gap = context.dp(8).toFloat()
         var ns = h * 0.62f
-        var us = h * 0.62f * 0.34f
-        val unit = unitText.uppercase()
+        var us = h * 0.62f * 0.26f
+        val unit = unitText.lowercase()
+        if (hideUnitFor != null && unitText == hideUnitFor) {
+            // Nur die Zahl, so groß wie es die Kachel zulässt
+            numberPaint.textAlign = Paint.Align.CENTER
+            var size = h * 0.62f
+            numberPaint.textSize = size
+            val avail = w - 2 * pad
+            val tw = numberPaint.measureText(numberText)
+            if (tw > avail) {
+                size *= avail / tw
+                numberPaint.textSize = size
+            }
+            numberPaint.color = Colors.TEXT
+            val bounds = android.graphics.Rect()
+            numberPaint.getTextBounds(numberText, 0, numberText.length, bounds)
+            canvas.drawText(numberText, w / 2f, h / 2f - (bounds.top + bounds.bottom) / 2f, numberPaint)
+            return
+        }
         numberPaint.textAlign = Paint.Align.LEFT
         unitPaint.textAlign = Paint.Align.LEFT
         numberPaint.textSize = ns
@@ -274,12 +293,12 @@ class SpeedGauge(ctx: Context) : View(ctx) {
         numberPaint.textSize = big * 0.50f
         canvas.drawText(numberText, cx, cy + big * 0.18f, numberPaint)
         unitPaint.color = needleColor
-        unitPaint.textSize = big * 0.115f
-        canvas.drawText(unitText.uppercase(), cx, cy + big * 0.40f, unitPaint)
+        unitPaint.textSize = big * 0.09f
+        canvas.drawText(unitText.lowercase(), cx, cy + big * 0.40f, unitPaint)
     }
 }
 
-class SpeedTile(ctx: Context, compactOnly: Boolean = false) : Tile(ctx) {
+class SpeedTile(ctx: Context, compactOnly: Boolean = false, hideUnit: Boolean = false) : Tile(ctx) {
     private val prefs = Prefs(ctx)
     private val mph = prefs.speedUnit == "mph"
     private val unitName = if (mph) "mph" else "km/h"
@@ -287,6 +306,7 @@ class SpeedTile(ctx: Context, compactOnly: Boolean = false) : Tile(ctx) {
         maxValue = prefs.speedMax.toFloat().coerceAtLeast(40f)
         needleColor = prefs.speedColor
         unitText = unitName
+        if (hideUnit) hideUnitFor = unitName
         forceCompact = compactOnly
         style = prefs.speedStyle
     }
@@ -348,7 +368,7 @@ class SpeedTile(ctx: Context, compactOnly: Boolean = false) : Tile(ctx) {
     }
 }
 
-// ---------------------------------------------------------------- Musik
+// ---------------------------------------------------------------- Media
 
 class MediaTile(ctx: Context) : Tile(ctx) {
     private val msm = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
@@ -382,7 +402,8 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         isHorizontalFadingEdgeEnabled = true
         isSelected = true
     }
-    private val artist = ctx.label("", 15f, Colors.ON_TILE_70).apply {
+    private val artist = ctx.label("", 15f, 0xF2FFFFFF.toInt()).apply {
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         isSingleLine = true
         ellipsize = TextUtils.TruncateAt.MARQUEE
         marqueeRepeatLimit = -1
@@ -418,11 +439,11 @@ class MediaTile(ctx: Context) : Tile(ctx) {
     private var mode = -1
     private var sideSize = -1
     private var accessMissing = false
-    private val prev = controlButton(android.R.drawable.ic_media_previous) {
+    private val prev = controlButton(R.drawable.ic_prev) {
         controller?.transportControls?.skipToPrevious()
     }
-    private val play = controlButton(android.R.drawable.ic_media_play) { togglePlay() }
-    private val next = controlButton(android.R.drawable.ic_media_next) {
+    private val play = controlButton(R.drawable.ic_play) { togglePlay() }
+    private val next = controlButton(R.drawable.ic_next) {
         controller?.transportControls?.skipToNext()
     }
 
@@ -447,25 +468,18 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         val image = FrameLayout(ctx).apply {
             addView(artBack, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(art, FrameLayout.LayoutParams(MATCH, MATCH))
-            addView(
-                View(ctx).apply {
-                    background = android.graphics.drawable.GradientDrawable(
-                        android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
-                        intArrayOf(0x80000000.toInt(), 0x00000000)
-                    )
-                },
-                FrameLayout.LayoutParams(MATCH, MATCH)
-            )
             val texts = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.BOTTOM
                 setPadding(ctx.dp(20), ctx.dp(12), ctx.dp(20), ctx.dp(10))
+                // Das Textfeld hebt sich mit einem halbtransparenten dunklen Grund vom Bild ab
+                setBackgroundColor(0x73000000)
                 addView(title)
                 addView(artist)
                 addView(progressRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(4) })
             }
             textsBox = texts
-            addView(texts, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(texts, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         }
         imageBox = image
         addView(image, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -556,6 +570,8 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         ImageButton(ctx).apply {
             setImageResource(res)
             setColorFilter(Color.WHITE)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(ctx.dp(8), ctx.dp(8), ctx.dp(8), ctx.dp(8))
             background = roundedBg(0x26FFFFFF, ctx.dp(20).toFloat())
             setOnClickListener { onClick() }
             // Gleich breite Tasten, damit sie auch in schmalen Kacheln nicht abgeschnitten werden
@@ -605,7 +621,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             artist.text = if (accessMissing) tr("Tippen: Benachrichtigungszugriff erlauben") else ""
             art.setImageDrawable(null)
             artBack.setImageDrawable(null)
-            play.setImageResource(android.R.drawable.ic_media_play)
+            play.setImageResource(R.drawable.ic_play)
             setBarTint(null)
             progressRow.visibility = View.GONE
             return
@@ -621,7 +637,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         setBarTint(bmp)
         val playing = c.playbackState?.state == PlaybackState.STATE_PLAYING
         play.setImageResource(
-            if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
+            if (playing) R.drawable.ic_pause else R.drawable.ic_play
         )
         updateProgress()
         handler.removeCallbacks(ticker)

@@ -17,8 +17,7 @@ object Layouts {
         "Zwei große Kacheln nebeneinander",
         "Zwei große Kacheln, darunter drei gleich große",
         "Große Kachel rechts, links zwei kleine, eine breite und eine flache",
-        "Große Kachel links, rechts zwei kleine, eine breite und eine flache",
-        "Schmale Spalte links, große Kachel, rechts zwei Kacheln und ein schmales Dock"
+        "Große Kachel links, rechts zwei kleine, eine breite und eine flache"
     )
     val COUNT = names.size
 

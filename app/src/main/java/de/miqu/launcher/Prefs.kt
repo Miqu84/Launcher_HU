@@ -16,10 +16,20 @@ class Prefs(ctx: Context) {
 
     /** Element Nr. i (0 bis 4) der Status-Kachel; leer = nicht belegt. Standard: WLAN und Helligkeit */
     fun statusItem(i: Int): String =
-        sp.getString("status_item_$i", null) ?: if (i == 0) "wifi" else if (i == 1) "bright" else ""
+        sp.getString("status_item_$i", null) ?: when (i) { 0 -> "speed"; 1 -> "wifi"; 2 -> "bright"; else -> "" }
 
     fun setStatusItem(i: Int, id: String) {
         sp.edit().putString("status_item_$i", id).apply()
+    }
+
+    /** Einmalig: die Geschwindigkeit war früher fest in der Status-Kachel und wird jetzt als erstes Element gewählt. */
+    fun migrateStatusSpeed() {
+        if (sp.getBoolean("status_speed_mig", false)) return
+        sp.edit().putBoolean("status_speed_mig", true).apply()
+        val cur = (0 until StatusItems.MAX).map { statusItem(it) }.filter { it.isNotEmpty() }
+        if ("speed" in cur) return
+        val list = (listOf("speed") + cur).take(StatusItems.MAX)
+        for (i in 0 until StatusItems.MAX) setStatusItem(i, list.getOrElse(i) { "" })
     }
 
     /** Gewählte Elemente der Status-Kachel in der Reihenfolge der Anzeige */
@@ -38,7 +48,7 @@ class Prefs(ctx: Context) {
 
     /** 0 = Kachel links, 1 = rechts, 2 = Mitte, 3 und 4 = zwei niedrige oben, 5 = zwei große, 6 = zwei große mit drei gleich großen darunter */
     var layoutMode: Int
-        get() = sp.getInt("layout_mode", 0)
+        get() = sp.getInt("layout_mode", 0).let { if (it > 8) 0 else it }
         set(v) {
             sp.edit().putInt("layout_mode", v).apply()
         }
