@@ -119,6 +119,8 @@ class SpeedGauge(ctx: Context) : View(ctx) {
         }
     /** Steht in der Einheit genau dieser Text, wird sie nicht gezeigt (nur die Zahl) */
     var hideUnitFor: String? = null
+    /** Vergrößert die Zahl in der Zahlenanzeige ohne Einheit (wenn die Fläche knapper wird) */
+    var numberScale: Float = 1f
     var unitText: String = "km/h"
         set(v) {
             field = v
@@ -170,7 +172,7 @@ class SpeedGauge(ctx: Context) : View(ctx) {
         if (hideUnitFor != null && unitText == hideUnitFor) {
             // Nur die Zahl, so groß wie es die Kachel zulässt
             numberPaint.textAlign = Paint.Align.CENTER
-            var size = h * 0.62f
+            var size = h * 0.62f * numberScale
             numberPaint.textSize = size
             val avail = w - 2 * pad
             val tw = numberPaint.measureText(numberText)
@@ -336,6 +338,11 @@ class SpeedTile(ctx: Context, compactOnly: Boolean = false, hideUnit: Boolean = 
                 setMargins(ctx.dp(4), ctx.dp(4), ctx.dp(4), ctx.dp(4))
             }
         )
+    }
+
+    fun setNumberScale(f: Float) {
+        gauge.numberScale = f
+        gauge.invalidate()
     }
 
     /** Tippen öffnet die Geschwindigkeits-Einstellungen. */
@@ -542,7 +549,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             1 -> btnSize + ctx.dp(24) + ctx.dp(16)
             else -> ctx.dp(3 * 42 + 8) + ctx.dp(12)
         }
-        textsBox.setPadding(ctx.dp(20), ctx.dp(12), endPad, ctx.dp(10))
+        textsBox.setPadding(ctx.dp(20), ctx.dp(12), if (m == 0) ctx.dp(20) else ctx.dp(16), ctx.dp(10))
         // Das Cover bleibt links der seitlichen Leiste und ragt nicht in den Tastenbereich
         val barW = when (m) {
             1 -> btnSize + ctx.dp(24)
@@ -550,6 +557,8 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             else -> 0
         }
         art.setPadding(ctx.dp(10), ctx.dp(10), ctx.dp(10) + barW, ctx.dp(10))
+        // Das Textfeld und der Lauftext enden links der Tastenleiste
+        textsBox.layoutParams = FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { rightMargin = barW }
         for (b in listOf(play, prev, next)) {
             b.layoutParams = when (m) {
                 0 -> LinearLayout.LayoutParams(0, ctx.dp(40), 1f).apply { marginEnd = ctx.dp(6) }

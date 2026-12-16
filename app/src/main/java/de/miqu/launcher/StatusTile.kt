@@ -433,7 +433,11 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
     private val drive = StatusIcon(ctx, StatusIcon.DRIVE)
     private val wxIcon = WeatherIcon(ctx)
 
-    private fun value(size: Float = 14f) = ctx.label("", size, Colors.TEXT, true).apply { gravity = Gravity.CENTER }
+    private fun value(size: Float = 14f) = ctx.label("", size, Colors.TEXT, true).apply {
+        gravity = Gravity.CENTER
+        includeFontPadding = false
+        setPadding(0, 0, 0, 0)
+    }
     private val satText = value()
     private val altText = value()
     private val driveText = value()
@@ -530,6 +534,12 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
         return cell
     }
 
+    /** Höhe einer Wertzeile samt kleiner Reserve, damit Zahlen nie unten abgeschnitten werden */
+    private fun textHeight(): Int {
+        val fm = satText.paint.fontMetrics
+        return (fm.descent - fm.ascent).toInt() + ctx.dp(6)
+    }
+
     private fun hasText(id: String) = id in setOf("sats", "alt", "drive", "weather")
 
     /**
@@ -550,7 +560,7 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
             if (pad > 0f) row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, pad))
             for (i in 0 until count) {
                 val id = grid[k++]
-                val textH = if (hasText(id)) ctx.dp(20) else 0
+                val textH = if (hasText(id)) textHeight() else 0
                 val size = (minOf(cw, ch - textH) * 0.8f).toInt().coerceIn(ctx.dp(18), ctx.dp(72))
                 row.addView(makeCell(id, size), LinearLayout.LayoutParams(0, MATCH, 1f))
             }
@@ -571,6 +581,8 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
         mode = m
         val gap = ctx.dp(14)
         val hasSpeed = "speed" in items
+        // Schmalere Zahlenfläche über den Symbolen: die Zahl behält ihre Größe und rückt nach oben
+        speed.setNumberScale(if (m == 1 && items.size > 1) 1.19f else 1f)
         val grid = items.filter { it != "speed" }
         val n = grid.size
         val hasGrid = n > 0
@@ -599,9 +611,9 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
             1 -> {
                 box.orientation = LinearLayout.VERTICAL
                 sep.layoutParams = LinearLayout.LayoutParams(MATCH, ctx.dp(1)).apply { leftMargin = gap; rightMargin = gap }
-                speed.view.layoutParams = LinearLayout.LayoutParams(MATCH, 0, if (hasGrid) 1.2f else 1f)
+                speed.view.layoutParams = LinearLayout.LayoutParams(MATCH, 0, if (hasGrid) 0.85f else 1f)
                 iconRow.layoutParams = LinearLayout.LayoutParams(MATCH, 0, 1f)
-                if (hasSpeed && hasGrid) ah = (h / 2.2f).toInt()
+                if (hasSpeed && hasGrid) ah = (h / 1.85f).toInt()
             }
             else -> {
                 box.orientation = LinearLayout.HORIZONTAL
