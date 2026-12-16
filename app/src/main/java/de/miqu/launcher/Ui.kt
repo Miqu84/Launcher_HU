@@ -123,3 +123,7 @@ fun <T : android.graphics.drawable.Drawable> T.tileFade(ctx: android.content.Con
     alpha = 255 - 255 * Prefs(ctx).tileTransp / 100
     return this
 }
+
+/** Sicherheitshinweis: einmal nach der Installation und dauerhaft unter Info und Hilfe */
+const val SAFETY_HINT =
+    "Bitte Einstellungen und Einrichtung nur im Stand vornehmen, nicht während der Fahrt. Die Bedienung lenkt ab. Der Fahrer bleibt jederzeit selbst für sicheres Fahren verantwortlich."

@@ -17,7 +17,8 @@ object Layouts {
         "Zwei große Kacheln nebeneinander",
         "Zwei große Kacheln, darunter drei gleich große",
         "Große Kachel rechts, links zwei kleine, eine breite und eine flache",
-        "Große Kachel links, rechts zwei kleine, eine breite und eine flache"
+        "Große Kachel links, rechts zwei kleine, eine breite und eine flache",
+        "Schmale Spalte links, große Kachel, rechts zwei Kacheln und ein schmales Dock"
     )
     val COUNT = names.size
 
@@ -34,10 +35,21 @@ object Layouts {
     const val L7_MID = 2.6f
     const val L7_LOW = 1.0f
 
+    // Anordnung 9: schmale Spalte, große Kachel, rechts zwei Kacheln und das Dock darunter
+    const val COL9 = 0.3f
+    const val BIG9 = 1.0f
+    const val RIGHT9 = 1.7f
+    const val R9_TOP = 1.0f
+    const val R9_MID = 1.4f
+
+    /** Schlüssel für das Dock in [rects] (nur Anordnung 9: das Dock liegt im rechten Teil) */
+    const val DOCK = 99
+
     /** Plätze (Slots), die eine Anordnung benutzt. Die übrigen bleiben unsichtbar. */
     fun slots(mode: Int): List<Int> = when (mode) {
         3, 4 -> listOf(0, 1, 2, 3)
         5 -> listOf(0, 3)
+        9 -> listOf(4, 0, 1, 3)
         6 -> listOf(0, 3, 1, 2, 4)
         else -> listOf(0, 1, 2, 3, 4)
     }
@@ -116,6 +128,19 @@ object Layouts {
                 out[3] = RectF(rx, y1 + g, r, y2)
                 out[4] = RectF(rx, y2 + g, r, b)
             }
+            9 -> {
+                val u = (total - 2 * g) / (COL9 + BIG9 + RIGHT9)
+                val cw = u * COL9
+                val bigW = u * BIG9
+                out[4] = RectF(l, t, l + cw, b)
+                out[0] = RectF(l + cw + g, t, l + cw + g + bigW, b)
+                val rx = l + cw + g + bigW + g
+                val dockH = (b - t) * 0.2f
+                val v = (b - t - dockH - 3 * g) / (R9_TOP + R9_MID)
+                out[1] = RectF(rx, t, r, t + v * R9_TOP)
+                out[3] = RectF(rx, t + v * R9_TOP + g, r, t + v * R9_TOP + g + v * R9_MID)
+                out[DOCK] = RectF(rx, b - dockH, r, b)
+            }
             5 -> {
                 out[0] = RectF(l, t, l + bw, b)
                 out[3] = RectF(l + bw + g, t, r, b)
@@ -158,14 +183,18 @@ class LayoutPreview(ctx: Context, private val mode: Int, private val highlight: 
         val pad = context.dp(5).toFloat()
         val g = context.dp(3).toFloat()
         val dockH = context.dp(9).toFloat()
-        val bot = h - pad - dockH - g
+        // Anordnung 9 bringt ihr Dock selbst mit, sonst liegt es unten über die ganze Breite
+        val own = mode == 9
+        val bot = if (own) h - pad else h - pad - dockH - g
         val small = (Colors.TEXT and 0xFFFFFF) or 0x66000000
 
         for ((slot, rect) in Layouts.rects(mode, pad, pad, w - pad, bot, g)) {
             paint.color = if (slot == highlight) Colors.TEAL else small
             c.drawRoundRect(rect, rr, rr, paint)
         }
-        paint.color = small
-        c.drawRoundRect(pad, h - pad - dockH, w - pad, h - pad, rr, rr, paint)
+        if (!own) {
+            paint.color = small
+            c.drawRoundRect(pad, h - pad - dockH, w - pad, h - pad, rr, rr, paint)
+        }
     }
 }

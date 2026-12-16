@@ -260,6 +260,9 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
     private var lastRows: List<Pair<String, Double>> = emptyList()
     private var lastWx: List<Pair<Wx, Boolean>> = emptyList()
     private val hourIcons = ArrayList<WeatherIcon>()
+
+    /** Meldet Temperatur, Wetter und Nacht (z. B. für das Wetter-Element der Status-Kachel) */
+    var onData: ((Int, Wx, Boolean) -> Unit)? = null
     private var sideRows = 3
     private val credit = ctx.label(WeatherProviders.name(prefs.weatherProvider), 11f, Colors.ON_TILE_70)
         .apply { gravity = Gravity.END }
@@ -650,6 +653,7 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
         hasData = true
         lastRows = r.rows
         lastWx = r.rowWx
+        onData?.invoke(r.temp.roundToInt(), r.wx, r.night)
         applyLayout()
         temp.text = "${r.temp.roundToInt()}°"
         desc.text = tr(describe(r.wx))

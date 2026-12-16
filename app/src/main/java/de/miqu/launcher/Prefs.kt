@@ -14,6 +14,17 @@ class Prefs(ctx: Context) {
         sp.edit().putString("slot_$i", type.id).apply()
     }
 
+    /** Element Nr. i (0 bis 4) der Status-Kachel; leer = nicht belegt. Standard: WLAN und Helligkeit */
+    fun statusItem(i: Int): String =
+        sp.getString("status_item_$i", null) ?: if (i == 0) "wifi" else if (i == 1) "bright" else ""
+
+    fun setStatusItem(i: Int, id: String) {
+        sp.edit().putString("status_item_$i", id).apply()
+    }
+
+    /** Gewählte Elemente der Status-Kachel in der Reihenfolge der Anzeige */
+    fun statusItems(): List<String> = (0 until StatusItems.MAX).map { statusItem(it) }.filter { it.isNotEmpty() }
+
     /** Maps-Hinweis ausblenden, solange der Startbildschirm vorne ist (Versuch, das System kann es verweigern) */
     var hideNavNotif: Boolean
         get() = sp.getBoolean("hide_nav_notif", false)
@@ -112,6 +123,13 @@ class Prefs(ctx: Context) {
         set(v) { sp.edit().putInt("wizard_step", v).apply() }
 
     /** Einrichtungs-Assistent wurde schon einmal gezeigt */
+    /** Der Sicherheitshinweis nach der Installation wurde bestätigt */
+    var safetyHintShown: Boolean
+        get() = sp.getBoolean("safety_hint_shown", false)
+        set(v) {
+            sp.edit().putBoolean("safety_hint_shown", v).apply()
+        }
+
     var setupDone: Boolean
         get() = sp.getBoolean("setup_done", false)
         set(v) {

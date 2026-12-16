@@ -69,7 +69,9 @@ class MainActivity : Activity() {
         setContentView(buildUi())
         for (i in 0 until Prefs.SLOT_COUNT) bindSlot(i)
         refreshFavorites()
-        if (prefs.setupDone) requestLocationIfNeeded() else handler.post { showSetup() }
+        if (prefs.setupDone) requestLocationIfNeeded()
+        else if (!prefs.safetyHintShown) handler.post { showSafetyHint { showSetup() } }
+        else handler.post { showSetup() }
         // App-Liste im Hintergrund vorbereiten, damit die Übersicht sofort öffnet
         AppCache.warm(this)
         val pkgFilter = android.content.IntentFilter().apply {
@@ -134,6 +136,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         NavInfo.homeVisible = true
+        DriveService.sync(this)
         MediaListener.instance?.refreshNow()
         MediaListener.instance?.hideNow()
         checkTheme()
@@ -222,6 +225,16 @@ class MainActivity : Activity() {
                 content.addView(makeHolder(0), lp(0, MATCH, Layouts.BIG7, r = m))
                 content.addView(col, lp(0, MATCH, 1f))
             }
+            9 -> {
+                // Schmale Spalte links, große Kachel, rechts zwei Kacheln und darunter das schmale Dock
+                content.addView(makeHolder(4), lp(0, MATCH, Layouts.COL9, r = m))
+                content.addView(makeHolder(0), lp(0, MATCH, Layouts.BIG9, r = m))
+                val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                col.addView(makeHolder(1), lp(MATCH, 0, Layouts.R9_TOP, b = m))
+                col.addView(makeHolder(3), lp(MATCH, 0, Layouts.R9_MID, b = m))
+                col.addView(buildDock(), lp(MATCH, dp(prefs.dockIcon) + dp(20), 0f))
+                content.addView(col, lp(0, MATCH, Layouts.RIGHT9))
+            }
             5 -> {
                 // Zwei große Kacheln nebeneinander
                 content.addView(makeHolder(0), lp(0, MATCH, Layouts.BIG, r = m))
@@ -259,8 +272,13 @@ class MainActivity : Activity() {
             }
         }
 
-        root.addView(content, lp(MATCH, 0, 1f, m, m, m, 0))
-        root.addView(buildDock(), lp(MATCH, dp(prefs.dockIcon) + dp(20), 0f, m, m, m, m))
+        if (prefs.layoutMode == 9) {
+            // Das Dock sitzt im rechten Teil der Anordnung
+            root.addView(content, lp(MATCH, 0, 1f, m, m, m, m))
+        } else {
+            root.addView(content, lp(MATCH, 0, 1f, m, m, m, 0))
+            root.addView(buildDock(), lp(MATCH, dp(prefs.dockIcon) + dp(20), 0f, m, m, m, m))
+        }
 
         val frame = FrameLayout(this)
         frame.addView(Backgrounds.createView(this, prefs), FrameLayout.LayoutParams(MATCH, MATCH))
@@ -424,6 +442,12 @@ class MainActivity : Activity() {
         styledDialog(this, "Dock-Transparenz", box, 560)
     }
 
+    /** In Anordnung 9 übernimmt die Status-Kachel diese Tasten, wenn sie als Element gewählt sind. */
+    private fun statusProvides(id: String): Boolean =
+        prefs.layoutMode == 9 &&
+            Layouts.slots(9).any { prefs.slot(it) == TileType.STATUS } &&
+            prefs.statusItems().contains(id)
+
     private fun buildDock(): View {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -433,21 +457,34 @@ class MainActivity : Activity() {
         }
         dockBar = bar
         val btn = (dp(prefs.dockIcon) * 0.88f).toInt()
-        bar.addView(dockButton(R.drawable.ic_apps, btn) { showAllApps() })
+        val gap = dp(10)
+        var leftN = 0
+        var rightN = 1 // "+" sitzt immer rechts
+        if (!statusProvides("apps")) {
+            bar.addView(dockButton(R.drawable.ic_apps, btn) { showAllApps() })
+            leftN++
+        }
         // Telefon-App (Standard-Telefon des Geräts)
-        val phoneBtn = dockButton(R.drawable.ic_phone, btn) { openPhone() }
-        phoneBtn.setOnLongClickListener {
-            choosePhoneApp()
-            true
+        if (!statusProvides("phone")) {
+            val phoneBtn = dockButton(R.drawable.ic_phone, btn) { openPhone() }
+            phoneBtn.setOnLongClickListener {
+                choosePhoneApp()
+                true
+            }
+            bar.addView(phoneBtn, lp(btn, btn, 0f, l = if (leftN > 0) gap else 0))
+            leftN++
         }
-        bar.addView(phoneBtn, lp(btn, btn, 0f, l = dp(10)))
         // Sprachbefehl (Google Assistent oder Sprachassistent des Geräts)
-        val micBtn = dockButton(R.drawable.ic_mic, btn) { openVoice() }
-        micBtn.setOnLongClickListener {
-            chooseVoice()
-            true
+        if (!statusProvides("mic")) {
+            val micBtn = dockButton(R.drawable.ic_mic, btn) { openVoice() }
+            micBtn.setOnLongClickListener {
+                chooseVoice()
+                true
+            }
+            bar.addView(micBtn, lp(btn, btn, 0f, l = if (leftN > 0) gap else 0))
+            leftN++
         }
-        bar.addView(micBtn, lp(btn, btn, 0f, l = dp(10)))
+        if (!statusProvides("settings")) rightN++
 
         val scroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -459,22 +496,29 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         scroll.addView(favBox, FrameLayout.LayoutParams(MATCH, MATCH))
-        // Links sitzt eine Taste, rechts zwei: der linke Rand gleicht das aus,
+        // Links und rechts sitzen unterschiedlich viele Tasten: der Rand gleicht das aus,
         // damit die Mitte des Bereichs genau die Dock-Mitte ist.
-        bar.addView(scroll, lp(0, MATCH, 1f, l = dp(12), r = btn + dp(22)))
+        val leftW = leftN * btn + maxOf(0, leftN - 1) * gap
+        val rightW = rightN * btn + (rightN - 1) * gap
+        bar.addView(
+            scroll,
+            lp(0, MATCH, 1f, l = dp(12) + maxOf(0, rightW - leftW), r = dp(12) + maxOf(0, leftW - rightW))
+        )
 
         bar.addView(dockButton(android.R.drawable.ic_input_add, btn) { addFavorite() }.apply { alpha = 0.45f })
-        val gear = dockButton(R.drawable.ic_gear, btn) { showSettings() }
-        // Langer Tipp öffnet die Android-Systemeinstellungen
-        gear.setOnLongClickListener {
-            try {
-                startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (e: Exception) {
-                Toast.makeText(this, tr("Systemeinstellungen nicht gefunden"), Toast.LENGTH_LONG).show()
+        if (!statusProvides("settings")) {
+            val gear = dockButton(R.drawable.ic_gear, btn) { showSettings() }
+            // Langer Tipp öffnet die Android-Systemeinstellungen
+            gear.setOnLongClickListener {
+                try {
+                    startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (e: Exception) {
+                    Toast.makeText(this, tr("Systemeinstellungen nicht gefunden"), Toast.LENGTH_LONG).show()
+                }
+                true
             }
-            true
+            bar.addView(gear, lp(btn, btn, 0f, l = gap))
         }
-        bar.addView(gear, lp(btn, btn, 0f, l = dp(10)))
         return bar
     }
 
@@ -567,7 +611,7 @@ class MainActivity : Activity() {
     }
 
     /** Startet die Sprachsuche. Langer Tipp auf das Mikrofon: Dienst wählen. */
-    private fun openVoice() {
+    fun openVoice() {
         val saved = prefs.voiceChoice?.split("|")
         if (saved != null && saved.size == 2) {
             if (saved[0] == "speech") {
@@ -605,7 +649,7 @@ class MainActivity : Activity() {
     }
 
     /** Öffnet die Telefon-App: gewählte, sonst Standard-Telefon, sonst Wähl-Bildschirm. */
-    private fun openPhone() {
+    fun openPhone() {
         val launch = { pkg: String ->
             packageManager.getLaunchIntentForPackage(pkg)?.let {
                 startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -707,6 +751,11 @@ class MainActivity : Activity() {
 
     private fun applyTile(i: Int, type: TileType) {
         prefs.setSlot(i, type)
+        if (prefs.layoutMode == 9) {
+            // Das Dock richtet sich danach, ob eine Status-Kachel da ist: alles neu aufbauen
+            applyLayout()
+            return
+        }
         bindSlot(i)
         settings?.refresh()
     }
@@ -1056,6 +1105,26 @@ class MainActivity : Activity() {
 
     fun refreshSettings() {
         settings?.refresh()
+    }
+
+    /** Einmaliger Hinweis nach der Installation, danach geht es mit der Einrichtung weiter. */
+    private fun showSafetyHint(next: () -> Unit) {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        val msg = label(SAFETY_HINT, 20f, Colors.TEXT)
+        msg.setPadding(dp(8), 0, dp(8), dp(8))
+        box.addView(msg)
+        lateinit var dlg: android.app.Dialog
+        box.addView(
+            bigButton(this, "Verstanden") { dlg.dismiss() },
+            LinearLayout.LayoutParams(MATCH, dp(64)).apply { topMargin = dp(16) }
+        )
+        dlg = styledDialog(this, "Sicherheitshinweis", box, 560, showClose = false)
+        dlg.setCancelable(false)
+        dlg.setOnDismissListener {
+            prefs.safetyHintShown = true
+            next()
+        }
     }
 
     fun showSetup() {

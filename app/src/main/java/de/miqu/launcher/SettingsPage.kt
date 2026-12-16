@@ -566,6 +566,27 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
             }
         }
         note("Die Skala passt sich der Höchstgeschwindigkeit an. Tippen auf die Geschwindigkeits-Kachel öffnet diese Seite. Automatisch zeigt in breiten oder flachen Kacheln nur die Zahl.")
+
+        section("Status-Kachel")
+        note("Bis zu fünf Elemente, frei wählbar. Sie erscheinen in der gewählten Reihenfolge. Die Kachel wählst du per langem Druck auf eine Kachel.")
+        for (i in 0 until StatusItems.MAX) {
+            val cur = a.prefs.statusItem(i)
+            val options = listOf("" to "Leer") + StatusItems.all
+            row(tr("Element") + " " + (i + 1), StatusItems.label(cur)) {
+                choose(tr("Element") + " " + (i + 1), options, cur) { id ->
+                    // Jedes Element nur einmal: steht es schon woanders, tauschen die beiden Plätze
+                    if (id.isNotEmpty()) {
+                        for (j in 0 until StatusItems.MAX) {
+                            if (j != i && a.prefs.statusItem(j) == id) a.prefs.setStatusItem(j, cur)
+                        }
+                    }
+                    a.prefs.setStatusItem(i, id)
+                    DriveService.sync(a)
+                    a.applyBackground()
+                }
+            }
+        }
+        note("Fahrzeit zählt im Hintergrund, solange sich das Fahrzeug bewegt, und beginnt jeden Tag bei null. Dafür läuft ein kleiner Dienst mit einer Benachrichtigung.")
     }
 
     private fun pageApps() {
@@ -653,6 +674,8 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
     }
 
     private fun pageHelp() {
+        section("Sicherheitshinweis")
+        note(SAFETY_HINT)
         section("Hilfe")
         row("Protokoll teilen", "Diagnose an den Entwickler schicken") { a.shareLog() }
         row("Protokoll kopieren") { a.copyLog() }

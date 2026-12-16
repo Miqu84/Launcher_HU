@@ -20,8 +20,10 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Einfache gezeichnete Symbole für die Status-Kachel. */
@@ -32,6 +34,10 @@ class StatusIcon(ctx: Context, var kind: Int) : View(ctx) {
         const val SUN = 2
         const val MOON = 3
         const val MOBILE = 4
+        const val BT = 5
+        const val SAT = 6
+        const val ALT = 7
+        const val DRIVE = 8
     }
 
     var tint: Int = Colors.TEXT
@@ -92,6 +98,68 @@ class StatusIcon(ctx: Context, var kind: Int) : View(ctx) {
                     val hgt = s * (0.8f + 0.6f * i)
                     c.drawRoundRect(RectF(x, base - hgt, x + bw, base), bw * 0.3f, bw * 0.3f, p)
                 }
+            }
+            BT -> {
+                // Bluetooth-Zeichen als durchgehende Linie
+                val s = m * 0.30f
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = s * 0.17f
+                val path = Path().apply {
+                    moveTo(cx - s * 0.55f, cy - s * 0.55f)
+                    lineTo(cx + s * 0.55f, cy + s * 0.55f)
+                    lineTo(cx, cy + s)
+                    lineTo(cx, cy - s)
+                    lineTo(cx + s * 0.55f, cy - s * 0.55f)
+                    lineTo(cx - s * 0.55f, cy + s * 0.55f)
+                }
+                c.drawPath(path, p)
+            }
+            SAT -> {
+                val s = m * 0.30f
+                p.style = Paint.Style.FILL
+                c.save()
+                c.translate(cx - s * 0.15f, cy - s * 0.15f)
+                c.rotate(-45f)
+                c.drawRoundRect(RectF(-s * 0.22f, -s * 0.34f, s * 0.22f, s * 0.34f), s * 0.08f, s * 0.08f, p)
+                for (side in listOf(-1f, 1f)) {
+                    val a = side * s * 0.34f
+                    val b = side * s * 0.70f
+                    val d = side * s * 0.76f
+                    val e = side * s * 1.12f
+                    c.drawRect(minOf(a, b), -s * 0.26f, maxOf(a, b), s * 0.26f, p)
+                    c.drawRect(minOf(d, e), -s * 0.26f, maxOf(d, e), s * 0.26f, p)
+                }
+                c.drawArc(RectF(-s * 0.2f, s * 0.30f, s * 0.2f, s * 0.70f), 0f, 180f, true, p)
+                c.restore()
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = s * 0.14f
+                for (r in listOf(s * 0.45f, s * 0.80f)) {
+                    c.drawArc(RectF(cx + s * 0.25f - r, cy + s * 0.70f - r, cx + s * 0.25f + r, cy + s * 0.70f + r), 5f, 75f, false, p)
+                }
+            }
+            ALT -> {
+                val s = m * 0.32f
+                p.style = Paint.Style.FILL
+                val mountains = Path().apply {
+                    moveTo(cx - s * 1.15f, cy + s * 0.75f)
+                    lineTo(cx - s * 0.40f, cy - s * 0.75f)
+                    lineTo(cx + s * 0.05f, cy + s * 0.10f)
+                    lineTo(cx + s * 0.40f, cy - s * 0.30f)
+                    lineTo(cx + s * 1.15f, cy + s * 0.75f)
+                    close()
+                }
+                c.drawPath(mountains, p)
+            }
+            DRIVE -> {
+                // Stoppuhr
+                val s = m * 0.28f
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = s * 0.17f
+                c.drawCircle(cx, cy + s * 0.15f, s * 0.85f, p)
+                c.drawLine(cx, cy - s * 0.95f, cx, cy - s * 0.72f, p)
+                c.drawLine(cx - s * 0.25f, cy - s * 0.95f, cx + s * 0.25f, cy - s * 0.95f, p)
+                c.drawLine(cx, cy + s * 0.15f, cx, cy - s * 0.38f, p)
+                c.drawLine(cx, cy + s * 0.15f, cx + s * 0.32f, cy + s * 0.40f, p)
             }
             SUN_A, SUN -> {
                 val s = m * 0.22f
@@ -345,17 +413,41 @@ object Dimmer {
     }
 }
 
-/** Status-Kachel: Geschwindigkeit, WLAN-Knopf und Helligkeit (Auto / Tag / Nacht). */
+/**
+ * Status-Kachel: Geschwindigkeit und bis zu fünf frei gewählte Elemente (WLAN, Helligkeit, Bluetooth,
+ * Satelliten, Höhe, Fahrzeit, Uhrzeit, Wetter, Apps, Telefon, Sprachbefehl, Einstellungen).
+ * Breit: alles nebeneinander. Höher: Geschwindigkeit oben, Elemente darunter.
+ * Schmale Spalte: nur die Elemente untereinander.
+ */
 class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
     private val prefs = Prefs(ctx)
+    private val items = prefs.statusItems()
     private val speed = SpeedTile(ctx, true)
+    private val handler = Handler(Looper.getMainLooper())
+
     private val wifi = StatusIcon(ctx, StatusIcon.WIFI)
     private val bright = StatusIcon(ctx, StatusIcon.SUN_A)
-    private val handler = Handler(Looper.getMainLooper())
+    private val bt = StatusIcon(ctx, StatusIcon.BT)
+    private val sat = StatusIcon(ctx, StatusIcon.SAT)
+    private val alt = StatusIcon(ctx, StatusIcon.ALT)
+    private val drive = StatusIcon(ctx, StatusIcon.DRIVE)
+    private val wxIcon = WeatherIcon(ctx)
+
+    private fun value(size: Float = 15f) = ctx.label("", size, Colors.TEXT, true).apply { gravity = Gravity.CENTER }
+    private val satText = value()
+    private val altText = value()
+    private val driveText = value()
+    private val tempText = value()
+    private val clockText = value(24f)
+
+    private val gps = GpsWatcher(ctx) { refreshValues() }
+    private var mini: WeatherTile? = null
 
     private val poll = object : Runnable {
         override fun run() {
             updateWifi()
+            updateBt()
+            refreshValues()
             handler.postDelayed(this, 3000L)
         }
     }
@@ -363,15 +455,8 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
     private fun divider() = View(ctx).apply { setBackgroundColor(Colors.WHITE_20) }
 
     private val sep = divider()
-    private val iconRow = LinearLayout(ctx).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        addView(wifi, LinearLayout.LayoutParams(0, MATCH, 1f))
-        addView(divider(), LinearLayout.LayoutParams(ctx.dp(1), MATCH).apply {
-            topMargin = ctx.dp(14); bottomMargin = ctx.dp(14)
-        })
-        addView(bright, LinearLayout.LayoutParams(0, MATCH, 1f))
-    }
+    private val iconRow = LinearLayout(ctx).apply { gravity = Gravity.CENTER }
+    private val cellViews = ArrayList<LinearLayout>()
     private val box = LinearLayout(ctx).apply {
         gravity = Gravity.CENTER
         background = roundedBg(Colors.TILE, ctx.tileRadius()).tileFade(ctx)
@@ -380,37 +465,124 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
         addView(sep)
         addView(iconRow)
     }
-    private var tall: Boolean? = null
+    private var mode = -1
 
     override val view: View = box
 
-    /** Breit und flach: alles nebeneinander. Höher und schmal: km/h oben, WLAN und Helligkeit darunter. */
-    override fun onResized(w: Int, h: Int) {
-        if (w <= 0 || h <= 0) return
-        val t = w < h * 2.0f
-        if (t == tall) return
-        tall = t
-        val m = ctx.dp(14)
-        if (t) {
-            box.orientation = LinearLayout.VERTICAL
-            speed.view.layoutParams = LinearLayout.LayoutParams(MATCH, 0, 1.4f)
-            sep.layoutParams = LinearLayout.LayoutParams(MATCH, ctx.dp(1)).apply { leftMargin = m; rightMargin = m }
-            iconRow.layoutParams = LinearLayout.LayoutParams(MATCH, 0, 1f)
-        } else {
-            box.orientation = LinearLayout.HORIZONTAL
-            speed.view.layoutParams = LinearLayout.LayoutParams(0, MATCH, 2f)
-            sep.layoutParams = LinearLayout.LayoutParams(ctx.dp(1), MATCH).apply { topMargin = m; bottomMargin = m }
-            iconRow.layoutParams = LinearLayout.LayoutParams(0, MATCH, 2f)
+    init {
+        if ("weather" in items) {
+            mini = WeatherTile(ctx, true).also { w ->
+                w.onData = { temp, wx, night ->
+                    tempText.text = "$temp°"
+                    wxIcon.wx = wx
+                    wxIcon.night = night
+                    wxIcon.invalidate()
+                }
+            }
         }
-        box.requestLayout()
+        updateBright()
     }
 
-    init {
-        wifi.setOnClickListener { openWifi() }
-        wifi.setOnLongClickListener { onLong(); true }
-        bright.setOnClickListener { cycle() }
-        bright.setOnLongClickListener { onLong(); true }
-        updateBright()
+    private fun action(id: String) {
+        val a = ctx as? MainActivity
+        when (id) {
+            "wifi" -> openWifi()
+            "bright" -> cycle()
+            "bt" -> openBluetooth()
+            "apps" -> a?.showAllApps()
+            "phone" -> a?.openPhone()
+            "mic" -> a?.openVoice()
+            "settings" -> a?.showSettings()
+        }
+    }
+
+    private fun drawableIcon(res: Int) = android.widget.ImageView(ctx).apply {
+        setImageResource(res)
+        setColorFilter(Colors.TEXT)
+        setPadding(ctx.dp(10), ctx.dp(10), ctx.dp(10), ctx.dp(10))
+    }
+
+    /** Ein Element als Zelle: Symbol, darunter ein Wert. */
+    private fun makeCell(id: String): LinearLayout {
+        val cell = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        fun icon(v: View) = cell.addView(v, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        fun text(v: TextView) = cell.addView(v, LinearLayout.LayoutParams(MATCH, WRAP))
+        when (id) {
+            "wifi" -> icon(wifi)
+            "bright" -> icon(bright)
+            "bt" -> icon(bt)
+            "sats" -> { icon(sat); text(satText) }
+            "alt" -> { icon(alt); text(altText) }
+            "drive" -> { icon(drive); text(driveText) }
+            "clock" -> cell.addView(clockText, LinearLayout.LayoutParams(MATCH, 0, 1f))
+            "weather" -> { icon(wxIcon); text(tempText) }
+            "apps" -> icon(drawableIcon(R.drawable.ic_apps))
+            "phone" -> icon(drawableIcon(R.drawable.ic_phone))
+            "mic" -> icon(drawableIcon(R.drawable.ic_mic))
+            "settings" -> icon(drawableIcon(R.drawable.ic_gear))
+        }
+        if (id in setOf("wifi", "bright", "bt", "apps", "phone", "mic", "settings")) {
+            cell.setOnClickListener { action(id) }
+        }
+        cell.setOnLongClickListener { onLong(); true }
+        return cell
+    }
+
+    private fun rebuild(narrow: Boolean) {
+        for (c in cellViews) c.removeAllViews()
+        cellViews.clear()
+        iconRow.removeAllViews()
+        for (id in items) {
+            val c = makeCell(id)
+            cellViews.add(c)
+            iconRow.addView(
+                c,
+                if (narrow) LinearLayout.LayoutParams(MATCH, 0, 1f) else LinearLayout.LayoutParams(0, MATCH, 1f)
+            )
+        }
+    }
+
+    override fun onResized(w: Int, h: Int) {
+        if (w <= 0 || h <= 0) return
+        val m = if (w < h * 0.7f) 2 else if (w < h * 2.0f) 1 else 0
+        if (m == mode) return
+        mode = m
+        val gap = ctx.dp(14)
+        when (m) {
+            2 -> {
+                box.orientation = LinearLayout.VERTICAL
+                speed.view.visibility = View.GONE
+                sep.visibility = View.GONE
+                iconRow.orientation = LinearLayout.VERTICAL
+                iconRow.layoutParams = LinearLayout.LayoutParams(MATCH, MATCH)
+            }
+            1 -> {
+                box.orientation = LinearLayout.VERTICAL
+                speed.view.visibility = View.VISIBLE
+                sep.visibility = View.VISIBLE
+                speed.view.layoutParams = LinearLayout.LayoutParams(MATCH, 0, 1.4f)
+                sep.layoutParams = LinearLayout.LayoutParams(MATCH, ctx.dp(1)).apply { leftMargin = gap; rightMargin = gap }
+                iconRow.orientation = LinearLayout.HORIZONTAL
+                iconRow.layoutParams = LinearLayout.LayoutParams(MATCH, 0, 1f)
+            }
+            else -> {
+                box.orientation = LinearLayout.HORIZONTAL
+                speed.view.visibility = View.VISIBLE
+                sep.visibility = View.VISIBLE
+                speed.view.layoutParams = LinearLayout.LayoutParams(0, MATCH, 2f)
+                sep.layoutParams = LinearLayout.LayoutParams(ctx.dp(1), MATCH).apply { topMargin = gap; bottomMargin = gap }
+                iconRow.orientation = LinearLayout.HORIZONTAL
+                iconRow.layoutParams = LinearLayout.LayoutParams(0, MATCH, 2f)
+            }
+        }
+        rebuild(m == 2)
+        updateWifi()
+        updateBt()
+        refreshValues()
+        box.requestLayout()
     }
 
     private fun openWifi() {
@@ -422,6 +594,14 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
             } catch (e2: Exception) {
                 Toast.makeText(ctx, tr("Einstellungen lassen sich nicht öffnen"), Toast.LENGTH_SHORT).show()
             }
+        }
+    }
+
+    private fun openBluetooth() {
+        try {
+            ctx.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            Toast.makeText(ctx, tr("Einstellungen lassen sich nicht öffnen"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -447,6 +627,30 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
             else -> StatusIcon.SUN_A
         }
         bright.invalidate()
+    }
+
+    private fun updateBt() {
+        val on = try {
+            android.bluetooth.BluetoothAdapter.getDefaultAdapter()?.isEnabled == true
+        } catch (e: Exception) {
+            false
+        }
+        bt.crossed = !on
+        bt.tint = if (on) Colors.TEXT else Colors.WHITE_70
+    }
+
+    /** Zahlen, Uhrzeit und Fahrzeit auffrischen. */
+    private fun refreshValues() {
+        if ("sats" in items) {
+            satText.text = if (gps.sats >= 0) gps.sats.toString() else "–"
+            sat.tint = if (gps.sats > 0) Colors.TEXT else Colors.WHITE_70
+        }
+        if ("alt" in items) {
+            altText.text = gps.altitude?.let { "${it.roundToInt()} m" } ?: "–"
+            alt.tint = if (gps.altitude != null) Colors.TEXT else Colors.WHITE_70
+        }
+        if ("drive" in items) driveText.text = DriveTime.format(DriveTime.ms(ctx))
+        if ("clock" in items) clockText.text = android.text.format.DateFormat.getTimeFormat(ctx).format(java.util.Date())
     }
 
     private fun updateWifi() {
@@ -485,10 +689,14 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
         handler.post(poll)
         Dimmer.apply(ctx)
         updateBright()
+        if ("alt" in items || "sats" in items) gps.start()
+        mini?.onStart()
     }
 
     override fun onStop() {
         speed.onStop()
         handler.removeCallbacks(poll)
+        gps.stop()
+        mini?.onStop()
     }
 }
