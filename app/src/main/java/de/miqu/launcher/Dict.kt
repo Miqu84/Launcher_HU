@@ -853,5 +853,9 @@ object Dict {
         e("MiQu Car Launcher", "MiQu Car Launcher", "MiQu Car Launcher")
         e("Fahrzeit wird erfasst", "Driving time is being recorded", "Se está registrando el tiempo de conducción")
         e("Media", "Media", "Multimedia")
+        e("Zoom nach Geschwindigkeit", "Zoom by speed", "Zoom según velocidad")
+        e("Stark (Stadt nah, Autobahn weit)", "Strong (close in town, far on the motorway)", "Fuerte (cerca en ciudad, lejos en autopista)")
+        e("Leicht", "Light", "Suave")
+        e("Aus (fester Zoom)", "Off (fixed zoom)", "Desactivado (zoom fijo)")
     }
 }

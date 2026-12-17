@@ -571,9 +571,13 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         if (loc.hasBearing() && loc.speed > 1.5f) bearing = loc.bearing.toDouble()
         targetBear = bearing
         targetTilt = prefs.mapTilt.toDouble()
-        // Bei schneller Fahrt etwas herauszoomen
+        // Je schneller, desto weiter heraus: langsam in der Stadt nah, auf der Autobahn weit
         val kmh = if (loc.hasSpeed()) loc.speed * 3.6 else 0.0
-        targetZoom = (17.6 - (kmh / 100.0) * 1.3).coerceIn(16.0, 17.6)
+        targetZoom = when (prefs.mapZoomMode) {
+            "off" -> 17.2
+            "light" -> (17.6 - (kmh / 100.0) * 1.3).coerceIn(16.0, 17.6)
+            else -> (17.8 - (kmh - 20.0).coerceAtLeast(0.0) / 100.0 * 3.0).coerceIn(14.6, 17.8)
+        }
         if (!gotFix) {
             gotFix = true
             gpsHint.visibility = View.GONE

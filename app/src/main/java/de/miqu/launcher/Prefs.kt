@@ -79,6 +79,13 @@ class Prefs(ctx: Context) {
         set(v) { sp.edit().putInt("dim_orig_value", v).apply() }
 
     /** Kippwinkel der eingebauten Karte in Grad (0 = flach von oben) */
+    /** Zoom nach Geschwindigkeit: "strong" (Stadt nah, Autobahn weit), "light" oder "off" */
+    var mapZoomMode: String
+        get() = sp.getString("map_zoom_mode", "strong") ?: "strong"
+        set(v) {
+            sp.edit().putString("map_zoom_mode", v).apply()
+        }
+
     var mapTilt: Int
         get() = sp.getInt("map_tilt", 60)
         set(v) {

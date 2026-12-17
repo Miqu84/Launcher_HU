@@ -634,6 +634,19 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
                 refresh()
             }
         }
+        val zooms = listOf(
+            "strong" to "Stark (Stadt nah, Autobahn weit)",
+            "light" to "Leicht",
+            "off" to "Aus (fester Zoom)"
+        )
+        val zoomName = zooms.firstOrNull { it.first == a.prefs.mapZoomMode }?.second ?: zooms[0].second
+        row("Zoom nach Geschwindigkeit", zoomName) {
+            choose("Zoom nach Geschwindigkeit", zooms, a.prefs.mapZoomMode) {
+                a.prefs.mapZoomMode = it
+                a.applyBackground()
+                refresh()
+            }
+        }
         val themes = listOf(
             "sun" to "Automatisch nach Tageszeit",
             "auto" to "Automatisch (wie der Launcher)",

@@ -442,10 +442,12 @@ class MediaTile(ctx: Context) : Tile(ctx) {
     }
     private var curBarW = 0
     private var panelH = 0
+    private var smallTile = false
 
     /** Das Cover endet über dem Textfeld und links der Tasten; der Farbverlauf dahinter läuft durch. */
     private fun applyArtPadding() {
-        art.setPadding(ctx.dp(10), ctx.dp(10), ctx.dp(10) + curBarW, maxOf(ctx.dp(10), panelH + ctx.dp(6)))
+        val below = if (smallTile) 0 else panelH + ctx.dp(6)
+        art.setPadding(ctx.dp(10), ctx.dp(10), ctx.dp(10) + curBarW, maxOf(ctx.dp(10), below))
     }
 
     private lateinit var imageBox: FrameLayout
@@ -526,6 +528,20 @@ class MediaTile(ctx: Context) : Tile(ctx) {
     override fun onResized(w: Int, h: Int) {
         // In kleinen Kacheln nur Titel und Interpret, ohne Fortschrittszeile, damit das Cover sichtbar bleibt.
         // Klein = sehr niedrig, oder schmal und zugleich nicht besonders hoch.
+        // Kleine Kachel: keine abgesetzte Textleiste, der Text liegt über einem leichten Verlauf auf dem Bild
+        val small = h < ctx.dp(150)
+        if (small != smallTile) {
+            smallTile = small
+            textsBox.background = if (small) {
+                android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                    intArrayOf(0xB3000000.toInt(), 0x00000000)
+                )
+            } else {
+                android.graphics.drawable.ColorDrawable(0x99000000.toInt())
+            }
+            applyArtPadding()
+        }
         val wantProgress = h >= ctx.dp(150) && (w >= ctx.dp(300) || h >= ctx.dp(300))
         if (wantProgress != showProgress) {
             showProgress = wantProgress
