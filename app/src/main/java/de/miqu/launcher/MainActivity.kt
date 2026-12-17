@@ -960,38 +960,38 @@ class MainActivity : Activity() {
         )
     }
 
-    /** Handy wählen, von dem Nachrichten kommen (Begleit-App "MiQu Nachrichten", Bluetooth). */
-    @SuppressLint("MissingPermission")
+    /** Koppelcode der Handy-App eingeben (Nachrichten vom Handy per WLAN-Hotspot). */
     fun choosePhone() {
-        if (!PhoneBridge.hasPermission(this)) {
-            requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 88)
-            Toast.makeText(this, tr("Bluetooth-Recht erlauben, danach nochmal tippen"), Toast.LENGTH_LONG).show()
-            return
+        val input = android.widget.EditText(this).apply {
+            setText(prefs.phoneCode)
+            hint = tr("Code aus der Handy-App")
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            setSingleLine()
         }
-        val devices = try {
-            android.bluetooth.BluetoothAdapter.getDefaultAdapter()?.bondedDevices?.toList().orEmpty()
-        } catch (e: Exception) {
-            emptyList()
-        }
-        val items = devices.map { d ->
-            val name = d.name ?: d.address
-            MenuItemDef(name, accent = d.address == prefs.phoneAddress) {
-                prefs.phoneAddress = d.address
-                prefs.phoneName = name
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(20), dp(8), dp(20), 0)
+        box.addView(
+            android.widget.TextView(this).apply {
+                text = tr("Die Handy-App „MiQu Nachrichten“ zeigt einen Code. Die HU muss im Hotspot des Handys hängen.")
+            }
+        )
+        box.addView(input)
+        android.app.AlertDialog.Builder(this)
+            .setTitle(tr("Handy für Nachrichten"))
+            .setView(box)
+            .setPositiveButton(tr("Speichern")) { _, _ ->
+                prefs.phoneCode = Crypt.normalize(input.text.toString())
                 PhoneBridge.restart()
                 settings?.refresh()
             }
-        } + MenuItemDef("Keines (aus)") {
-            prefs.phoneAddress = ""
-            prefs.phoneName = ""
-            PhoneBridge.restart()
-            settings?.refresh()
-        }
-        showBigMenu(
-            this, "Handy für Nachrichten", items,
-            message = if (devices.isEmpty()) "Es sind keine gekoppelten Geräte vorhanden. Bitte das Handy zuerst in den Bluetooth-Einstellungen koppeln." else
-                "Auf dem Handy muss die App „MiQu Nachrichten“ eingerichtet sein."
-        )
+            .setNeutralButton(tr("Aus")) { _, _ ->
+                prefs.phoneCode = ""
+                PhoneBridge.restart()
+                settings?.refresh()
+            }
+            .setNegativeButton(tr("Abbrechen"), null)
+            .show()
     }
 
     private val HIDDEN_ENTRY = "de.miqu.launcher.hidden-entry"

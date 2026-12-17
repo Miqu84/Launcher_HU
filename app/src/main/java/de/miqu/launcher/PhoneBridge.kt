@@ -1,21 +1,21 @@
 package de.miqu.launcher
 
-import android.Manifest
-import android.annotation.SuppressLint
-import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothSocket
 import android.content.Context
-import android.content.pm.PackageManager
+import android.net.wifi.WifiManager
 import org.json.JSONObject
 import java.io.OutputStream
+import java.net.InetSocketAddress
+import java.net.Socket
+import javax.crypto.spec.SecretKeySpec
 import kotlin.concurrent.thread
 
 /**
- * Verbindung zur Begleit-App "MiQu Nachrichten" auf dem Handy (Bluetooth, ohne Internet).
+ * Verbindung zur Begleit-App "MiQu Nachrichten" auf dem Handy (WLAN, verschlüsselt, ohne Internet).
+ * Die HU hängt im Hotspot des Handys und verbindet sich mit dessen Adresse (dem Gateway).
  * Das Handy schickt Nachrichten-Meldungen, der Launcher schickt Antworten und Löschbefehle zurück.
  */
 object PhoneBridge {
-    val UUID: java.util.UUID = java.util.UUID.fromString("e7c91e24-c36d-410f-b0ba-6cfcec00f806")
+    const val PORT = 38417
 
     class Remote(
         val id: String, val pkg: String, val app: String, val who: String,
@@ -27,17 +27,14 @@ object PhoneBridge {
     @Volatile var connected = false
         private set
     @Volatile private var started = false
-    @Volatile private var socket: BluetoothSocket? = null
+    @Volatile private var socket: Socket? = null
     @Volatile private var out: OutputStream? = null
-    @Volatile private var lastResult: Pair<String, Boolean>? = null
+    @Volatile private var key: SecretKeySpec? = null
+    private var lastError = ""
 
     fun list(): List<Remote> = synchronized(msgs) { msgs.values.toList() }
 
-    fun hasPermission(ctx: Context): Boolean =
-        android.os.Build.VERSION.SDK_INT < 31 ||
-            ctx.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
-
-    /** Startet die Verbindungsschleife (einmal). Ohne gewähltes Handy passiert nichts. */
+    /** Startet die Verbindungsschleife (einmal). Ohne Koppelcode passiert nichts. */
     fun start(ctx: Context) {
         if (started) return
         started = true
@@ -45,59 +42,95 @@ object PhoneBridge {
         thread(isDaemon = true) {
             var fails = 0
             while (true) {
-                val prefs = Prefs(app)
-                val addr = prefs.phoneAddress
-                if (addr.isEmpty() || !hasPermission(app)) {
-                    Thread.sleep(5000)
+                val code = Prefs(app).phoneCode
+                if (code.isEmpty()) {
+                    try { Thread.sleep(5000) } catch (e: InterruptedException) { }
                     continue
                 }
                 val ok = try {
-                    connectOnce(app, addr)
+                    connectOnce(app, code)
                 } catch (e: Exception) {
+                    val m = e.javaClass.simpleName + ": " + (e.message ?: "").take(60)
+                    if (m != lastError) {
+                        lastError = m
+                        Logger.log(app, "Handy: Verbindung fehlgeschlagen ($m)")
+                    }
                     false
                 }
                 connected = false
                 synchronized(msgs) { msgs.clear() }
                 NotifCenter.changed()
-                // Nach einem Fehlversuch länger warten, damit das Bluetooth der HU nicht dauernd belastet wird
-                fails = if (ok) 0 else minOf(fails + 1, 6)
-                Thread.sleep(if (ok) 3000L else 8000L * fails)
+                // Nach Fehlversuchen länger warten
+                fails = if (ok) 0 else minOf(fails + 1, 5)
+                try {
+                    Thread.sleep(if (ok) 3000L else 4000L * (fails + 1))
+                } catch (e: InterruptedException) { }
             }
         }
     }
 
-    /** Neue Geräte-Wahl: laufende Verbindung beenden, die Schleife verbindet neu. */
+    /** Neuer Code oder aus: laufende Verbindung beenden, die Schleife verbindet neu. */
     fun restart() {
         try { socket?.close() } catch (e: Exception) { }
     }
 
-    @SuppressLint("MissingPermission")
-    private fun connectOnce(ctx: Context, addr: String): Boolean {
-        val adapter = BluetoothAdapter.getDefaultAdapter() ?: return false
-        if (!adapter.isEnabled) return false
-        adapter.cancelDiscovery()
-        val device = adapter.getRemoteDevice(addr)
-        val s = device.createRfcommSocketToServiceRecord(UUID)
+    /** Adresse des Handys = Gateway des WLANs, in dem die HU hängt (Hotspot des Handys) */
+    @Suppress("DEPRECATION")
+    private fun phoneHost(ctx: Context): String? {
+        val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return null
+        val gw = wm.dhcpInfo?.gateway ?: 0
+        if (gw == 0) return null
+        return "${gw and 255}.${(gw shr 8) and 255}.${(gw shr 16) and 255}.${(gw shr 24) and 255}"
+    }
+
+    private fun connectOnce(ctx: Context, code: String): Boolean {
+        val host = phoneHost(ctx) ?: return false
+        val k = Crypt.key(code)
+        val s = Socket()
+        s.connect(InetSocketAddress(host, PORT), 4000)
+        s.soTimeout = 45000
+        s.tcpNoDelay = true
         socket = s
-        s.connect()
-        out = s.outputStream
-        connected = true
-        Logger.log(ctx, "Handy verbunden")
+        out = s.getOutputStream()
+        key = k
+        var gotAny = false
         try {
-            val reader = s.inputStream.bufferedReader(Charsets.UTF_8)
+            send(JSONObject().put("t", "hello"))
+            // Alle 15 Sekunden ein Lebenszeichen, damit beide Seiten eine tote Verbindung merken
+            thread(isDaemon = true) {
+                while (socket === s && !s.isClosed) {
+                    try { Thread.sleep(15000) } catch (e: InterruptedException) { }
+                    send(JSONObject().put("t", "ping"))
+                }
+            }
+            val reader = s.getInputStream().bufferedReader(Charsets.UTF_8)
             while (true) {
                 val line = reader.readLine() ?: break
-                onLine(line)
+                val plain = Crypt.dec(k, line) ?: break
+                if (!gotAny) {
+                    gotAny = true
+                    connected = true
+                    lastError = ""
+                    Logger.log(ctx, "Handy verbunden")
+                    NotifCenter.changed()
+                }
+                onLine(plain)
             }
         } catch (e: Exception) {
-            // Verbindung weg
+            // Verbindung weg oder Zeitüberschreitung
         } finally {
             try { s.close() } catch (e: Exception) { }
             out = null
             socket = null
+            key = null
         }
-        Logger.log(ctx, "Handy getrennt")
-        return true
+        if (gotAny) {
+            Logger.log(ctx, "Handy getrennt")
+        } else if (lastError != "Code falsch") {
+            lastError = "Code falsch"
+            Logger.log(ctx, "Handy: Verbindung abgewiesen, Koppelcode prüfen")
+        }
+        return gotAny
     }
 
     private fun onLine(line: String) {
@@ -117,7 +150,6 @@ object PhoneBridge {
                     synchronized(msgs) { msgs.remove(o.optString("id")) }
                     NotifCenter.changed()
                 }
-                "result" -> lastResult = Pair(o.optString("id"), o.optBoolean("ok"))
             }
         } catch (e: Exception) {
             // ungültige Zeile ignorieren
@@ -126,9 +158,10 @@ object PhoneBridge {
 
     private fun send(obj: JSONObject): Boolean {
         val o = out ?: return false
+        val k = key ?: return false
         return synchronized(lock) {
             try {
-                o.write((obj.toString() + "\n").toByteArray(Charsets.UTF_8))
+                o.write((Crypt.enc(k, obj.toString()) + "\n").toByteArray(Charsets.UTF_8))
                 o.flush()
                 true
             } catch (e: Exception) {

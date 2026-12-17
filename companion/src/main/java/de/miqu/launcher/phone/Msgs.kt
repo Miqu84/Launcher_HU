@@ -9,8 +9,6 @@ import org.json.JSONObject
 
 /** Erkennt Nachrichten-Meldungen und baut daraus die Daten für den Launcher im Auto. */
 object Msgs {
-    val UUID: java.util.UUID = java.util.UUID.fromString("e7c91e24-c36d-410f-b0ba-6cfcec00f806")
-
     private val PACKAGES = setOf(
         "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "org.thoughtcrime.securesms",
         "com.google.android.apps.messaging", "com.samsung.android.messaging", "com.android.mms",

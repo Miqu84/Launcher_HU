@@ -883,5 +883,10 @@ object Dict {
         e("Es sind keine gekoppelten Geräte vorhanden. Bitte das Handy zuerst in den Bluetooth-Einstellungen koppeln.", "No paired devices. Please pair the phone in the Bluetooth settings first.", "No hay dispositivos emparejados. Empareja primero el móvil en los ajustes de Bluetooth.")
         e("Auf dem Handy muss die App „MiQu Nachrichten“ eingerichtet sein.", "The app 'MiQu Nachrichten' must be set up on the phone.", "La app 'MiQu Nachrichten' debe estar configurada en el móvil.")
         e("Aus", "Off", "Desactivado")
+        e("Code aus der Handy-App", "Code from the phone app", "Código de la app del móvil")
+        e("Die Handy-App „MiQu Nachrichten“ zeigt einen Code. Die HU muss im Hotspot des Handys hängen.", "The phone app 'MiQu Nachrichten' shows a code. The head unit must be connected to the phone's hotspot.", "La app 'MiQu Nachrichten' muestra un código. La unidad debe estar conectada al hotspot del móvil.")
+        e("Speichern", "Save", "Guardar")
+        e("Verbunden", "Connected", "Conectado")
+        e("Nicht verbunden", "Not connected", "No conectado")
     }
 }

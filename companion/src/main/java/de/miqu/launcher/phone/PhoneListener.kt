@@ -1,32 +1,32 @@
 package de.miqu.launcher.phone
 
-import android.Manifest
-import android.annotation.SuppressLint
-import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothServerSocket
-import android.bluetooth.BluetoothSocket
-import android.content.pm.PackageManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONObject
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.io.OutputStream
+import javax.crypto.spec.SecretKeySpec
 import kotlin.concurrent.thread
 
 /**
- * Liest Nachrichten-Meldungen und gibt sie per Bluetooth an den Launcher im Auto weiter.
- * Das Auto verbindet sich mit diesem Handy; nur das in der App gewählte Gerät wird angenommen.
+ * Liest Nachrichten-Meldungen und gibt sie über das WLAN (Hotspot dieses Handys) verschlüsselt
+ * an den Launcher im Auto weiter. Ohne den richtigen Koppelcode wird jede Verbindung abgewiesen.
  */
 class PhoneListener : NotificationListenerService() {
 
     companion object {
+        const val PORT = 38417
         @Volatile var status: String = "Dienst nicht aktiv"
     }
 
     private val lock = Any()
     @Volatile private var running = false
-    @Volatile private var server: BluetoothServerSocket? = null
-    @Volatile private var socket: BluetoothSocket? = null
+    @Volatile private var server: ServerSocket? = null
+    @Volatile private var socket: Socket? = null
     @Volatile private var out: OutputStream? = null
+    @Volatile private var key: SecretKeySpec? = null
 
     override fun onListenerConnected() {
         status = "Wartet auf das Auto"
@@ -43,10 +43,6 @@ class PhoneListener : NotificationListenerService() {
         super.onDestroy()
     }
 
-    private fun hasBtPermission(): Boolean =
-        android.os.Build.VERSION.SDK_INT < 31 ||
-            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
-
     private fun stopServer() {
         running = false
         try { server?.close() } catch (e: Exception) { }
@@ -56,30 +52,26 @@ class PhoneListener : NotificationListenerService() {
         out = null
     }
 
-    @SuppressLint("MissingPermission")
     private fun startServer() {
         if (running) return
         running = true
         thread(isDaemon = true) {
             while (running) {
                 try {
-                    val adapter = BluetoothAdapter.getDefaultAdapter()
-                    if (adapter == null || !adapter.isEnabled || !hasBtPermission()) {
-                        status = if (!hasBtPermission()) "Bluetooth-Recht fehlt" else "Bluetooth ist aus"
-                        Thread.sleep(8000)
-                        continue
-                    }
-                    val ss = adapter.listenUsingRfcommWithServiceRecord("MiQuNotify", Msgs.UUID)
+                    val ss = ServerSocket()
+                    ss.reuseAddress = true
+                    ss.bind(InetSocketAddress(PORT))
                     server = ss
                     status = "Wartet auf das Auto"
-                    val s = ss.accept()
-                    try { ss.close() } catch (e: Exception) { }
-                    server = null
-                    handle(s)
+                    while (running) {
+                        val s = ss.accept()
+                        handle(s)
+                    }
                 } catch (e: Exception) {
                     try { server?.close() } catch (e2: Exception) { }
                     server = null
                     if (running) {
+                        status = "Netzwerkfehler, neuer Versuch"
                         try { Thread.sleep(3000) } catch (e3: InterruptedException) { }
                     }
                 }
@@ -87,42 +79,58 @@ class PhoneListener : NotificationListenerService() {
         }
     }
 
-    @SuppressLint("MissingPermission")
-    private fun handle(s: BluetoothSocket) {
-        val allowed = getSharedPreferences("cfg", MODE_PRIVATE).getString("hu", "") ?: ""
-        if (allowed.isEmpty() || !allowed.equals(s.remoteDevice.address, ignoreCase = true)) {
-            // Nicht das gewählte Gerät: sofort trennen
-            try { s.close() } catch (e: Exception) { }
-            return
-        }
-        socket = s
-        out = s.outputStream
-        status = "Verbunden mit " + (try { s.remoteDevice.name } catch (e: Exception) { null } ?: allowed)
+    private fun handle(s: Socket) {
         try {
+            s.soTimeout = 45000
+            s.tcpNoDelay = true
+            val code = Code.get(this)
+            val k = Crypt.key(code)
+            val reader = s.getInputStream().bufferedReader(Charsets.UTF_8)
+            // Die erste Zeile muss mit dem richtigen Koppelcode verschlüsselt sein
+            val first = reader.readLine()?.let { Crypt.dec(k, it) }
+            if (first == null || JSONObject(first).optString("t") != "hello") {
+                s.close()
+                return
+            }
+            key = k
+            socket = s
+            out = s.getOutputStream()
+            status = "Verbunden mit dem Auto"
+            send(JSONObject().put("t", "hello"))
             // Beim Verbinden alle aktuellen Nachrichten schicken
             for (sbn in activeNotifications.orEmpty()) {
                 if (Msgs.isMessage(sbn)) Msgs.toJson(this, sbn)?.let { send(it) }
             }
-            val reader = s.inputStream.bufferedReader(Charsets.UTF_8)
+            thread(isDaemon = true) {
+                while (socket === s && !s.isClosed) {
+                    try { Thread.sleep(15000) } catch (e: InterruptedException) { }
+                    send(JSONObject().put("t", "ping"))
+                }
+            }
             while (running) {
                 val line = reader.readLine() ?: break
-                onCommand(line)
+                val plain = Crypt.dec(k, line) ?: break
+                onCommand(plain)
             }
         } catch (e: Exception) {
-            // Verbindung weg
+            // Verbindung weg oder Zeitüberschreitung
         } finally {
             try { s.close() } catch (e: Exception) { }
-            socket = null
-            out = null
-            if (running) status = "Wartet auf das Auto"
+            if (socket === s) {
+                socket = null
+                out = null
+                key = null
+                if (running) status = "Wartet auf das Auto"
+            }
         }
     }
 
     private fun send(obj: JSONObject) {
         val o = out ?: return
+        val k = key ?: return
         synchronized(lock) {
             try {
-                o.write((obj.toString() + "\n").toByteArray(Charsets.UTF_8))
+                o.write((Crypt.enc(k, obj.toString()) + "\n").toByteArray(Charsets.UTF_8))
                 o.flush()
             } catch (e: Exception) {
                 try { socket?.close() } catch (e2: Exception) { }
@@ -157,4 +165,25 @@ class PhoneListener : NotificationListenerService() {
         if (sbn == null || out == null || !Msgs.isMessage(sbn)) return
         send(JSONObject().put("t", "removed").put("id", sbn.key))
     }
+}
+
+/** Koppelcode: acht Zeichen, wird einmal erzeugt und in der Handy-App angezeigt. */
+object Code {
+    private const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+    fun get(ctx: android.content.Context): String {
+        val p = ctx.getSharedPreferences("cfg", android.content.Context.MODE_PRIVATE)
+        var c = p.getString("code", "") ?: ""
+        if (c.length != 8) c = renew(ctx)
+        return c
+    }
+
+    fun renew(ctx: android.content.Context): String {
+        val r = java.security.SecureRandom()
+        val c = (1..8).map { ALPHABET[r.nextInt(ALPHABET.length)] }.joinToString("")
+        ctx.getSharedPreferences("cfg", android.content.Context.MODE_PRIVATE).edit().putString("code", c).apply()
+        return c
+    }
+
+    fun pretty(c: String) = c.substring(0, 4) + "-" + c.substring(4)
 }

@@ -91,13 +91,10 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("show_speed_limit", true)
         set(v) { sp.edit().putBoolean("show_speed_limit", v).apply() }
 
-    /** Bluetooth-Adresse und Name des Handys, von dem Nachrichten kommen (leer = aus) */
-    var phoneAddress: String
-        get() = sp.getString("phone_addr", "") ?: ""
-        set(v) { sp.edit().putString("phone_addr", v).apply() }
-    var phoneName: String
-        get() = sp.getString("phone_name", "") ?: ""
-        set(v) { sp.edit().putString("phone_name", v).apply() }
+    /** Koppelcode der Handy-App "MiQu Nachrichten" (leer = Nachrichten vom Handy aus) */
+    var phoneCode: String
+        get() = sp.getString("phone_code", "") ?: ""
+        set(v) { sp.edit().putString("phone_code", v).apply() }
 
     var mapTilt: Int
         get() = sp.getInt("map_tilt", 60)
