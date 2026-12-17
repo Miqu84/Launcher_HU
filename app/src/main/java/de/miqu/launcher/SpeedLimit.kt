@@ -21,48 +21,46 @@ import kotlin.math.hypot
  * dann bleibt die Anzeige weg.
  */
 class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) -> Unit) {
-    private var lastInfo = ""
-    private val main = android.os.Handler(android.os.Looper.getMainLooper())
-    @Volatile private var busy = false
-    private var lastLat = 0.0
-    private var lastLon = 0.0
-    private var lastAt = 0L
-    private var failedAt = 0L
-    private var hasQuery = false
+    /** Eine Straße aus den Kartendaten mit ihrem Verlauf */
+    private class Way(val id: Long, val tags: JSONObject, val lat: DoubleArray, val lon: DoubleArray)
 
-    /** Mit jeder Standortmeldung aufrufen; fragt nur nach rund 60 m Fahrt oder alle 20 s neu ab. */
+    private var lastInfo = ""
+    @Volatile private var busy = false
+    @Volatile private var ways: List<Way> = emptyList()
+    @Volatile private var hasCache = false
+    @Volatile private var cLat = 0.0
+    @Volatile private var cLon = 0.0
+    @Volatile private var cAt = 0L
+    @Volatile private var failedAt = 0L
+    private var lastEval = 0L
+    private var lastWay = -1L
+    private var preferred = 0
+    private var posLat = 0.0
+    private var posLon = 0.0
+    private var posBearing: Double? = null
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /**
+     * Mit jeder Standortmeldung aufrufen. Die Straßen der Umgebung (300 m) werden einmal geladen
+     * und lokal ausgewertet, so bleibt die Anzeige auch bei langsamen oder ausgefallenen Servern da.
+     */
     fun update(lat: Double, lon: Double, bearing: Double?, speedMs: Float) {
-        if (busy) return
+        posLat = lat
+        posLon = lon
+        posBearing = bearing
         val now = android.os.SystemClock.elapsedRealtime()
-        if (now - failedAt < 30000L && failedAt != 0L) return
-        val moved = if (hasQuery) dist(lat, lon, lastLat, lastLon) else 1e9
-        val due = moved >= 60.0 || (speedMs > 1f && now - lastAt > 20000L)
-        if (!due) return
-        busy = true
-        hasQuery = true
-        lastLat = lat
-        lastLon = lon
-        lastAt = now
-        thread(isDaemon = true) {
-            var result: Int? = null
-            var ok = false
-            var info = ""
-            try {
-                val r = query(lat, lon, bearing)
-                result = r.first
-                info = r.second
-                ok = true
-            } catch (e: Exception) {
-                info = "Fehler " + e.javaClass.simpleName + ": " + (e.message ?: "").take(80)
-            }
-            // Nur Änderungen ins Protokoll, damit es klein bleibt
-            if (info != lastInfo) {
-                lastInfo = info
-                Logger.log(ctx, "Tempolimit: $info")
-            }
-            failedAt = if (ok) 0L else android.os.SystemClock.elapsedRealtime()
-            busy = false
-            if (ok) main.post { onResult(result) }
+        val stale = !hasCache || dist(lat, lon, cLat, cLon) > 150.0 || now - cAt > 600000L
+        if (stale && !busy && (failedAt == 0L || now - failedAt > 8000L)) fetch(lat, lon)
+        if (hasCache && now - lastEval >= 1000L) {
+            lastEval = now
+            evaluate(lat, lon, bearing)
+        }
+    }
+
+    private fun logInfo(info: String) {
+        if (info != lastInfo) {
+            lastInfo = info
+            Logger.log(ctx, "Tempolimit: $info")
         }
     }
 
@@ -74,16 +72,71 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
 
     private val SERVERS = listOf(
         "https://overpass-api.de/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter",
         "https://overpass.kumi.systems/api/interpreter",
-        "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+        "https://overpass.openstreetmap.fr/api/interpreter"
     )
 
-    /** Abfrage mit Ausweichserver; Ergebnis: Limit und eine kurze Beschreibung für das Protokoll */
-    private fun query(lat: Double, lon: Double, bearing: Double?): Pair<Int?, String> {
-        var last: Exception? = null
-        for (server in SERVERS) {
+    private fun fetch(lat: Double, lon: Double) {
+        busy = true
+        thread(isDaemon = true) {
             try {
-                return queryOne(server, lat, lon, bearing)
+                val list = download(lat, lon)
+                ways = list
+                cLat = lat
+                cLon = lon
+                cAt = android.os.SystemClock.elapsedRealtime()
+                hasCache = true
+                failedAt = 0L
+                main.post { evaluate(posLat, posLon, posBearing) }
+            } catch (e: Exception) {
+                failedAt = android.os.SystemClock.elapsedRealtime()
+                logInfo("Fehler " + e.javaClass.simpleName + ": " + (e.message ?: "").take(80))
+            }
+            busy = false
+        }
+    }
+
+    /** Lädt die Straßen rund um den Standort; probiert nacheinander mehrere Server */
+    private fun download(lat: Double, lon: Double): List<Way> {
+        val roads = "motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|" +
+            "motorway_link|trunk_link|primary_link|secondary_link|tertiary_link"
+        val q = "[out:json][timeout:10];way(around:300,$lat,$lon)[highway~\"^($roads)$\"];out tags geom;"
+        var last: Exception? = null
+        for (k in SERVERS.indices) {
+            val idx = (preferred + k) % SERVERS.size
+            try {
+                val url = URL(SERVERS[idx] + "?data=" + java.net.URLEncoder.encode(q, "UTF-8"))
+                val c = url.openConnection() as HttpURLConnection
+                c.connectTimeout = 4000
+                c.readTimeout = 9000
+                c.setRequestProperty("User-Agent", "MiQuCarLauncher/1.0 (Tempolimit)")
+                val text = try {
+                    if (c.responseCode != 200) throw java.io.IOException("HTTP " + c.responseCode)
+                    c.inputStream.bufferedReader().readText()
+                } finally {
+                    c.disconnect()
+                }
+                val els = JSONObject(text).optJSONArray("elements")
+                val out = ArrayList<Way>()
+                if (els != null) {
+                    for (i in 0 until els.length()) {
+                        val el = els.getJSONObject(i)
+                        val g = el.optJSONArray("geometry") ?: continue
+                        if (g.length() < 2) continue
+                        val la = DoubleArray(g.length())
+                        val lo = DoubleArray(g.length())
+                        for (j in 0 until g.length()) {
+                            val pt = g.getJSONObject(j)
+                            la[j] = pt.getDouble("lat")
+                            lo[j] = pt.getDouble("lon")
+                        }
+                        out.add(Way(el.optLong("id"), el.optJSONObject("tags") ?: JSONObject(), la, lo))
+                    }
+                }
+                preferred = idx
+                logInfo("Straßendaten geladen: " + out.size + " Straßen (Server " + (idx + 1) + ")")
+                return out
             } catch (e: Exception) {
                 last = e
             }
@@ -91,40 +144,23 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
         throw last ?: java.io.IOException("kein Server")
     }
 
-    private fun queryOne(server: String, lat: Double, lon: Double, bearing: Double?): Pair<Int?, String> {
-        val roads = "motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|" +
-            "motorway_link|trunk_link|primary_link|secondary_link|tertiary_link"
-        val q = "[out:json][timeout:8];way(around:30,$lat,$lon)[highway~\"^($roads)$\"];out tags geom;"
-        val url = URL(server + "?data=" + java.net.URLEncoder.encode(q, "UTF-8"))
-        val c = url.openConnection() as HttpURLConnection
-        c.connectTimeout = 6000
-        c.readTimeout = 8000
-        c.setRequestProperty("User-Agent", "MiQuCarLauncher/1.0 (Tempolimit)")
-        val text = try {
-            if (c.responseCode != 200) throw java.io.IOException("HTTP " + c.responseCode)
-            c.inputStream.bufferedReader().readText()
-        } finally {
-            c.disconnect()
-        }
-        val els = JSONObject(text).optJSONArray("elements") ?: return Pair(null, "keine Straße in der Nähe")
-        var best: JSONObject? = null
+    /** Nächste Straße zum Standort suchen und deren Tempolimit melden */
+    private fun evaluate(lat: Double, lon: Double, bearing: Double?) {
+        var best: Way? = null
         var bestD = 1e9
         val cosLat = cos(Math.toRadians(lat))
-        for (i in 0 until els.length()) {
-            val el = els.getJSONObject(i)
-            val geom = el.optJSONArray("geometry") ?: continue
-            for (j in 0 until geom.length() - 1) {
-                val a = geom.getJSONObject(j)
-                val b = geom.getJSONObject(j + 1)
-                val ax = (a.getDouble("lon") - lon) * 111320.0 * cosLat
-                val ay = (a.getDouble("lat") - lat) * 111320.0
-                val bx = (b.getDouble("lon") - lon) * 111320.0 * cosLat
-                val by = (b.getDouble("lat") - lat) * 111320.0
+        for (w in ways) {
+            for (j in 0 until w.lat.size - 1) {
+                val ax = (w.lon[j] - lon) * 111320.0 * cosLat
+                val ay = (w.lat[j] - lat) * 111320.0
+                val bx = (w.lon[j + 1] - lon) * 111320.0 * cosLat
+                val by = (w.lat[j + 1] - lat) * 111320.0
                 val dx = bx - ax
                 val dy = by - ay
                 val len2 = dx * dx + dy * dy
                 val t = if (len2 > 0) ((-ax * dx - ay * dy) / len2).coerceIn(0.0, 1.0) else 0.0
-                var d = hypot(ax + t * dx, ay + t * dy)
+                val real = hypot(ax + t * dx, ay + t * dy)
+                var d = real
                 if (bearing != null) {
                     // Straßen quer zur Fahrtrichtung zählen weniger
                     val seg = Math.toDegrees(atan2(dx, dy))
@@ -132,18 +168,27 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
                     if (diff > 90.0) diff = 180.0 - diff
                     if (diff > 50.0) d += 15.0
                 }
-                if (d < bestD) {
+                // Die bisherige Straße behalten, damit das Schild nicht hin und her springt
+                if (w.id == lastWay) d -= 6.0
+                if (d < bestD && real < 35.0) {
                     bestD = d
-                    best = el
+                    best = w
                 }
             }
         }
-        val tags = best?.optJSONObject("tags") ?: return Pair(null, "keine Straße in der Nähe")
-        val raw = tags.optString("maxspeed", "")
-        val value = parse(raw)
-        val desc = tags.optString("highway") + " " + tags.optString("name") +
-            ", maxspeed=" + (if (raw.isEmpty()) "nicht eingetragen" else raw) + ", Abstand " + bestD.toInt() + " m"
-        return Pair(value, desc)
+        val w = best
+        if (w == null) {
+            lastWay = -1L
+            logInfo("keine Straße in der Nähe")
+            onResult(null)
+            return
+        }
+        lastWay = w.id
+        val raw = w.tags.optString("maxspeed", "")
+        val desc = w.tags.optString("highway") + " " + w.tags.optString("name") +
+            ", maxspeed=" + (if (raw.isEmpty()) "nicht eingetragen" else raw)
+        logInfo(desc)
+        onResult(parse(raw))
     }
 
     /** 1 bis 200 = km/h, -1 = kein Tempolimit, null = unbekannt */
