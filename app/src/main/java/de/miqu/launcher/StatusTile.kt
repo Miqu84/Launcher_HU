@@ -162,7 +162,7 @@ class StatusIcon(ctx: Context, var kind: Int) : View(ctx) {
                 c.drawLine(cx, cy + s * 0.15f, cx + s * 0.32f, cy + s * 0.40f, p)
             }
             SUN_A, SUN -> {
-                val s = m * 0.22f
+                val s = m * 0.31f
                 // Ring
                 val core = s * 0.68f
                 p.style = Paint.Style.STROKE
@@ -193,7 +193,7 @@ class StatusIcon(ctx: Context, var kind: Int) : View(ctx) {
                 }
             }
             MOON -> {
-                val s = m * 0.21f
+                val s = m * 0.27f
                 val mx = cx - s * 0.30f
                 val r = s * 1.0f
                 val moon = Path().apply { addCircle(mx, cy + s * 0.05f, r, Path.Direction.CW) }
@@ -546,7 +546,7 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
      * Symbole als Raster: zwei nebeneinander, bei 3 oder 4 Symbolen in zwei Reihen,
      * bei fünf drei oben und zwei unten. Unvollständige Reihen stehen mittig.
      */
-    private fun rebuild(cols: Int, aw: Int, ah: Int, grid: List<String>) {
+    private fun rebuild(cols: Int, aw: Int, ah: Int, grid: List<String>, sameSize: Boolean) {
         iconRow.removeAllViews()
         iconRow.orientation = LinearLayout.VERTICAL
         val rows = (grid.size + cols - 1) / cols
@@ -560,7 +560,8 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
             if (pad > 0f) row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, pad))
             for (i in 0 until count) {
                 val id = grid[k++]
-                val textH = if (hasText(id)) textHeight() else 0
+                // In der flachen Reihe sind alle Symbole gleich groß
+                val textH = if (hasText(id) || (sameSize && grid.any { hasText(it) })) textHeight() else 0
                 val size = (minOf(cw, ch - textH) * 0.8f).toInt().coerceIn(ctx.dp(18), ctx.dp(72))
                 row.addView(makeCell(id, size), LinearLayout.LayoutParams(0, MATCH, 1f))
             }
@@ -583,12 +584,15 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
         val hasSpeed = "speed" in items
         // Schmalere Zahlenfläche über den Symbolen: die Zahl behält ihre Größe und rückt nach oben
         speed.setNumberScale(if (m == 1 && items.size > 1) 1.19f else 1f)
-        val grid = items.filter { it != "speed" }
+        // Flache Kachel mit Geschwindigkeit: höchstens drei Symbole, alle in einer Reihe
+        val flat = m == 0 && hasSpeed
+        val others = items.filter { it != "speed" }
+        val grid = if (flat) others.take(3) else others
         val n = grid.size
         val hasGrid = n > 0
         val cols = when {
             m == 2 -> 1
-            m == 0 && !hasSpeed -> maxOf(1, n)
+            m == 0 -> maxOf(1, n)
             n >= 5 -> 3
             n >= 2 -> 2
             else -> 1
@@ -623,7 +627,7 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
                 if (hasSpeed) aw = w / 2
             }
         }
-        if (hasGrid) rebuild(cols, aw, ah, grid)
+        if (hasGrid) rebuild(cols, aw, ah, grid, flat)
         updateWifi()
         updateBt()
         refreshValues()

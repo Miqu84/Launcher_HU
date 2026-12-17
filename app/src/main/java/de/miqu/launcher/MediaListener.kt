@@ -216,14 +216,12 @@ class MediaListener : NotificationListenerService() {
 
     private var lastUnsnooze = 0L
     private var dismissedKey: String? = null
-    private var dismissedPost = 0L
     private var dismissedAt = 0L
 
     /** Rotes X in der Navi-Kachel: Leiste sofort ausblenden, die Aktion zum Beenden schickt die Kachel. */
     fun dismissCurrent() {
         val key = lastPickKey ?: return
         dismissedKey = key
-        dismissedPost = lastPostTime
         dismissedAt = System.currentTimeMillis()
         lastPickKey = null
         NavInfo.set(null)
@@ -283,12 +281,17 @@ class MediaListener : NotificationListenerService() {
                     dismissedKey = null
                 } else if (pick != null && pick.key == dk) {
                     val age = System.currentTimeMillis() - dismissedAt
-                    if (pick.postTime == dismissedPost || age < 6000L) {
+                    // Nach dem Beenden kann eine alte (zurückgestellte) Meldung liegen bleiben. Nur wenn die
+                    // Navi-App deutlich nach dem Tippen neu sendet, läuft die Navigation wirklich weiter.
+                    if (pick.postTime < dismissedAt + 4000L || age < 6000L) {
                         pick = null
                     } else {
                         // Die Meldung läuft nach dem Beenden weiter: Maps hat die Navigation nicht beendet
                         dismissedKey = null
-                        Logger.log(this, "Navigation beenden: Maps sendet weiter, Leiste wieder sichtbar")
+                        val old = hidden.any { it.key == dk }
+                        Logger.log(this, "Navigation beenden: Maps sendet weiter, Leiste wieder sichtbar (neu gesendet " +
+                            (pick.postTime - dismissedAt) / 1000 + " s nach dem Tippen, zurückgestellt: " +
+                            (if (old) "ja" else "nein") + ")")
                         android.widget.Toast.makeText(
                             this, tr("Maps hat die Navigation nicht beendet. Bitte in Maps beenden."),
                             android.widget.Toast.LENGTH_LONG

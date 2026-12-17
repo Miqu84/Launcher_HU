@@ -509,8 +509,9 @@ class MediaTile(ctx: Context) : Tile(ctx) {
      * (breite Kachel) und kompakt (sehr niedrige Kachel, Tasten nebeneinander rechts).
      */
     override fun onResized(w: Int, h: Int) {
-        // In kleinen Kacheln nur Titel und Interpret, ohne Fortschrittszeile
-        val wantProgress = h >= ctx.dp(150)
+        // In kleinen Kacheln nur Titel und Interpret, ohne Fortschrittszeile, damit das Cover sichtbar bleibt.
+        // Klein = sehr niedrig, oder schmal und zugleich nicht besonders hoch.
+        val wantProgress = h >= ctx.dp(150) && (w >= ctx.dp(300) || h >= ctx.dp(300))
         if (wantProgress != showProgress) {
             showProgress = wantProgress
             updateProgress()
@@ -664,7 +665,9 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         val c = controller
         val dur = c?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
         val st = c?.playbackState
-        if (!showProgress || c == null || st == null || dur <= 0L || st.position < 0L) {
+        // DAB-Radio hat keine echte Titellänge (die Apps melden eine, die sofort bei -0:00 steht)
+        val radio = c?.packageName?.contains("dab", ignoreCase = true) == true
+        if (!showProgress || radio || c == null || st == null || dur <= 0L || st.position < 0L) {
             progressRow.visibility = View.GONE
             return
         }
@@ -674,6 +677,11 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             pos += (dt * st.playbackSpeed).toLong()
         }
         pos = pos.coerceIn(0L, dur)
+        // Restzeit null (Livestream oder unbrauchbare Angabe): Zeile weglassen
+        if (dur - pos < 1000L) {
+            progressRow.visibility = View.GONE
+            return
+        }
         progress.frac = pos.toFloat() / dur
         val left = (dur - pos) / 1000
         remain.text = if (left >= 3600) {

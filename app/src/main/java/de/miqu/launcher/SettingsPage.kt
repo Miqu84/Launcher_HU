@@ -573,7 +573,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
 
     private fun pageStatus() {
         section("Status-Kachel")
-        note("Bis zu fünf Elemente, frei wählbar. Sie erscheinen in der gewählten Reihenfolge. Die Kachel wählst du per langem Druck auf eine Kachel.")
+        note("Bis zu fünf Elemente, frei wählbar. Sie erscheinen in der gewählten Reihenfolge. Die Kachel wählst du per langem Druck auf eine Kachel. In flachen Kacheln erscheinen neben der Geschwindigkeit nur die ersten drei.")
         for (i in 0 until StatusItems.MAX) {
             val cur = a.prefs.statusItem(i)
             val options = listOf("" to "Leer") + StatusItems.all
