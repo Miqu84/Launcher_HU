@@ -440,6 +440,14 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             }
         }
     }
+    private var curBarW = 0
+    private var panelH = 0
+
+    /** Das Cover endet über dem Textfeld und links der Tasten; der Farbverlauf dahinter läuft durch. */
+    private fun applyArtPadding() {
+        art.setPadding(ctx.dp(10), ctx.dp(10), ctx.dp(10) + curBarW, maxOf(ctx.dp(10), panelH + ctx.dp(6)))
+    }
+
     private lateinit var imageBox: FrameLayout
     private lateinit var barBox: LinearLayout
     private var compact = false
@@ -486,6 +494,13 @@ class MediaTile(ctx: Context) : Tile(ctx) {
                 addView(progressRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(4) })
             }
             textsBox = texts
+            texts.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob ->
+                val h = b - t
+                if (h != panelH) {
+                    panelH = h
+                    applyArtPadding()
+                }
+            }
             addView(texts, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         }
         imageBox = image
@@ -557,7 +572,8 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             2 -> ctx.dp(3 * 42 + 8)
             else -> 0
         }
-        art.setPadding(ctx.dp(10), ctx.dp(10), ctx.dp(10) + barW, ctx.dp(10))
+        curBarW = barW
+        applyArtPadding()
         // Das Textfeld und der Lauftext enden links der Tastenleiste
         textsBox.layoutParams = FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { rightMargin = barW }
         for (b in listOf(play, prev, next)) {

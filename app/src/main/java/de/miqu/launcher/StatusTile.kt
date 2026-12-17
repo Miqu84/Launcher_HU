@@ -439,7 +439,7 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
     init {
         // Diese Symbole stehen ohne Zahl und werden deutlich größer gezeichnet
         wifi.zoom = 1.25f
-        bt.zoom = 1.25f
+        bt.zoom = 1.0f
         bright.zoom = 1.1f
         sat.zoom = 1.25f
         alt.zoom = 1.25f
@@ -601,10 +601,10 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
         val hasSpeed = "speed" in items
         // Schmalere Zahlenfläche über den Symbolen: die Zahl behält ihre Größe und rückt nach oben
         speed.setNumberScale(if (m == 1 && items.size > 1) 1.19f else 1f)
-        // Flache Kachel mit Geschwindigkeit: höchstens drei Symbole, alle in einer Reihe
+        // Flache Kachel mit Geschwindigkeit: höchstens vier Symbole, alle in einer Reihe
         val flat = m == 0 && hasSpeed
         val others = items.filter { it != "speed" }
-        val grid = if (flat) others.take(3) else others
+        val grid = if (flat) others.take(4) else others
         val n = grid.size
         val hasGrid = n > 0
         val cols = when {
@@ -639,9 +639,11 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
             else -> {
                 box.orientation = LinearLayout.HORIZONTAL
                 sep.layoutParams = LinearLayout.LayoutParams(ctx.dp(1), MATCH).apply { topMargin = gap; bottomMargin = gap }
+                // Bei vier Symbolen rückt die Geschwindigkeit nach links und gibt ihnen mehr Platz
+                val iw = if (hasSpeed && n >= 4) 1.5f else 1f
                 speed.view.layoutParams = LinearLayout.LayoutParams(0, MATCH, 1f)
-                iconRow.layoutParams = LinearLayout.LayoutParams(0, MATCH, 1f)
-                if (hasSpeed) aw = w / 2
+                iconRow.layoutParams = LinearLayout.LayoutParams(0, MATCH, iw)
+                if (hasSpeed) aw = (w * iw / (1f + iw)).toInt()
             }
         }
         if (hasGrid) rebuild(cols, aw, ah, grid, flat)
