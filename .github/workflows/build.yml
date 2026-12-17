@@ -10,8 +10,51 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  detect:
     runs-on: ubuntu-latest
+    outputs:
+      launcher: ${{ steps.chg.outputs.launcher }}
+      phone: ${{ steps.chg.outputs.phone }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Was hat sich geaendert
+        id: chg
+        run: |
+          L=false
+          P=false
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            L=true
+          elif [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            L=true; P=true
+          else
+            B="${{ github.event.before }}"
+            if [[ -z "$B" || "$B" =~ ^0+$ ]] || ! git cat-file -e "$B^{commit}" 2>/dev/null; then
+              L=true; P=true
+            else
+              FILES=$(git diff --name-only "$B" "$GITHUB_SHA")
+              echo "$FILES"
+              if echo "$FILES" | grep -qE '^companion/'; then P=true; fi
+              if echo "$FILES" | grep -qE '^app/'; then L=true; fi
+              # Gemeinsame Gradle-Dateien betreffen beide Apps
+              if echo "$FILES" | grep -qE '^(build\.gradle|settings\.gradle|gradle\.properties|gradle/)'; then L=true; P=true; fi
+            fi
+          fi
+          echo "launcher=$L" >> "$GITHUB_OUTPUT"
+          echo "phone=$P" >> "$GITHUB_OUTPUT"
+          echo "Launcher bauen: $L, Nachrichten-App bauen: $P"
+
+  build:
+    needs: detect
+    if: ${{ needs.detect.outputs.launcher == 'true' || needs.detect.outputs.phone == 'true' }}
+    runs-on: ubuntu-latest
+    env:
+      BUILD_LAUNCHER: ${{ needs.detect.outputs.launcher }}
+      BUILD_PHONE: ${{ needs.detect.outputs.phone }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
 
@@ -24,18 +67,28 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Version bestimmen
+      - name: Versionen bestimmen (Launcher und Nachrichten-App zaehlen getrennt)
         id: ver
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            V="${GITHUB_REF_NAME#v}"
-          else
-            # Ab Version 1.0: Lauf Nr. 39 war 1.0, danach 1.1, 1.2, ... (Lauf Nr. 40 war der manuelle Tag v1.0)
-            V="1.$((GITHUB_RUN_NUMBER - 40))"
+          TAGS=$(gh release list --limit 300 --json tagName -q '.[].tagName' || true)
+          if [ "$BUILD_LAUNCHER" = "true" ]; then
+            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+              LV="${GITHUB_REF_NAME#v}"
+            else
+              N=$(echo "$TAGS" | grep -E '^v1\.[0-9]+$' | sed 's/^v1\.//' | sort -n | tail -1)
+              [ -z "$N" ] && N=$((GITHUB_RUN_NUMBER - 41))
+              LV="1.$((N + 1))"
+            fi
+            echo "version=$LV" >> "$GITHUB_OUTPUT"
+            echo "apk=MiQu-Car-Launcher-v$LV.apk" >> "$GITHUB_OUTPUT"
           fi
-          echo "version=$V" >> "$GITHUB_OUTPUT"
-          echo "apk=MiQu-Car-Launcher-v$V.apk" >> "$GITHUB_OUTPUT"
-          echo "phoneapk=MiQu-Nachrichten-v$V.apk" >> "$GITHUB_OUTPUT"
+          if [ "$BUILD_PHONE" = "true" ]; then
+            M=$(echo "$TAGS" | grep -E '^phone-v1\.[0-9]+$' | sed 's/^phone-v1\.//' | sort -n | tail -1)
+            if [ -z "$M" ]; then PV="1.0"; else PV="1.$((M + 1))"; fi
+            echo "phoneversion=$PV" >> "$GITHUB_OUTPUT"
+            echo "phonecode=$((1000 + ${PV#1.}))" >> "$GITHUB_OUTPUT"
+            echo "phoneapk=MiQu-Nachrichten-v$PV.apk" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Signierschluessel bereitstellen
         env:
@@ -53,40 +106,63 @@ jobs:
           MIQU_STORE_PASSWORD: ${{ secrets.MIQU_STORE_PASSWORD }}
           MIQU_KEY_ALIAS: ${{ secrets.MIQU_KEY_ALIAS }}
           MIQU_KEY_PASSWORD: ${{ secrets.MIQU_KEY_PASSWORD }}
-        run: >
-          gradle assembleRelease --no-daemon --stacktrace
-          -PappVersion=${{ steps.ver.outputs.version }}
-          -PappVersionCode=${{ github.run_number }}
+        run: |
+          ARGS=""
+          if [ "$BUILD_LAUNCHER" = "true" ]; then
+            ARGS="$ARGS :app:assembleRelease -PappVersion=${{ steps.ver.outputs.version }} -PappVersionCode=${{ github.run_number }}"
+          fi
+          if [ "$BUILD_PHONE" = "true" ]; then
+            ARGS="$ARGS :companion:assembleRelease -PphoneVersion=${{ steps.ver.outputs.phoneversion }} -PphoneVersionCode=${{ steps.ver.outputs.phonecode }}"
+          fi
+          gradle $ARGS --no-daemon --stacktrace
 
       - name: APK umbenennen
         run: |
-          cp app/build/outputs/apk/release/app-release.apk "${{ steps.ver.outputs.apk }}"
-          cp companion/build/outputs/apk/release/companion-release.apk "${{ steps.ver.outputs.phoneapk }}"
+          if [ "$BUILD_LAUNCHER" = "true" ]; then
+            cp app/build/outputs/apk/release/app-release.apk "${{ steps.ver.outputs.apk }}"
+          fi
+          if [ "$BUILD_PHONE" = "true" ]; then
+            cp companion/build/outputs/apk/release/companion-release.apk "${{ steps.ver.outputs.phoneapk }}"
+          fi
 
-      - uses: actions/upload-artifact@v4
+      - name: Launcher hochladen
+        if: ${{ env.BUILD_LAUNCHER == 'true' }}
+        uses: actions/upload-artifact@v4
         with:
           name: MiQu-Car-Launcher-v${{ steps.ver.outputs.version }}
-          path: |
-            ${{ steps.ver.outputs.apk }}
-            ${{ steps.ver.outputs.phoneapk }}
+          path: ${{ steps.ver.outputs.apk }}
 
-      - name: Release automatisch erstellen (Tag steigt mit der Version)
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+      - name: Nachrichten-App hochladen
+        if: ${{ env.BUILD_PHONE == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiQu-Nachrichten-v${{ steps.ver.outputs.phoneversion }}
+          path: ${{ steps.ver.outputs.phoneapk }}
+
+      - name: Launcher-Release automatisch erstellen (Tag steigt mit der Version)
+        if: ${{ env.BUILD_LAUNCHER == 'true' && !startsWith(github.ref, 'refs/tags/v') }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
           target_commitish: ${{ github.sha }}
           name: MiQu Launcher ${{ steps.ver.outputs.version }}
-          files: |
-            ${{ steps.ver.outputs.apk }}
-            ${{ steps.ver.outputs.phoneapk }}
+          files: ${{ steps.ver.outputs.apk }}
           generate_release_notes: true
 
-      - name: Release erstellen (nur bei Tag v*)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Launcher-Release erstellen (nur bei Tag v*)
+        if: ${{ env.BUILD_LAUNCHER == 'true' && startsWith(github.ref, 'refs/tags/v') }}
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            ${{ steps.ver.outputs.apk }}
-            ${{ steps.ver.outputs.phoneapk }}
+          files: ${{ steps.ver.outputs.apk }}
+          generate_release_notes: true
+
+      - name: Nachrichten-App-Release erstellen (eigener Tag phone-v...)
+        if: ${{ env.BUILD_PHONE == 'true' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: phone-v${{ steps.ver.outputs.phoneversion }}
+          target_commitish: ${{ github.sha }}
+          name: MiQu Nachrichten ${{ steps.ver.outputs.phoneversion }}
+          files: ${{ steps.ver.outputs.phoneapk }}
+          make_latest: "false"
           generate_release_notes: true

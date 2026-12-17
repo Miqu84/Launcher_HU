@@ -11,8 +11,8 @@ android {
         applicationId = "de.miqu.launcher.phone"
         minSdk = 26
         targetSdk = 34
-        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
-        versionName = (project.findProperty("appVersion") as String?) ?: "0.1.0"
+        versionCode = (project.findProperty("phoneVersionCode") as String?)?.toIntOrNull() ?: 1
+        versionName = (project.findProperty("phoneVersion") as String?) ?: "1.0"
     }
 
     // Gleicher private Schluessel wie der Launcher (aus GitHub-Secrets), sonst Debug-Schluessel

@@ -87,6 +87,11 @@ class MainActivity : Activity() {
         add(label("2. Koppelcode", 17f, Color.WHITE, true), 24)
         add(label(Code.pretty(Code.get(this)), 34f, good, true), 8)
         add(label("Diesen Code im Auto eingeben: Launcher, Einstellungen, Apps, „Handy für Nachrichten“. Ohne den Code nimmt das Handy keine Verbindung an.", 13f, dim), 6)
+        add(button("Code kopieren") {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Koppelcode", Code.get(this)))
+            android.widget.Toast.makeText(this, "Code kopiert: " + Code.pretty(Code.get(this)), android.widget.Toast.LENGTH_SHORT).show()
+        })
         add(button("Neuen Code erzeugen") {
             Code.renew(this)
             render()
