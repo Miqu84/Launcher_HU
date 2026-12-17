@@ -20,7 +20,8 @@ import kotlin.math.hypot
  * (Overpass-Abfrage, braucht Internet). Nicht überall ist ein Tempolimit eingetragen,
  * dann bleibt die Anzeige weg.
  */
-class SpeedLimitFinder(private val onResult: (Int?) -> Unit) {
+class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) -> Unit) {
+    private var lastInfo = ""
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     @Volatile private var busy = false
     private var lastLat = 0.0
@@ -45,11 +46,19 @@ class SpeedLimitFinder(private val onResult: (Int?) -> Unit) {
         thread(isDaemon = true) {
             var result: Int? = null
             var ok = false
+            var info = ""
             try {
-                result = query(lat, lon, bearing)
+                val r = query(lat, lon, bearing)
+                result = r.first
+                info = r.second
                 ok = true
             } catch (e: Exception) {
-                // keine Verbindung oder Server ausgelastet
+                info = "Fehler " + e.javaClass.simpleName + ": " + (e.message ?: "").take(80)
+            }
+            // Nur Änderungen ins Protokoll, damit es klein bleibt
+            if (info != lastInfo) {
+                lastInfo = info
+                Logger.log(ctx, "Tempolimit: $info")
             }
             failedAt = if (ok) 0L else android.os.SystemClock.elapsedRealtime()
             busy = false
@@ -63,11 +72,30 @@ class SpeedLimitFinder(private val onResult: (Int?) -> Unit) {
         return hypot(dx, dy)
     }
 
-    private fun query(lat: Double, lon: Double, bearing: Double?): Int? {
+    private val SERVERS = listOf(
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter",
+        "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+    )
+
+    /** Abfrage mit Ausweichserver; Ergebnis: Limit und eine kurze Beschreibung für das Protokoll */
+    private fun query(lat: Double, lon: Double, bearing: Double?): Pair<Int?, String> {
+        var last: Exception? = null
+        for (server in SERVERS) {
+            try {
+                return queryOne(server, lat, lon, bearing)
+            } catch (e: Exception) {
+                last = e
+            }
+        }
+        throw last ?: java.io.IOException("kein Server")
+    }
+
+    private fun queryOne(server: String, lat: Double, lon: Double, bearing: Double?): Pair<Int?, String> {
         val roads = "motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|" +
             "motorway_link|trunk_link|primary_link|secondary_link|tertiary_link"
         val q = "[out:json][timeout:8];way(around:30,$lat,$lon)[highway~\"^($roads)$\"];out tags geom;"
-        val url = URL("https://overpass-api.de/api/interpreter?data=" + java.net.URLEncoder.encode(q, "UTF-8"))
+        val url = URL(server + "?data=" + java.net.URLEncoder.encode(q, "UTF-8"))
         val c = url.openConnection() as HttpURLConnection
         c.connectTimeout = 6000
         c.readTimeout = 8000
@@ -78,7 +106,7 @@ class SpeedLimitFinder(private val onResult: (Int?) -> Unit) {
         } finally {
             c.disconnect()
         }
-        val els = JSONObject(text).optJSONArray("elements") ?: return null
+        val els = JSONObject(text).optJSONArray("elements") ?: return Pair(null, "keine Straße in der Nähe")
         var best: JSONObject? = null
         var bestD = 1e9
         val cosLat = cos(Math.toRadians(lat))
@@ -110,8 +138,12 @@ class SpeedLimitFinder(private val onResult: (Int?) -> Unit) {
                 }
             }
         }
-        val tags = best?.optJSONObject("tags") ?: return null
-        return parse(tags.optString("maxspeed", ""))
+        val tags = best?.optJSONObject("tags") ?: return Pair(null, "keine Straße in der Nähe")
+        val raw = tags.optString("maxspeed", "")
+        val value = parse(raw)
+        val desc = tags.optString("highway") + " " + tags.optString("name") +
+            ", maxspeed=" + (if (raw.isEmpty()) "nicht eingetragen" else raw) + ", Abstand " + bestD.toInt() + " m"
+        return Pair(value, desc)
     }
 
     /** 1 bis 200 = km/h, -1 = kein Tempolimit, null = unbekannt */

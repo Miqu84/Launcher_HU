@@ -966,10 +966,30 @@ class MainActivity : Activity() {
     }
 
     /** Langer Tipp auf eine App in der Übersicht: App-Info oder verstecken. */
+    /** Nur Apps, die der Nutzer selbst installiert hat (oder deren Update), lassen sich deinstallieren. */
+    private fun canUninstall(pkg: String): Boolean {
+        if (pkg == packageName) return false
+        return try {
+            val f = packageManager.getApplicationInfo(pkg, 0).flags
+            (f and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0 ||
+                (f and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun uninstallApp(app: AppEntry) {
+        try {
+            startActivity(
+                Intent(Intent.ACTION_DELETE, Uri.parse("package:" + app.pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (e: Exception) {
+            Toast.makeText(this, tr("Deinstallieren nicht möglich"), Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun showAppMenu(app: AppEntry) {
-        showBigMenu(
-            this, app.label,
-            listOf(
+        val items = mutableListOf(
                 MenuItemDef("App-Info öffnen", accent = true) { openAppInfo(app.pkg) },
                 MenuItemDef("Aus der Übersicht verstecken") {
                     prefs.hidden = prefs.hidden + app.pkg
@@ -978,9 +998,12 @@ class MainActivity : Activity() {
                     showAllApps()
                 },
                 MenuItemDef("Zurück zur Übersicht") { showAllApps() }
-            ),
-            showClose = false
         )
+        if (canUninstall(app.pkg)) {
+            // Vor "Zurück zur Übersicht" einfügen
+            items.add(items.size - 1, MenuItemDef("App deinstallieren") { uninstallApp(app) })
+        }
+        showBigMenu(this, app.label, items, showClose = false)
     }
 
     /** Liste der versteckten Apps: Tippen blendet eine App wieder ein. */

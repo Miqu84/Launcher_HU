@@ -874,5 +874,7 @@ object Dict {
         e("Antwort gesendet", "Reply sent", "Respuesta enviada")
         e("Senden nicht möglich, bitte in der App antworten", "Could not send, please reply in the app", "No se pudo enviar, responde en la app")
         e("Spracheingabe nicht verfügbar", "Voice input not available", "Entrada de voz no disponible")
+        e("App deinstallieren", "Uninstall app", "Desinstalar app")
+        e("Deinstallieren nicht möglich", "Cannot uninstall", "No se puede desinstalar")
     }
 }

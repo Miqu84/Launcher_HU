@@ -224,7 +224,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
 
     /** Tempolimit der aktuellen Straße, oben rechts */
     private val limitSign = SpeedSign(ctx)
-    private val limitFinder = SpeedLimitFinder { limitSign.limit = if (prefs.showSpeedLimit) it else null }
+    private val limitFinder = SpeedLimitFinder(ctx) { limitSign.limit = if (prefs.showSpeedLimit) it else null }
 
     override val view: View = FrameLayout(ctx).apply {
         background = roundedBg(Colors.CARD, ctx.tileRadius())
