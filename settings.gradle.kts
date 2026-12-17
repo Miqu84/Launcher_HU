@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Launcher_Hu"
 include(":app")
+include(":companion")

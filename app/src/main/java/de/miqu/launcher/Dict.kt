@@ -876,5 +876,12 @@ object Dict {
         e("Spracheingabe nicht verfügbar", "Voice input not available", "Entrada de voz no disponible")
         e("App deinstallieren", "Uninstall app", "Desinstalar app")
         e("Deinstallieren nicht möglich", "Cannot uninstall", "No se puede desinstalar")
+        e("Wieder einblenden", "Show again", "Mostrar de nuevo")
+        e("Handy für Nachrichten", "Phone for messages", "Móvil para mensajes")
+        e("Keines (aus)", "None (off)", "Ninguno (desactivado)")
+        e("Bluetooth-Recht erlauben, danach nochmal tippen", "Allow Bluetooth permission, then tap again", "Permite el permiso de Bluetooth y vuelve a tocar")
+        e("Es sind keine gekoppelten Geräte vorhanden. Bitte das Handy zuerst in den Bluetooth-Einstellungen koppeln.", "No paired devices. Please pair the phone in the Bluetooth settings first.", "No hay dispositivos emparejados. Empareja primero el móvil en los ajustes de Bluetooth.")
+        e("Auf dem Handy muss die App „MiQu Nachrichten“ eingerichtet sein.", "The app 'MiQu Nachrichten' must be set up on the phone.", "La app 'MiQu Nachrichten' debe estar configurada en el móvil.")
+        e("Aus", "Off", "Desactivado")
     }
 }

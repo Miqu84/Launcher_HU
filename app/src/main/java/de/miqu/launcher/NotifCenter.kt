@@ -28,7 +28,11 @@ object NotifCenter {
 
     class Msg(
         val key: String, val pkg: String, val who: String, val text: String, val time: Long,
-        val reply: Notification.Action?
+        val reply: Notification.Action?,
+        /** Kommt vom Handy (Begleit-App) */
+        val remote: Boolean = false,
+        val appName: String? = null,
+        val canReply: Boolean = reply != null
     )
 
     /** Antwort-Aktion der Meldung (Texteingabe), falls die App eine anbietet */
@@ -70,6 +74,20 @@ object NotifCenter {
         return sbn.packageName in PACKAGES || n.category == Notification.CATEGORY_MESSAGE
     }
 
+    private var diagCount = 0
+
+    /** Protokoll: erkennt der Launcher die Meldung als Nachricht? Ohne Text, nur technische Angaben. */
+    fun diag(ctx: android.content.Context, sbn: StatusBarNotification) {
+        if (sbn.isOngoing || sbn.packageName == "de.miqu.launcher" || diagCount >= 40) return
+        diagCount++
+        val n = sbn.notification
+        Logger.log(
+            ctx,
+            "Meldung ${sbn.packageName}: kategorie=${n.category} sammel=${(n.flags and Notification.FLAG_GROUP_SUMMARY) != 0}" +
+                " erkannt=${isMessage(sbn)} antwort=${n.actions?.any { a -> a.remoteInputs != null } == true}"
+        )
+    }
+
     fun changed() {
         main.post { onChange?.invoke() }
     }
@@ -98,14 +116,17 @@ object NotifCenter {
     }
 
     fun list(): List<Msg> {
-        val l = MediaListener.instance ?: return emptyList()
-        return try {
-            l.activeNotifications.orEmpty().filter { isMessage(it) }.map { toMsg(it) }
+        val local = try {
+            MediaListener.instance?.activeNotifications.orEmpty().filter { isMessage(it) }.map { toMsg(it) }
                 .filter { it.who.isNotEmpty() || it.text.isNotEmpty() }
-                .sortedByDescending { it.time }
         } catch (e: Exception) {
             emptyList()
         }
+        // Nachrichten vom Handy (Begleit-App per Bluetooth)
+        val remote = PhoneBridge.list().map {
+            Msg("phone:" + it.id, it.pkg, it.who, it.text, it.time, null, true, it.app, it.canReply)
+        }
+        return (local + remote).sortedByDescending { it.time }
     }
 
     fun count(): Int = list().size
@@ -131,7 +152,7 @@ object NotifOverlay {
 
     /** Antwort per Sprache: sprechen, kontrollieren, senden. */
     private fun reply(a: MainActivity, m: NotifCenter.Msg) {
-        val action = m.reply ?: return
+        if (m.reply == null && !(m.remote && m.canReply)) return
         a.dictate(tr("Antwort an") + " " + m.who) { text ->
             if (text == null) {
                 android.widget.Toast.makeText(a, tr("Nichts verstanden"), android.widget.Toast.LENGTH_SHORT).show()
@@ -147,7 +168,8 @@ object NotifOverlay {
                     LinearLayout.LayoutParams(MATCH, a.dp(64)).apply { topMargin = a.dp(10) })
             }
             btn(tr("Senden"), true) {
-                val ok = NotifCenter.sendReply(a, action, text)
+                val ok = if (m.remote) PhoneBridge.sendReply(m.key.removePrefix("phone:"), text)
+                else m.reply?.let { NotifCenter.sendReply(a, it, text) } ?: false
                 android.widget.Toast.makeText(
                     a, tr(if (ok) "Antwort gesendet" else "Senden nicht möglich, bitte in der App antworten"),
                     android.widget.Toast.LENGTH_LONG
@@ -219,7 +241,7 @@ object NotifOverlay {
                 card.setPadding(a.dp(18), a.dp(12), a.dp(12), a.dp(12))
                 val col = LinearLayout(a)
                 col.orientation = LinearLayout.VERTICAL
-                col.addView(tv(a, a.appLabel(m.pkg), 13f, Colors.WHITE_70))
+                col.addView(tv(a, m.appName ?: a.appLabel(m.pkg), 13f, Colors.WHITE_70))
                 col.addView(tv(a, m.who, 20f, Colors.TEXT, true))
                 if (m.text.isNotEmpty()) col.addView(tv(a, m.text, 17f, Colors.TEXT).apply { maxLines = 4; ellipsize = android.text.TextUtils.TruncateAt.END })
                 card.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -227,14 +249,16 @@ object NotifOverlay {
                 card.addView(roundBtn(a, "▶") {
                     speak(tr("Nachricht von") + " " + m.who + ": " + m.text)
                 }, LinearLayout.LayoutParams(sz, sz).apply { leftMargin = a.dp(10) })
-                if (m.reply != null) {
+                if (m.canReply) {
                     card.addView(roundBtn(a, "↩") {
                         dlg?.dismiss()
                         reply(a, m)
                     }, LinearLayout.LayoutParams(sz, sz).apply { leftMargin = a.dp(10) })
                 }
                 card.addView(roundBtn(a, "✕") {
-                    try {
+                    if (m.remote) {
+                        PhoneBridge.dismiss(m.key.removePrefix("phone:"))
+                    } else try {
                         MediaListener.instance?.cancelNotification(m.key)
                     } catch (e: Exception) {
                         // ignorieren
@@ -246,6 +270,8 @@ object NotifOverlay {
                 col.isClickable = false
                 card.isClickable = true
                 card.setOnClickListener {
+                    // Nachrichten vom Handy lassen sich hier nicht öffnen
+                    if (m.remote) return@setOnClickListener
                     dlg?.dismiss()
                     val i = a.packageManager.getLaunchIntentForPackage(m.pkg)
                     if (i != null) a.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

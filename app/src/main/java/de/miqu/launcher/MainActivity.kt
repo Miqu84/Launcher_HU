@@ -76,6 +76,7 @@ class MainActivity : Activity() {
         else handler.post { showSetup() }
         // App-Liste im Hintergrund vorbereiten, damit die Übersicht sofort öffnet
         AppCache.warm(this)
+        PhoneBridge.start(this)
         val pkgFilter = android.content.IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
@@ -959,8 +960,89 @@ class MainActivity : Activity() {
         )
     }
 
+    /** Handy wählen, von dem Nachrichten kommen (Begleit-App "MiQu Nachrichten", Bluetooth). */
+    @SuppressLint("MissingPermission")
+    fun choosePhone() {
+        if (!PhoneBridge.hasPermission(this)) {
+            requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 88)
+            Toast.makeText(this, tr("Bluetooth-Recht erlauben, danach nochmal tippen"), Toast.LENGTH_LONG).show()
+            return
+        }
+        val devices = try {
+            android.bluetooth.BluetoothAdapter.getDefaultAdapter()?.bondedDevices?.toList().orEmpty()
+        } catch (e: Exception) {
+            emptyList()
+        }
+        val items = devices.map { d ->
+            val name = d.name ?: d.address
+            MenuItemDef(name, accent = d.address == prefs.phoneAddress) {
+                prefs.phoneAddress = d.address
+                prefs.phoneName = name
+                PhoneBridge.restart()
+                settings?.refresh()
+            }
+        } + MenuItemDef("Keines (aus)") {
+            prefs.phoneAddress = ""
+            prefs.phoneName = ""
+            PhoneBridge.restart()
+            settings?.refresh()
+        }
+        showBigMenu(
+            this, "Handy für Nachrichten", items,
+            message = if (devices.isEmpty()) "Es sind keine gekoppelten Geräte vorhanden. Bitte das Handy zuerst in den Bluetooth-Einstellungen koppeln." else
+                "Auf dem Handy muss die App „MiQu Nachrichten“ eingerichtet sein."
+        )
+    }
+
+    private val HIDDEN_ENTRY = "de.miqu.launcher.hidden-entry"
+
+    /** Letztes Symbol im Raster: öffnet die Liste der versteckten Apps (nur wenn es welche gibt). */
+    private fun hiddenEntry(): AppEntry? {
+        if (prefs.hidden.isEmpty()) return null
+        val ic = android.graphics.drawable.LayerDrawable(
+            arrayOf(
+                android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(Colors.WHITE_20)
+                },
+                android.graphics.drawable.InsetDrawable(getDrawable(R.drawable.ic_hidden), dp(18))
+            )
+        )
+        return AppEntry(tr("Versteckte Apps"), HIDDEN_ENTRY, ic)
+    }
+
     fun showAllApps() {
-        showAppPicker(this, "Alle Apps", onLongPress = { app -> showAppMenu(app) }) { app ->
+        val list = loadApps(this) + listOfNotNull(hiddenEntry())
+        showAppPicker(this, "Alle Apps", list, onLongPress = { app ->
+            if (app.pkg == HIDDEN_ENTRY) showHiddenLaunch() else showAppMenu(app)
+        }) { app ->
+            if (app.pkg == HIDDEN_ENTRY) showHiddenLaunch() else launchApp(app.pkg)
+        }
+    }
+
+    /** Versteckte Apps: Tippen startet die App, langer Tipp blendet sie wieder ein. */
+    fun showHiddenLaunch() {
+        val hiddenApps = loadApps(this, true).filter { it.pkg in prefs.hidden }
+        if (hiddenApps.isEmpty()) {
+            showAllApps()
+            return
+        }
+        showAppPicker(this, "Versteckte Apps", hiddenApps, onLongPress = { app ->
+            showBigMenu(
+                this, app.label,
+                listOf(
+                    MenuItemDef("Wieder einblenden", accent = true) {
+                        prefs.hidden = prefs.hidden - app.pkg
+                        settings?.refresh()
+                        Toast.makeText(this, tr("%s wird wieder angezeigt").format(app.label), Toast.LENGTH_SHORT).show()
+                        showAllApps()
+                    },
+                    MenuItemDef("App-Info öffnen") { openAppInfo(app.pkg) },
+                    MenuItemDef("Zurück") { showHiddenLaunch() }
+                ),
+                showClose = false
+            )
+        }) { app ->
             launchApp(app.pkg)
         }
     }
