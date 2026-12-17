@@ -53,6 +53,9 @@ class StatusIcon(ctx: Context, var kind: Int) : View(ctx) {
         }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
+    /** Vergrößert das gezeichnete Symbol innerhalb seiner Fläche */
+    var zoom: Float = 1f
+
     private fun star(path: Path, x: Float, y: Float, big: Float) {
         val small = big * 0.28f
         for (i in 0 until 8) {
@@ -66,7 +69,7 @@ class StatusIcon(ctx: Context, var kind: Int) : View(ctx) {
     }
 
     override fun onDraw(c: Canvas) {
-        val m = minOf(width, height)
+        val m = minOf(width, height) * zoom
         val cx = width / 2f
         val cy = height / 2f
         p.color = tint
@@ -433,6 +436,16 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
     private val drive = StatusIcon(ctx, StatusIcon.DRIVE)
     private val wxIcon = WeatherIcon(ctx)
 
+    init {
+        // Diese Symbole stehen ohne Zahl und werden deutlich größer gezeichnet
+        wifi.zoom = 1.5f
+        bt.zoom = 1.5f
+        bright.zoom = 1.25f
+        sat.zoom = 1.25f
+        alt.zoom = 1.25f
+        drive.zoom = 1.25f
+    }
+
     private fun value(size: Float = 14f) = ctx.label("", size, Colors.TEXT, true).apply {
         gravity = Gravity.CENTER
         includeFontPadding = false
@@ -561,8 +574,12 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
             for (i in 0 until count) {
                 val id = grid[k++]
                 // In der flachen Reihe sind alle Symbole gleich groß
-                val textH = if (hasText(id) || (sameSize && grid.any { hasText(it) })) textHeight() else 0
-                val size = (minOf(cw, ch - textH) * 0.8f).toInt().coerceIn(ctx.dp(18), ctx.dp(72))
+                // Symbole ohne Zahl darunter (WLAN, Bluetooth, Helligkeit) nutzen die ganze Zelle
+                val size = if (hasText(id)) {
+                    (minOf(cw, ch - textHeight()) * 0.9f).toInt().coerceIn(ctx.dp(18), ctx.dp(90))
+                } else {
+                    (minOf(cw, ch) * 0.95f).toInt().coerceIn(ctx.dp(24), ctx.dp(110))
+                }
                 row.addView(makeCell(id, size), LinearLayout.LayoutParams(0, MATCH, 1f))
             }
             if (pad > 0f) row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, pad))
