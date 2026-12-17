@@ -438,9 +438,9 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
 
     init {
         // Diese Symbole stehen ohne Zahl und werden deutlich größer gezeichnet
-        wifi.zoom = 1.5f
-        bt.zoom = 1.5f
-        bright.zoom = 1.25f
+        wifi.zoom = 1.25f
+        bt.zoom = 1.25f
+        bright.zoom = 1.1f
         sat.zoom = 1.25f
         alt.zoom = 1.25f
         drive.zoom = 1.25f
@@ -578,7 +578,7 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
                 val size = if (hasText(id)) {
                     (minOf(cw, ch - textHeight()) * 0.9f).toInt().coerceIn(ctx.dp(18), ctx.dp(90))
                 } else {
-                    (minOf(cw, ch) * 0.95f).toInt().coerceIn(ctx.dp(24), ctx.dp(110))
+                    (minOf(cw, ch) * 0.85f).toInt().coerceIn(ctx.dp(24), ctx.dp(110))
                 }
                 row.addView(makeCell(id, size), LinearLayout.LayoutParams(0, MATCH, 1f))
             }
