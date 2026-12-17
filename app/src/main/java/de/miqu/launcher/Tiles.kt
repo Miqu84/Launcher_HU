@@ -430,7 +430,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
     private lateinit var textsBox: LinearLayout
     private var showProgress = true
     /** Leistenfarbe: helle Tönung der Hauptfarbe des Covers, ohne Cover neutral hell */
-    private var barTint = 0x99000000.toInt()
+    private var barTint = 0x40000000
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
@@ -443,6 +443,12 @@ class MediaTile(ctx: Context) : Tile(ctx) {
     private var curBarW = 0
     private var panelH = 0
     private var smallTile = false
+    private var hideArtist = false
+
+    /** In schmalen Kacheln steht nur die obere Zeile; der Hinweis auf fehlenden Zugriff bleibt sichtbar. */
+    private fun updateArtistVisibility() {
+        artist.visibility = if (accessMissing || !hideArtist) View.VISIBLE else View.GONE
+    }
 
     /** Das Cover endet über dem Textfeld und links der Tasten; der Farbverlauf dahinter läuft durch. */
     private fun applyArtPadding() {
@@ -490,7 +496,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
                 gravity = Gravity.BOTTOM
                 setPadding(ctx.dp(20), ctx.dp(12), ctx.dp(20), ctx.dp(10))
                 // Das Textfeld hebt sich mit einem halbtransparenten dunklen Grund vom Bild ab
-                setBackgroundColor(0x99000000.toInt())
+                setBackgroundColor(0x40000000)
                 addView(title)
                 addView(artist)
                 addView(progressRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(4) })
@@ -529,6 +535,11 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         // In kleinen Kacheln nur Titel und Interpret, ohne Fortschrittszeile, damit das Cover sichtbar bleibt.
         // Klein = sehr niedrig, oder schmal und zugleich nicht besonders hoch.
         // Kleine Kachel: keine abgesetzte Textleiste, der Text liegt über einem leichten Verlauf auf dem Bild
+        val narrow = w < ctx.dp(260)
+        if (narrow != hideArtist) {
+            hideArtist = narrow
+            updateArtistVisibility()
+        }
         val small = h < ctx.dp(150)
         if (small != smallTile) {
             smallTile = small
@@ -538,7 +549,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
                     intArrayOf(0xB3000000.toInt(), 0x00000000)
                 )
             } else {
-                android.graphics.drawable.ColorDrawable(0x99000000.toInt())
+                android.graphics.drawable.ColorDrawable(0x40000000)
             }
             applyArtPadding()
         }
@@ -661,6 +672,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         if (c == null || md == null) {
             title.text = tr("Keine Wiedergabe")
             artist.text = if (accessMissing) tr("Tippen: Benachrichtigungszugriff erlauben") else ""
+            updateArtistVisibility()
             art.setImageDrawable(null)
             artBack.setImageDrawable(null)
             play.setImageResource(R.drawable.ic_play)
@@ -671,6 +683,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         title.text = md.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "–"
         artist.text = md.getString(MediaMetadata.METADATA_KEY_ARTIST)
             ?: md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: ""
+        updateArtistVisibility()
         val bmp = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART)
             ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
@@ -688,7 +701,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
 
     /** Text und Tasten haben denselben dunklen Grund (40 % durchsichtig); die Farben des Bildes scheinen dahinter durch */
     private fun setBarTint(bmp: android.graphics.Bitmap?) {
-        barTint = 0x99000000.toInt()
+        barTint = 0x40000000
         barBox.setBackgroundColor(barTint)
     }
 
