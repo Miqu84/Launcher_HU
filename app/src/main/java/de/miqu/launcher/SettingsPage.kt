@@ -647,6 +647,11 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
                 refresh()
             }
         }
+        switchRow("Tempolimit anzeigen", "Zeigt oben rechts die erlaubte Höchstgeschwindigkeit der Straße (OpenStreetMap, braucht Internet, nicht überall eingetragen)", a.prefs.showSpeedLimit) {
+            a.prefs.showSpeedLimit = it
+            a.applyBackground()
+            refresh()
+        }
         val themes = listOf(
             "sun" to "Automatisch nach Tageszeit",
             "auto" to "Automatisch (wie der Launcher)",

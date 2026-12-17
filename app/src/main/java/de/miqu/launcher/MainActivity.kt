@@ -38,6 +38,7 @@ import java.util.Calendar
 class MainActivity : Activity() {
     companion object {
         private const val REQ_SPEECH = 4711
+        private const val REQ_REPLY = 4712
     }
 
     lateinit var prefs: Prefs
@@ -137,6 +138,8 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         NavInfo.homeVisible = true
+        NotifCenter.onChange = { refreshBell() }
+        refreshBell()
         DriveService.sync(this)
         MediaListener.instance?.refreshNow()
         MediaListener.instance?.hideNow()
@@ -406,6 +409,15 @@ class MainActivity : Activity() {
     }
 
     private var dockBar: View? = null
+    private var bellBadge: android.widget.TextView? = null
+
+    /** Zähler an der Glocke im Dock */
+    private fun refreshBell() {
+        val b = bellBadge ?: return
+        val n = NotifCenter.count()
+        b.text = if (n > 99) "99+" else n.toString()
+        b.visibility = if (n > 0) View.VISIBLE else View.GONE
+    }
 
     private fun dockBg(percent: Int) =
         roundedBg((Colors.DOCK_T and 0x00FFFFFF) or ((percent * 255 / 100) shl 24), dp(32).toFloat())
@@ -460,7 +472,7 @@ class MainActivity : Activity() {
         val btn = (dp(prefs.dockIcon) * 0.88f).toInt()
         val gap = dp(10)
         var leftN = 0
-        var rightN = 1 // "+" sitzt immer rechts
+        var rightN = 2 // "+" und die Glocke sitzen immer rechts
         if (!statusProvides("apps")) {
             bar.addView(dockButton(R.drawable.ic_apps, btn) { showAllApps() })
             leftN++
@@ -507,6 +519,22 @@ class MainActivity : Activity() {
         )
 
         bar.addView(dockButton(android.R.drawable.ic_input_add, btn) { addFavorite() }.apply { alpha = 0.45f })
+        // Glocke mit Zähler: neue Nachrichten anzeigen und vorlesen lassen
+        val bellBox = FrameLayout(this)
+        bellBox.addView(dockButton(R.drawable.ic_bell, btn) { NotifOverlay.show(this) }, FrameLayout.LayoutParams(btn, btn))
+        val badge = android.widget.TextView(this).apply {
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f * UiScale.f)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            background = roundedBg(0xFFE53935.toInt(), dp(10).toFloat())
+            setPadding(dp(6), 0, dp(6), 0)
+            minWidth = dp(20)
+            visibility = View.GONE
+        }
+        bellBox.addView(badge, FrameLayout.LayoutParams(WRAP, dp(20), Gravity.TOP or Gravity.END))
+        bellBadge = badge
+        bar.addView(bellBox, lp(btn, btn, 0f, l = gap))
         if (!statusProvides("settings")) {
             val gear = dockButton(R.drawable.ic_gear, btn) { showSettings() }
             // Langer Tipp öffnet die Android-Systemeinstellungen
@@ -582,6 +610,27 @@ class MainActivity : Activity() {
         }
         Logger.log(this, "Spracheingabe Ergebnis: " + (text ?: "nichts"))
         if (!text.isNullOrBlank()) handleSpokenText(text.trim())
+    }
+
+    private var replyCallback: ((String?) -> Unit)? = null
+
+    /** Spracheingabe für eine Antwort auf eine Nachricht; das Ergebnis geht an [cb] (null = nichts erkannt). */
+    fun dictate(prompt: String, cb: (String?) -> Unit): Boolean {
+        val i = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(
+                android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+            )
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, prompt)
+        return try {
+            replyCallback = cb
+            startActivityForResult(i, REQ_REPLY)
+            true
+        } catch (e: Exception) {
+            replyCallback = null
+            Toast.makeText(this, tr("Spracheingabe nicht verfügbar"), Toast.LENGTH_LONG).show()
+            false
+        }
     }
 
     /** Gesprochenes Ziel an die gewählte Navi-App geben und die Navigation starten. */
@@ -976,6 +1025,15 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_REPLY) {
+            val t = if (resultCode == RESULT_OK) {
+                data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            } else null
+            val cb = replyCallback
+            replyCallback = null
+            cb?.invoke(t?.trim()?.takeIf { it.isNotEmpty() })
+            return
+        }
         if (requestCode == REQ_SPEECH) {
             onSpeechResult(resultCode, data)
             return

@@ -185,6 +185,7 @@ class MediaListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         instance = this
+        NotifCenter.changed()
         refresh()
         hideNow()
     }
@@ -201,12 +202,14 @@ class MediaListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        if (sbn != null && NotifCenter.isMessage(sbn)) NotifCenter.changed()
         if (sbn == null || !NavInfo.isNav(sbn)) return
         refresh()
         if (hideActive() && sbn.isOngoing) snooze(sbn)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        if (sbn != null && NotifCenter.isMessage(sbn)) NotifCenter.changed()
         if (sbn == null || !NavInfo.isNav(sbn)) return
         // Selbst zurückgestellt: Hinweis in der Karte nicht löschen, die Abfrage übernimmt
         if (sbn.key in snoozedKeys && hideActive()) return

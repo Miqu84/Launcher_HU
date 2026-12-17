@@ -86,6 +86,11 @@ class Prefs(ctx: Context) {
             sp.edit().putString("map_zoom_mode", v).apply()
         }
 
+    /** Tempolimit der aktuellen Straße in der Karte zeigen */
+    var showSpeedLimit: Boolean
+        get() = sp.getBoolean("show_speed_limit", true)
+        set(v) { sp.edit().putBoolean("show_speed_limit", v).apply() }
+
     var mapTilt: Int
         get() = sp.getInt("map_tilt", 60)
         set(v) {

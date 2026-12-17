@@ -222,6 +222,10 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         }
     }
 
+    /** Tempolimit der aktuellen Straße, oben rechts */
+    private val limitSign = SpeedSign(ctx)
+    private val limitFinder = SpeedLimitFinder { limitSign.limit = if (prefs.showSpeedLimit) it else null }
+
     override val view: View = FrameLayout(ctx).apply {
         background = roundedBg(Colors.CARD, ctx.tileRadius())
         clipToOutline = true
@@ -239,6 +243,11 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
                 .apply { setMargins(ctx.dp(12), ctx.dp(12), 0, 0) }
         )
         addView(puck, FrameLayout.LayoutParams(ctx.dp(44), ctx.dp(44), Gravity.TOP or Gravity.START))
+        addView(
+            limitSign,
+            FrameLayout.LayoutParams(ctx.dp(56), ctx.dp(56), Gravity.TOP or Gravity.END)
+                .apply { setMargins(0, ctx.dp(40), ctx.dp(12), 0) }
+        )
     }
 
     // ------------------------------------------------------------ Hinweis aus der Navi-App
@@ -562,6 +571,12 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         hasPos = true
         posLat = loc.latitude
         posLon = loc.longitude
+        if (prefs.showSpeedLimit) {
+            limitFinder.update(
+                loc.latitude, loc.longitude,
+                if (loc.hasBearing() && loc.speed > 3f) loc.bearing.toDouble() else null, loc.speed
+            )
+        } else if (limitSign.limit != null) limitSign.limit = null
         if (styleReady && nightApplied != wantNight()) {
             applyStyle()
             return
