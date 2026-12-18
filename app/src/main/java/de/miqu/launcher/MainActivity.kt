@@ -139,7 +139,11 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         NavInfo.homeVisible = true
-        NotifCenter.onChange = { refreshBell() }
+        NotifCenter.onChange = {
+            refreshBell()
+            // Die Zeile "Handy für Nachrichten" in den Einstellungen zeigt den Verbindungsstand live
+            settings?.refresh()
+        }
         refreshBell()
         DriveService.sync(this)
         MediaListener.instance?.refreshNow()
@@ -965,7 +969,7 @@ class MainActivity : Activity() {
         val input = android.widget.EditText(this).apply {
             setText(prefs.phoneCode)
             hint = tr("Code aus der Handy-App")
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
             setSingleLine()
         }
         val box = LinearLayout(this)

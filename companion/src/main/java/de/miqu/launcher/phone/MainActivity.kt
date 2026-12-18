@@ -68,6 +68,22 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun sendTest() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
+            return
+        }
+        TestMsg.send(this)
+        android.widget.Toast.makeText(this, "Testnachricht gesendet", android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 7 && grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) sendTest()
+    }
+
     private fun render() {
         box.removeAllViews()
         val good = 0xFF2EE6C5.toInt()
@@ -87,11 +103,6 @@ class MainActivity : Activity() {
         add(label("2. Koppelcode", 17f, Color.WHITE, true), 24)
         add(label(Code.pretty(Code.get(this)), 34f, good, true), 8)
         add(label("Diesen Code im Auto eingeben: Launcher, Einstellungen, Apps, „Handy für Nachrichten“. Ohne den Code nimmt das Handy keine Verbindung an.", 13f, dim), 6)
-        add(button("Code kopieren") {
-            val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            cm.setPrimaryClip(android.content.ClipData.newPlainText("Koppelcode", Code.get(this)))
-            android.widget.Toast.makeText(this, "Code kopiert: " + Code.pretty(Code.get(this)), android.widget.Toast.LENGTH_SHORT).show()
-        })
         add(button("Neuen Code erzeugen") {
             Code.renew(this)
             render()
@@ -109,6 +120,10 @@ class MainActivity : Activity() {
             }
         })
         add(label("Bei Xiaomi zusätzlich in der App-Info „Autostart“ erlauben und den Akku auf „Keine Einschränkungen“ stellen, sonst beendet das Handy den Dienst.", 13f, dim), 6)
+
+        add(label("5. Testen", 17f, Color.WHITE, true), 24)
+        add(button("Testnachricht ans Auto schicken") { sendTest() })
+        add(label("Schickt eine Meldung an dieses Handy. Im Auto sollte die Glocke einen roten Punkt zeigen, und du kannst per Sprache darauf antworten.", 13f, dim), 6)
 
         add(label("Status: " + PhoneListener.status, 16f, Color.WHITE), 28)
     }

@@ -167,14 +167,14 @@ class PhoneListener : NotificationListenerService() {
     }
 }
 
-/** Koppelcode: acht Zeichen, wird einmal erzeugt und in der Handy-App angezeigt. */
+/** Koppelcode: acht Ziffern, wird einmal erzeugt und in der Handy-App angezeigt. */
 object Code {
-    private const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    private const val ALPHABET = "0123456789"
 
     fun get(ctx: android.content.Context): String {
         val p = ctx.getSharedPreferences("cfg", android.content.Context.MODE_PRIVATE)
         var c = p.getString("code", "") ?: ""
-        if (c.length != 8) c = renew(ctx)
+        if (c.length != 8 || !c.all { it in ALPHABET }) c = renew(ctx)
         return c
     }
 

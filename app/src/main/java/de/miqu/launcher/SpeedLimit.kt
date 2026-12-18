@@ -32,6 +32,7 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
     @Volatile private var cLon = 0.0
     @Volatile private var cAt = 0L
     @Volatile private var failedAt = 0L
+    @Volatile private var fails = 0
     private var lastEval = 0L
     private var lastWay = -1L
     private var preferred = 0
@@ -41,7 +42,7 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
     /**
-     * Mit jeder Standortmeldung aufrufen. Die Straßen der Umgebung (300 m) werden einmal geladen
+     * Mit jeder Standortmeldung aufrufen. Die Straßen der Umgebung (600 m) werden einmal geladen
      * und lokal ausgewertet, so bleibt die Anzeige auch bei langsamen oder ausgefallenen Servern da.
      */
     fun update(lat: Double, lon: Double, bearing: Double?, speedMs: Float) {
@@ -49,8 +50,10 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
         posLon = lon
         posBearing = bearing
         val now = android.os.SystemClock.elapsedRealtime()
-        val stale = !hasCache || dist(lat, lon, cLat, cLon) > 150.0 || now - cAt > 600000L
-        if (stale && !busy && (failedAt == 0L || now - failedAt > 8000L)) fetch(lat, lon)
+        // Daten decken 600 m um einen Punkt etwas vor dem Auto ab; neu laden, wenn weniger als 250 m Rand bleiben
+        val stale = !hasCache || dist(lat, lon, cLat, cLon) > 350.0 || now - cAt > 600000L
+        val wait = minOf(8000L shl minOf(fails, 2), 30000L)
+        if (stale && !busy && (failedAt == 0L || now - failedAt > wait)) fetch(lat, lon, bearing)
         if (hasCache && now - lastEval >= 1000L) {
             lastEval = now
             evaluate(lat, lon, bearing)
@@ -77,20 +80,30 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
         "https://overpass.openstreetmap.fr/api/interpreter"
     )
 
-    private fun fetch(lat: Double, lon: Double) {
+    private fun fetch(lat0: Double, lon0: Double, bearing: Double?) {
         busy = true
+        // Mittelpunkt 250 m in Fahrtrichtung voraus, damit nicht ständig nachgeladen werden muss
+        var lat = lat0
+        var lon = lon0
+        if (bearing != null) {
+            val b = Math.toRadians(bearing)
+            lat += 250.0 * cos(b) / 111320.0
+            lon += 250.0 * kotlin.math.sin(b) / (111320.0 * cos(Math.toRadians(lat0)))
+        }
         thread(isDaemon = true) {
             try {
                 val list = download(lat, lon)
                 ways = list
                 cLat = lat
                 cLon = lon
+                fails = 0
                 cAt = android.os.SystemClock.elapsedRealtime()
                 hasCache = true
                 failedAt = 0L
                 main.post { evaluate(posLat, posLon, posBearing) }
             } catch (e: Exception) {
                 failedAt = android.os.SystemClock.elapsedRealtime()
+                fails++
                 logInfo("Fehler " + e.javaClass.simpleName + ": " + (e.message ?: "").take(80))
             }
             busy = false
@@ -101,7 +114,7 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
     private fun download(lat: Double, lon: Double): List<Way> {
         val roads = "motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|" +
             "motorway_link|trunk_link|primary_link|secondary_link|tertiary_link"
-        val q = "[out:json][timeout:10];way(around:300,$lat,$lon)[highway~\"^($roads)$\"];out tags geom;"
+        val q = "[out:json][timeout:10];way(around:600,$lat,$lon)[highway~\"^($roads)$\"];out tags geom qt;"
         var last: Exception? = null
         for (k in SERVERS.indices) {
             val idx = (preferred + k) % SERVERS.size
@@ -116,6 +129,11 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
                     c.inputStream.bufferedReader().readText()
                 } finally {
                     c.disconnect()
+                }
+                if (!text.trimStart().startsWith("{")) {
+                    // Overpass meldet Überlastung oder Zeitüberschreitung manchmal als XML-Seite
+                    val msg = text.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim().take(90)
+                    throw java.io.IOException("Antwort kein JSON: $msg")
                 }
                 val els = JSONObject(text).optJSONArray("elements")
                 val out = ArrayList<Way>()

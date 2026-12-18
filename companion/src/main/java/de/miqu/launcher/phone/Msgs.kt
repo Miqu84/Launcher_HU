@@ -17,7 +17,8 @@ object Msgs {
     )
 
     fun isMessage(sbn: StatusBarNotification): Boolean {
-        if (sbn.packageName == "de.miqu.launcher.phone") return false
+        // Eigene Meldungen nur, wenn es die Testnachricht ist
+        if (sbn.packageName == "de.miqu.launcher.phone") return sbn.notification.extras.getBoolean("miqu_test", false)
         val n = sbn.notification
         if (sbn.isOngoing) return false
         if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return false

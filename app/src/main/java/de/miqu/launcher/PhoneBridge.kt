@@ -1,7 +1,9 @@
 package de.miqu.launcher
 
 import android.content.Context
+import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
+import java.net.Inet4Address
 import org.json.JSONObject
 import java.io.OutputStream
 import java.net.InetSocketAddress
@@ -50,11 +52,7 @@ object PhoneBridge {
                 val ok = try {
                     connectOnce(app, code)
                 } catch (e: Exception) {
-                    val m = e.javaClass.simpleName + ": " + (e.message ?: "").take(60)
-                    if (m != lastError) {
-                        lastError = m
-                        Logger.log(app, "Handy: Verbindung fehlgeschlagen ($m)")
-                    }
+                    setStatus(app, "Fehler " + e.javaClass.simpleName + ": " + (e.message ?: "").take(60))
                     false
                 }
                 connected = false
@@ -74,20 +72,76 @@ object PhoneBridge {
         try { socket?.close() } catch (e: Exception) { }
     }
 
-    /** Adresse des Handys = Gateway des WLANs, in dem die HU hängt (Hotspot des Handys) */
+    @Volatile var lastStatus: String = ""
+        private set
+
+    private fun setStatus(ctx: Context, text: String) {
+        lastStatus = text
+        if (text != lastError) {
+            lastError = text
+            Logger.log(ctx, "Handy: $text")
+            NotifCenter.changed()
+        }
+    }
+
+    /** Mögliche Adressen des Handys im WLAN: Gateway (Hotspot), Standardrouten, sonst x.y.z.1 des eigenen Netzes */
     @Suppress("DEPRECATION")
-    private fun phoneHost(ctx: Context): String? {
-        val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return null
-        val gw = wm.dhcpInfo?.gateway ?: 0
-        if (gw == 0) return null
-        return "${gw and 255}.${(gw shr 8) and 255}.${(gw shr 16) and 255}.${(gw shr 24) and 255}"
+    private fun hosts(ctx: Context): List<String> {
+        val out = LinkedHashSet<String>()
+        val own = HashSet<String>()
+        try {
+            val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            val gw = wm?.dhcpInfo?.gateway ?: 0
+            if (gw != 0) out.add("${gw and 255}.${(gw shr 8) and 255}.${(gw shr 16) and 255}.${(gw shr 24) and 255}")
+        } catch (e: Exception) { }
+        val guesses = LinkedHashSet<String>()
+        try {
+            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            for (n in cm?.allNetworks.orEmpty()) {
+                val lp = cm?.getLinkProperties(n) ?: continue
+                for (r in lp.routes) {
+                    val g = r.gateway
+                    if (r.isDefaultRoute && g is Inet4Address && !g.isAnyLocalAddress) g.hostAddress?.let { out.add(it) }
+                }
+                for (la in lp.linkAddresses) {
+                    val a = la.address
+                    if (a is Inet4Address && a.isSiteLocalAddress) {
+                        a.hostAddress?.let { own.add(it) }
+                        val bt = a.address
+                        guesses.add("${bt[0].toInt() and 255}.${bt[1].toInt() and 255}.${bt[2].toInt() and 255}.1")
+                    }
+                }
+            }
+        } catch (e: Exception) { }
+        out.addAll(guesses)
+        out.removeAll(own)
+        return out.toList()
     }
 
     private fun connectOnce(ctx: Context, code: String): Boolean {
-        val host = phoneHost(ctx) ?: return false
+        val list = hosts(ctx)
+        if (list.isEmpty()) {
+            setStatus(ctx, "Kein WLAN gefunden, ist die HU im Hotspot des Handys?")
+            return false
+        }
         val k = Crypt.key(code)
-        val s = Socket()
-        s.connect(InetSocketAddress(host, PORT), 4000)
+        var found: Socket? = null
+        var usedHost = ""
+        for (h in list) {
+            val t = Socket()
+            try {
+                t.connect(InetSocketAddress(h, PORT), 2500)
+                found = t
+                usedHost = h
+                break
+            } catch (e: Exception) {
+                try { t.close() } catch (e2: Exception) { }
+            }
+        }
+        val s: Socket = found ?: run {
+            setStatus(ctx, "Handy nicht erreichbar (versucht: " + list.joinToString(", ") + ")")
+            return false
+        }
         s.soTimeout = 45000
         s.tcpNoDelay = true
         socket = s
@@ -110,8 +164,7 @@ object PhoneBridge {
                 if (!gotAny) {
                     gotAny = true
                     connected = true
-                    lastError = ""
-                    Logger.log(ctx, "Handy verbunden")
+                    setStatus(ctx, "Verbunden mit $usedHost")
                     NotifCenter.changed()
                 }
                 onLine(plain)
@@ -125,10 +178,9 @@ object PhoneBridge {
             key = null
         }
         if (gotAny) {
-            Logger.log(ctx, "Handy getrennt")
-        } else if (lastError != "Code falsch") {
-            lastError = "Code falsch"
-            Logger.log(ctx, "Handy: Verbindung abgewiesen, Koppelcode prüfen")
+            setStatus(ctx, "Getrennt, neuer Versuch")
+        } else {
+            setStatus(ctx, "Handy erreicht ($usedHost), aber vom Handy abgewiesen: Koppelcode prüfen")
         }
         return gotAny
     }

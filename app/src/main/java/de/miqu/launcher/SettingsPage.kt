@@ -602,7 +602,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
         row("Telefon", a.prefs.phonePackage?.let { a.appLabel(it) } ?: tr("Automatisch")) { a.choosePhoneApp() }
         row("Dateimanager", a.prefs.fileManagerFrom(loadApps(a, true))?.let { a.appLabel(it) } ?: tr("Keiner")) { a.chooseFileManager() }
         row("Sprachsuche", a.voiceLabel()) { a.chooseVoice() }
-        row("Handy für Nachrichten", if (a.prefs.phoneCode.isEmpty()) tr("Aus") else if (PhoneBridge.connected) tr("Verbunden") else tr("Nicht verbunden")) { a.choosePhone() }
+        row("Handy für Nachrichten", if (a.prefs.phoneCode.isEmpty()) tr("Aus") else if (PhoneBridge.connected) tr("Verbunden") else PhoneBridge.lastStatus.ifEmpty { tr("Nicht verbunden") }) { a.choosePhone() }
         row("Sprachassistent in Android einstellen") {
             a.openSafely(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
         }
