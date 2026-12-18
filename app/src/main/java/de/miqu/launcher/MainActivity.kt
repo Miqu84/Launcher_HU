@@ -1383,7 +1383,8 @@ class MainActivity : Activity() {
             listOf(
                 MenuItemDef(tr("Per E-Mail an den Entwickler"), accent = true) { mailLog() },
                 MenuItemDef(tr("Anders teilen")) { shareLogOther() }
-            )
+            ),
+            message = tr("Das Protokoll geht an miqudev84@gmail.com. Hat das Gerät kein Mail-Programm, wähle „Anders teilen“, speichere die Datei und schicke sie von einem anderen Gerät an diese Adresse.")
         )
     }
 

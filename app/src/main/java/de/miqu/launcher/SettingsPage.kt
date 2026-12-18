@@ -701,6 +701,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
         section("Sicherheitshinweis")
         note(SAFETY_HINT)
         section("Hilfe")
+        note("Fehler oder Wünsche bitte mit dem Protokoll an miqudev84@gmail.com schicken.")
         row("Protokoll teilen", "Diagnose an den Entwickler schicken") { a.shareLog() }
         row("Protokoll kopieren") { a.copyLog() }
         row("Protokoll anzeigen") { a.showLog() }
