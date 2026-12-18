@@ -25,6 +25,8 @@ Andere Navi-Apps funktionieren zum Starten und Navigieren wie gewohnt, liefern a
 
 ## Einrichtung
 
+> **Hinweis zu Google Play Protect:** Die APKs sind selbst signiert und nicht im Play Store. Play Protect kann die Installation deshalb blockieren oder warnen („Unbekannte App“). Dann bei der Warnung „Trotzdem installieren“ wählen oder Play Protect vorübergehend ausschalten: Play Store > Profilbild > Play Protect > Zahnrad > „Apps mit Play Protect scannen“ aus. Nach der Installation wieder einschalten.
+
 1. APK installieren, Launcher öffnen, als Standard-Launcher wählen.
 2. Standort-Recht erlauben (Karte, km/h, Wetter).
 3. Benachrichtigungszugriff für „MiQu Launcher“ erlauben (Musik-Kachel und Navi-Hinweise).
