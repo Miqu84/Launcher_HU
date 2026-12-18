@@ -73,7 +73,7 @@ Die Hinweise zu den Diensten sind eine Zusammenfassung. Maßgeblich sind die Bed
 ## Bilder und Marken
 
 - Die sechs Hintergrundbilder (`bg_*.jpg`) sind selbst per Code erzeugt und gehören dem Projekt.
-- Das PayPal-Logo im Spenden-Hinweis stammt aus dem offiziellen PayPal-Logopaket und dient nur als Hinweis auf den Spenden-Link. PayPal und das PayPal-Logo sind Marken von PayPal, Inc. Das Projekt steht in keiner Verbindung zu PayPal.
+- Das Spenden-Symbol (Kaffeetasse mit Herz) ist selbst gezeichnet und gehört dem Projekt.
 
 ## Lizenz
 

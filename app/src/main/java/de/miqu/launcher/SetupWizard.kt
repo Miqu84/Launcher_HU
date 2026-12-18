@@ -8,9 +8,9 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ScrollView
 
-/** Freiwillige Spende per PayPal (Assistent und Einstellungen > Info und Hilfe). */
+/** Freiwillige Spende über Ko-fi (Assistent und Einstellungen > Info und Hilfe). */
 object Donate {
-    const val PAYPAL_URL = "https://www.paypal.com/paypalme/MichaelQueck84"
+    const val KOFI_URL = "https://ko-fi.com/miqu84"
 }
 
 /** Einrichtungs-Assistent: führt durch alle Rechte und Hilfen, ohne Root. */
@@ -112,14 +112,14 @@ class SetupWizard(private val a: MainActivity) {
         "Freiwillige Spende",
         {
             "Der Launcher ist kostenlos. Wenn er dir gefällt, freue ich mich über eine freiwillige " +
-                "Spende per PayPal. Das ist völlig optional, du kannst den Schritt einfach überspringen. " +
+                "Spende über Ko-fi. Das ist völlig optional, du kannst den Schritt einfach überspringen. " +
                 "Den Link findest du jederzeit unter Einstellungen > Info und Hilfe."
         },
         null,
-        listOf("Mit PayPal spenden" to {
-            a.openSafely(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Donate.PAYPAL_URL)))
+        listOf("Über Ko-fi spenden" to {
+            a.openSafely(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Donate.KOFI_URL)))
         }),
-        R.drawable.ic_paypal
+        R.drawable.ic_donate
     )
 
     private var steps: List<Step> = baseSteps

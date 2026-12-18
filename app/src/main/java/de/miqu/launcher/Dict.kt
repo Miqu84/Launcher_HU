@@ -753,21 +753,21 @@ object Dict {
         e("Freiwillig spenden",
           "Donate voluntarily",
           "Donar voluntariamente")
-        e("Über PayPal. Danke für die Unterstützung!",
-          "Via PayPal. Thank you for your support!",
-          "Con PayPal. ¡Gracias por tu apoyo!")
+        e("Über Ko-fi. Danke für die Unterstützung!",
+          "Via Ko-fi. Thank you for your support!",
+          "Con Ko-fi. ¡Gracias por tu apoyo!")
         e("Unterstützen",
           "Support",
           "Apoyar")
         e("Freiwillige Spende",
           "Voluntary donation",
           "Donación voluntaria")
-        e("Der Launcher ist kostenlos. Wenn er dir gefällt, freue ich mich über eine freiwillige Spende per PayPal. Das ist völlig optional, du kannst den Schritt einfach überspringen. Den Link findest du jederzeit unter Einstellungen > Info und Hilfe.",
-          "The launcher is free. If you like it, I would appreciate a voluntary donation via PayPal. This is completely optional, you can simply skip this step. You can always find the link under Settings > Info and help.",
-          "El launcher es gratuito. Si te gusta, agradezco una donación voluntaria por PayPal. Es totalmente opcional, puedes omitir este paso. Siempre encontrarás el enlace en Ajustes > Info y ayuda.")
-        e("Mit PayPal spenden",
-          "Donate with PayPal",
-          "Donar con PayPal")
+        e("Der Launcher ist kostenlos. Wenn er dir gefällt, freue ich mich über eine freiwillige Spende über Ko-fi. Das ist völlig optional, du kannst den Schritt einfach überspringen. Den Link findest du jederzeit unter Einstellungen > Info und Hilfe.",
+          "The launcher is free. If you like it, I would appreciate a voluntary donation via Ko-fi. This is completely optional, you can simply skip this step. You can always find the link under Settings > Info and help.",
+          "El launcher es gratuito. Si te gusta, agradezco una donación voluntaria por Ko-fi. Es totalmente opcional, puedes omitir este paso. Siempre encontrarás el enlace en Ajustes > Info y ayuda.")
+        e("Über Ko-fi spenden",
+          "Donate via Ko-fi",
+          "Donar por Ko-fi")
         e("Große Kachel rechts, links zwei kleine, eine breite und eine flache",
           "Big tile right, two small tiles, a wide and a flat one on the left",
           "Mosaico grande a la derecha, a la izquierda dos pequeños, uno ancho y uno plano")

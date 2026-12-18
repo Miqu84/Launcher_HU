@@ -714,11 +714,11 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
         note("MiQu Car Launcher $version")
         section("Unterstützen")
         val box = cardBox()
-        box.setOnClickListener { a.openSafely(Intent(Intent.ACTION_VIEW, Uri.parse(Donate.PAYPAL_URL))) }
+        box.setOnClickListener { a.openSafely(Intent(Intent.ACTION_VIEW, Uri.parse(Donate.KOFI_URL))) }
         val icon = android.widget.ImageView(a)
-        icon.setImageResource(R.drawable.ic_paypal)
+        icon.setImageResource(R.drawable.ic_donate)
         box.addView(icon, LinearLayout.LayoutParams(a.dp(52), a.dp(52)).apply { rightMargin = a.dp(16) })
-        box.addView(texts("Freiwillig spenden", "Über PayPal. Danke für die Unterstützung!"), LinearLayout.LayoutParams(0, WRAP, 1f))
+        box.addView(texts("Freiwillig spenden", "Über Ko-fi. Danke für die Unterstützung!"), LinearLayout.LayoutParams(0, WRAP, 1f))
         box.addView(a.label("›", 30f, Colors.WHITE_70))
         addCard(box)
     }
