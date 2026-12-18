@@ -56,6 +56,20 @@ Hat das Gerät (z. B. die HU) kein Mail-Programm, dort „Anders teilen“ wähl
 
 - Android-Widgets von anderen Apps als Kacheln
 
+## Datenquellen und Lizenzen
+
+Der Launcher lädt Daten von diesen Diensten. Die Rechte an den Daten liegen bei den jeweiligen Anbietern:
+
+- **Karte:** © OpenStreetMap-Mitwirkende (Open Database License, ODbL). Kacheln von [OpenFreeMap](https://openfreemap.org), Kartendarstellung mit [MapLibre Native](https://maplibre.org) (BSD-Lizenz).
+- **Tempolimit:** Straßendaten und Geschwindigkeitsangaben aus OpenStreetMap, abgerufen über die Overpass API (ODbL). Wo in OpenStreetMap kein Limit eingetragen ist, zeigt der Launcher auch keins an.
+- **Wetter, Auswahl in den Einstellungen:**
+  - Daten von [MET Norway](https://api.met.no) (Lizenz CC BY 4.0 und NLOD).
+  - [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
+  - Quelle: Deutscher Wetterdienst (DWD), bereitgestellt über [Bright Sky](https://brightsky.dev).
+- **Bibliotheken:** AndroidX und Kotlin (Apache-Lizenz 2.0).
+
+Die Hinweise zu den Diensten sind eine Zusammenfassung. Maßgeblich sind die Bedingungen der Anbieter. Die Lizenz dieses Projekts (siehe unten) gilt nur für den Code und die Bilder des Projekts selbst, nicht für diese Daten.
+
 ## Bilder und Marken
 
 - Die sechs Hintergrundbilder (`bg_*.jpg`) sind selbst per Code erzeugt und gehören dem Projekt.
