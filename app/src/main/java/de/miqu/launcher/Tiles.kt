@@ -642,7 +642,18 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         }
     }
 
+    private var lastSessionLog = ""
+
     private fun pick(list: List<MediaController>?) {
+        // Protokoll: welche Medien-Sitzungen sind aktiv? (leer = die App meldet sich nicht beim System)
+        val summary = if (list.isNullOrEmpty()) "keine" else list.joinToString("; ") {
+            it.packageName + " (status=" + it.playbackState?.state + ", titel=" +
+                (if (it.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrEmpty()) "leer" else "ja") + ")"
+        }
+        if (summary != lastSessionLog) {
+            lastSessionLog = summary
+            Logger.log(ctx, "Medien-Sitzungen: $summary")
+        }
         controller?.unregisterCallback(callback)
         controller = list?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
             ?: list?.firstOrNull()

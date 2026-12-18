@@ -88,6 +88,27 @@ object NotifCenter {
         )
     }
 
+    private var mediaDiagCount = 0
+    private val mediaDiagLast = HashMap<String, String>()
+
+    /**
+     * Protokoll für Radio- und Musik-Apps ohne Medien-Sitzung: laufende Meldungen anderer Apps
+     * (Paket, Kategorie, Titel, Text), damit sich ablesen lässt, woher Sender und Titel kommen.
+     */
+    fun diagMedia(ctx: android.content.Context, sbn: StatusBarNotification) {
+        if (!sbn.isOngoing || sbn.packageName == "de.miqu.launcher" || mediaDiagCount >= 60) return
+        if (isMessage(sbn) || sbn.packageName == "com.google.android.apps.maps") return
+        val n = sbn.notification
+        val ex = n.extras
+        val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().take(60)
+        val text = ex.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty().take(60)
+        val line = "kategorie=${n.category} medien=${ex.containsKey("android.mediaSession")} titel=\"$title\" text=\"$text\""
+        if (mediaDiagLast[sbn.packageName] == line) return
+        mediaDiagLast[sbn.packageName] = line
+        mediaDiagCount++
+        Logger.log(ctx, "Dauer-Meldung ${sbn.packageName}: $line")
+    }
+
     fun changed() {
         main.post { onChange?.invoke() }
     }

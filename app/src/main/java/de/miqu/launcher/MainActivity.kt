@@ -1355,14 +1355,52 @@ class MainActivity : Activity() {
         Toast.makeText(this, tr("Protokoll kopiert"), Toast.LENGTH_SHORT).show()
     }
 
-    /** Protokoll als Textdatei teilen (statt nur den Text zu senden). */
+    /** Adresse des Entwicklers für Protokolle */
+    private val DEV_MAIL = "miqudev84@gmail.com"
+
+    /** Schreibt das Protokoll als Textdatei und gibt die Freigabe-Adresse zurück. */
+    private fun logFileUri(): android.net.Uri {
+        val dir = java.io.File(cacheDir, "protokoll")
+        dir.mkdirs()
+        val file = java.io.File(dir, "MiQu_Launcher_Protokoll.txt")
+        file.writeText(buildReport())
+        return androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+    }
+
+    /** Protokoll teilen: direkt per E-Mail an den Entwickler oder über die normale Teilen-Auswahl. */
     fun shareLog() {
+        showBigMenu(
+            this, "Protokoll teilen",
+            listOf(
+                MenuItemDef(tr("Per E-Mail an den Entwickler"), accent = true) { mailLog() },
+                MenuItemDef(tr("Anders teilen")) { shareLogOther() }
+            )
+        )
+    }
+
+    /** Öffnet das E-Mail-Programm mit Empfänger, Betreff und dem Protokoll als Anhang. */
+    private fun mailLog() {
         try {
-            val dir = java.io.File(cacheDir, "protokoll")
-            dir.mkdirs()
-            val file = java.io.File(dir, "MiQu_Launcher_Protokoll.txt")
-            file.writeText(buildReport())
-            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val uri = logFileUri()
+            val mail = Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:"))
+            mail.putExtra(Intent.EXTRA_EMAIL, arrayOf(DEV_MAIL))
+            mail.putExtra(Intent.EXTRA_SUBJECT, "MiQu Car Launcher Protokoll")
+            mail.putExtra(Intent.EXTRA_TEXT, "Protokoll im Anhang.\n\nWas ist passiert (bitte kurz beschreiben):\n")
+            mail.putExtra(Intent.EXTRA_STREAM, uri)
+            mail.clipData = ClipData.newRawUri("Protokoll", uri)
+            mail.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(mail)
+        } catch (e: Exception) {
+            // Kein E-Mail-Programm auf dem Gerät: normale Teilen-Auswahl
+            Toast.makeText(this, tr("Kein E-Mail-Programm gefunden"), Toast.LENGTH_LONG).show()
+            shareLogOther()
+        }
+    }
+
+    /** Protokoll als Textdatei teilen (statt nur den Text zu senden). */
+    private fun shareLogOther() {
+        try {
+            val uri = logFileUri()
             val send = Intent(Intent.ACTION_SEND)
             send.type = "text/plain"
             send.putExtra(Intent.EXTRA_SUBJECT, "MiQu Car Launcher Protokoll")

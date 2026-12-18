@@ -203,6 +203,7 @@ class MediaListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn != null) NotifCenter.diag(this, sbn)
+        if (sbn != null) NotifCenter.diagMedia(this, sbn)
         if (sbn != null && NotifCenter.isMessage(sbn)) NotifCenter.changed()
         if (sbn == null || !NavInfo.isNav(sbn)) return
         refresh()
