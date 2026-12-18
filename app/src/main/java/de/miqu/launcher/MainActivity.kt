@@ -423,9 +423,12 @@ class MainActivity : Activity() {
 
     private var dockBar: View? = null
     private var bellBadge: android.widget.TextView? = null
+    private var bellView: View? = null
 
     /** Zähler an der Glocke im Dock */
     private fun refreshBell() {
+        // Die Glocke gibt es nur, wenn die Handy-Verbindung genutzt wird (Code gesetzt)
+        bellView?.visibility = if (prefs.phoneCode.isNotEmpty()) View.VISIBLE else View.GONE
         val b = bellBadge ?: return
         val n = NotifCenter.count()
         b.text = if (n > 99) "99+" else n.toString()
@@ -547,6 +550,8 @@ class MainActivity : Activity() {
         }
         bellBox.addView(badge, FrameLayout.LayoutParams(WRAP, dp(20), Gravity.TOP or Gravity.END))
         bellBadge = badge
+        bellView = bellBox
+        bellBox.visibility = if (prefs.phoneCode.isNotEmpty()) View.VISIBLE else View.GONE
         bar.addView(bellBox, lp(btn, btn, 0f, l = gap))
         if (!statusProvides("settings")) {
             val gear = dockButton(R.drawable.ic_gear, btn) { showSettings() }
@@ -943,6 +948,8 @@ class MainActivity : Activity() {
     )
 
     private fun launchApp(pkg: String) {
+        // Das FM-Radio meldet keine Wiedergabe: Media-Kachel zeigt dann das feste Radio-Logo
+        if (pkg == MediaTile.RADIO_PKG) prefs.radioOpenedAt = System.currentTimeMillis()
         val intent = packageManager.getLaunchIntentForPackage(pkg)
         if (intent != null) startActivity(intent)
     }
@@ -995,12 +1002,14 @@ class MainActivity : Activity() {
             .setPositiveButton(tr("Speichern")) { _, _ ->
                 prefs.phoneCode = Crypt.normalize(input.text.toString())
                 PhoneBridge.restart()
+                refreshBell()
                 settings?.refresh()
                 wizard?.refresh()
             }
             .setNeutralButton(tr("Aus")) { _, _ ->
                 prefs.phoneCode = ""
                 PhoneBridge.restart()
+                refreshBell()
                 settings?.refresh()
                 wizard?.refresh()
             }

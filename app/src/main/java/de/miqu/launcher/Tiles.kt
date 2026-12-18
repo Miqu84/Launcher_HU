@@ -378,6 +378,12 @@ class SpeedTile(ctx: Context, compactOnly: Boolean = false, hideUnit: Boolean = 
 // ---------------------------------------------------------------- Media
 
 class MediaTile(ctx: Context) : Tile(ctx) {
+    companion object {
+        /** FM-Radio der HU: meldet weder Wiedergabe noch Meldung, daher nur ein festes Logo */
+        const val RADIO_PKG = "com.microntek.radio"
+        private const val RADIO_MAX_AGE = 12L * 60 * 60 * 1000
+    }
+
     private val msm = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
     private val listenerName = ComponentName(ctx, MediaListener::class.java)
     private var controller: MediaController? = null
@@ -671,13 +677,44 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             )
             return
         }
-        val pkg = controller?.packageName ?: prefs.mediaPackage ?: return
+        val pkg = (if (radioMode()) RADIO_PKG else null) ?: controller?.packageName ?: prefs.mediaPackage ?: return
+        if (pkg == RADIO_PKG) prefs.radioOpenedAt = System.currentTimeMillis()
         val intent = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ctx.startActivity(intent)
     }
 
+    /**
+     * Radio-Modus: das FM-Radio wurde vom Launcher aus geöffnet und es läuft keine andere Wiedergabe.
+     * Startet eine Musik-App, endet der Modus.
+     */
+    private fun radioMode(): Boolean {
+        val t = prefs.radioOpenedAt
+        if (t == 0L) return false
+        if (System.currentTimeMillis() - t > RADIO_MAX_AGE) {
+            prefs.radioOpenedAt = 0L
+            return false
+        }
+        if (controller?.playbackState?.state == PlaybackState.STATE_PLAYING) {
+            prefs.radioOpenedAt = 0L
+            return false
+        }
+        return true
+    }
+
     private fun render() {
+        if (!accessMissing && radioMode()) {
+            title.text = "FM Radio"
+            artist.text = ""
+            updateArtistVisibility()
+            art.setImageResource(R.drawable.ic_radio_fm)
+            artBack.setImageDrawable(null)
+            play.setImageResource(R.drawable.ic_play)
+            setBarTint(null)
+            progressRow.visibility = View.GONE
+            handler.removeCallbacks(ticker)
+            return
+        }
         val c = controller
         val md = c?.metadata
         if (c == null || md == null) {

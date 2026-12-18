@@ -109,6 +109,11 @@ class Prefs(ctx: Context) {
             sp.edit().putString("map_theme", v).apply()
         }
 
+    /** Zeitpunkt, an dem das FM-Radio vom Launcher aus geöffnet wurde (0 = nicht); das Radio meldet keine Wiedergabe */
+    var radioOpenedAt: Long
+        get() = sp.getLong("radio_opened", 0L)
+        set(v) { sp.edit().putLong("radio_opened", v).apply() }
+
     var mediaPackage: String?
         get() = sp.getString("media_pkg", null)
         set(v) {

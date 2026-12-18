@@ -150,6 +150,8 @@ object PhoneBridge {
         out = s.getOutputStream()
         key = k
         var gotAny = false
+        var reason = "Handy hat die Verbindung beendet"
+        val since = System.currentTimeMillis()
         try {
             send(JSONObject().put("t", "hello"))
             // Alle 15 Sekunden ein Lebenszeichen, damit beide Seiten eine tote Verbindung merken
@@ -162,7 +164,11 @@ object PhoneBridge {
             val reader = s.getInputStream().bufferedReader(Charsets.UTF_8)
             while (true) {
                 val line = reader.readLine() ?: break
-                val plain = Crypt.dec(k, line) ?: break
+                val plain = Crypt.dec(k, line)
+                if (plain == null) {
+                    reason = "Zeile nicht entschlüsselbar"
+                    break
+                }
                 if (!gotAny) {
                     gotAny = true
                     connected = true
@@ -171,8 +177,10 @@ object PhoneBridge {
                 }
                 onLine(plain)
             }
+        } catch (e: java.net.SocketTimeoutException) {
+            reason = "keine Daten vom Handy (Zeitüberschreitung)"
         } catch (e: Exception) {
-            // Verbindung weg oder Zeitüberschreitung
+            reason = "Netzwerkfehler " + e.javaClass.simpleName
         } finally {
             try { s.close() } catch (e: Exception) { }
             out = null
@@ -180,7 +188,9 @@ object PhoneBridge {
             key = null
         }
         if (gotAny) {
-            setStatus(ctx, "Getrennt, neuer Versuch")
+            val secs = (System.currentTimeMillis() - since) / 1000
+            // Der Zeitstempel im Text sorgt dafür, dass jede Trennung ins Protokoll kommt
+            setStatus(ctx, "Getrennt nach $secs s: $reason, neuer Versuch")
         } else {
             setStatus(ctx, "Handy erreicht ($usedHost), aber vom Handy abgewiesen: Koppelcode prüfen")
         }

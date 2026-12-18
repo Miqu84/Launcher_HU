@@ -76,6 +76,48 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun openAppInfo() {
+        try {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))
+            )
+        } catch (e: Exception) {
+            startActivity(Intent(Settings.ACTION_APPLICATION_SETTINGS))
+        }
+    }
+
+    /** Akku-Seite dieser App: bei Xiaomi/HyperOS die Seite „Energiesparmodus pro App", sonst der Android-Dialog */
+    private fun openBattery() {
+        try {
+            val i = Intent("miui.intent.action.HIDDEN_APPS_CONFIG_ACTIVITY")
+            i.setClassName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity")
+            i.putExtra("package_name", packageName)
+            i.putExtra("package_label", getString(applicationInfo.labelRes))
+            startActivity(i)
+            return
+        } catch (e: Exception) {
+            // keine Xiaomi-Seite: weiter mit Android
+        }
+        try {
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName"))
+            )
+        } catch (e: Exception) {
+            openAppInfo()
+        }
+    }
+
+    /** Autostart-Seite von Xiaomi/HyperOS, sonst die App-Info */
+    private fun openAutostart() {
+        try {
+            val i = Intent()
+            i.setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
+            startActivity(i)
+        } catch (e: Exception) {
+            openAppInfo()
+        }
+    }
+
     private fun sendTest() {
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -120,15 +162,12 @@ class MainActivity : Activity() {
         add(label("3. Hotspot", 17f, Color.WHITE, true), 24)
         add(label("Das Auto (die HU) muss im WLAN-Hotspot dieses Handys hängen. Dann findet der Launcher das Handy von selbst.", 13f, dim), 6)
 
-        add(label("4. Akku", 17f, Color.WHITE, true), 24)
-        add(button("Akku-Einschränkung für diese App aufheben") {
-            try {
-                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            } catch (e: Exception) {
-                startActivity(Intent(Settings.ACTION_APPLICATION_SETTINGS))
-            }
-        })
-        add(label("Bei Xiaomi zusätzlich in der App-Info „Autostart“ erlauben und den Akku auf „Keine Einschränkungen“ stellen, sonst beendet das Handy den Dienst.", 13f, dim), 6)
+        add(label("4. Akku und Autostart", 17f, Color.WHITE, true), 24)
+        add(label("Damit das Handy den Dienst im Hintergrund nicht beendet: Akku auf „Keine Einschränkungen“ stellen und Autostart erlauben.", 13f, dim), 6)
+        add(button("Akku: Keine Einschränkungen") { openBattery() })
+        add(button("Autostart erlauben (Xiaomi)") { openAutostart() })
+        add(button("App-Info öffnen") { openAppInfo() })
+        add(label("Bei HyperOS: App-Info > Autostart einschalten und unter Akku „Keine Einschränkungen“ wählen. Die Seiten heißen je nach Version etwas anders.", 13f, dim), 6)
 
         add(label("5. Testen", 17f, Color.WHITE, true), 24)
         add(button("Testnachricht ans Auto schicken") { sendTest() })
