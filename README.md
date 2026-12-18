@@ -33,6 +33,15 @@ Andere Navi-Apps funktionieren zum Starten und Navigieren wie gewohnt, liefern a
 
 Hilfe bei Problemen: Einstellungen > Hilfe > Protokoll teilen (erzeugt eine TXT-Datei).
 
+## Nachrichten vom Handy (MiQu Nachrichten)
+
+Die Begleit-App „MiQu Nachrichten“ läuft auf dem Handy und gibt Nachrichten (WhatsApp, SMS, Telegram ...) verschlüsselt über das WLAN an den Launcher weiter. Die HU muss dafür im Hotspot des Handys hängen. Alles läuft direkt zwischen Handy und Auto, nichts über das Internet.
+
+1. App „MiQu Nachrichten“ auf dem Handy installieren (liegt im Release des Launchers und im eigenen Release `phone-v...`).
+2. Benachrichtigungszugriff erlauben. **Nach jedem Update der Handy-App den Zugriff einmal aus- und wieder einschalten**, sonst läuft der Dienst nicht.
+3. Den angezeigten 8-stelligen Koppelcode im Launcher unter Einstellungen > Apps > „Handy für Nachrichten“ (oder im Einrichtungs-Assistenten) eingeben.
+4. Mit „Testnachricht ans Auto schicken“ in der Handy-App prüfen.
+
 ## Noch nicht enthalten
 
 - Android-Widgets von anderen Apps als Kacheln

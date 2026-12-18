@@ -202,11 +202,27 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
             return
         }
         lastWay = w.id
-        val raw = w.tags.optString("maxspeed", "")
+        var key = ""
+        var raw = ""
+        // Tempo-30-Zonen sind oft nur als zone:maxspeed oder in source:maxspeed eingetragen
+        for (k in listOf("maxspeed", "maxspeed:forward", "maxspeed:backward", "zone:maxspeed", "source:maxspeed")) {
+            val v = w.tags.optString(k, "")
+            if (v.isNotEmpty() && parse(v) != null) {
+                key = k
+                raw = v
+                break
+            }
+        }
+        var value = parse(raw)
+        if (value == null && w.tags.optString("traffic_sign", "").contains("274.1")) {
+            key = "traffic_sign"
+            raw = w.tags.optString("traffic_sign")
+            value = 30
+        }
         val desc = w.tags.optString("highway") + " " + w.tags.optString("name") +
-            ", maxspeed=" + (if (raw.isEmpty()) "nicht eingetragen" else raw)
+            ", " + (if (raw.isEmpty()) "kein Limit eingetragen" else "$key=$raw")
         logInfo(desc)
-        onResult(parse(raw))
+        onResult(value)
     }
 
     /** 1 bis 200 = km/h, -1 = kein Tempolimit, null = unbekannt */
@@ -217,6 +233,9 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
             val n = it.groupValues[1].toInt()
             return if (it.groupValues[2] == "mph") (n * 1.609).toInt() else n
         }
+        // Zonen und Länderkürzel: "DE:30", "DE:zone30", "DE:zone:30"
+        Regex("""^[a-z]{2}:(?:zone:?)?(\d{1,3})$""").find(s)?.let { return it.groupValues[1].toInt() }
+        Regex("""zone:?(\d{1,3})""").find(s)?.let { return it.groupValues[1].toInt() }
         return when {
             s == "none" || s.endsWith(":motorway") -> -1
             s.endsWith(":urban") -> 50

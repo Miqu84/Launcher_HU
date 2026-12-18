@@ -32,6 +32,14 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // Läuft der Dienst trotz erlaubtem Zugriff nicht (z. B. nach einem Update), neu anmelden lassen
+        if (listenerOn() && PhoneListener.status == "Dienst nicht aktiv") {
+            try {
+                android.service.notification.NotificationListenerService.requestRebind(
+                    android.content.ComponentName(this, PhoneListener::class.java)
+                )
+            } catch (e: Exception) { }
+        }
         render()
     }
 
@@ -99,6 +107,7 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         })
         add(label("Ist der Schalter grau: App-Info öffnen, oben rechts die drei Punkte, „Eingeschränkte Einstellungen zulassen“.", 13f, dim), 6)
+        add(label("Nach jedem Update dieser App: den Zugriff einmal aus- und wieder einschalten, sonst läuft der Dienst nicht.", 13f, 0xFFFFC857.toInt()), 6)
 
         add(label("2. Koppelcode", 17f, Color.WHITE, true), 24)
         add(label(Code.pretty(Code.get(this)), 34f, good, true), 8)

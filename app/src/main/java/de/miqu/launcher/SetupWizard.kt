@@ -90,6 +90,18 @@ class SetupWizard(private val a: MainActivity) {
             )
         ),
         Step(
+            "Nachrichten vom Handy",
+            {
+                "Optional: Nachrichten (WhatsApp, SMS ...) vom Handy im Launcher lesen und per Sprache beantworten. " +
+                    "Installiere dazu auf dem Handy die App „MiQu Nachrichten“ (sie liegt im selben GitHub-Release wie dieser Launcher), " +
+                    "öffne sie, erlaube dort den Benachrichtigungszugriff und gib hier den angezeigten Code ein. " +
+                    "Die HU muss im Hotspot des Handys hängen. " +
+                    "Wichtig: Nach einem Update der Handy-App den Benachrichtigungszugriff am Handy einmal aus- und wieder einschalten."
+            },
+            { a.prefs.phoneCode.isNotEmpty() },
+            listOf("Code eingeben" to { a.choosePhone() })
+        ),
+        Step(
             "Fertig",
             { summary() }
         )

@@ -888,5 +888,8 @@ object Dict {
         e("Speichern", "Save", "Guardar")
         e("Verbunden", "Connected", "Conectado")
         e("Nicht verbunden", "Not connected", "No conectado")
+        e("Nachrichten vom Handy", "Messages from your phone", "Mensajes del móvil")
+        e("Optional: Nachrichten (WhatsApp, SMS ...) vom Handy im Launcher lesen und per Sprache beantworten. Installiere dazu auf dem Handy die App „MiQu Nachrichten“ (sie liegt im selben GitHub-Release wie dieser Launcher), öffne sie, erlaube dort den Benachrichtigungszugriff und gib hier den angezeigten Code ein. Die HU muss im Hotspot des Handys hängen. Wichtig: Nach einem Update der Handy-App den Benachrichtigungszugriff am Handy einmal aus- und wieder einschalten.", "Optional: read messages (WhatsApp, SMS ...) from your phone in the launcher and answer them by voice. Install the app 'MiQu Nachrichten' on your phone (it is in the same GitHub release as this launcher), open it, allow notification access there and enter the code it shows here. The head unit must be connected to the phone's hotspot. Important: after updating the phone app, switch notification access off and on once on the phone.", "Opcional: leer en el launcher los mensajes del móvil (WhatsApp, SMS ...) y responder por voz. Instala en el móvil la app 'MiQu Nachrichten' (está en la misma versión de GitHub que este launcher), ábrela, permite el acceso a las notificaciones y escribe aquí el código que muestra. La unidad debe estar conectada al hotspot del móvil. Importante: tras actualizar la app del móvil, desactiva y vuelve a activar una vez el acceso a las notificaciones.")
+        e("Code eingeben", "Enter code", "Introducir código")
     }
 }

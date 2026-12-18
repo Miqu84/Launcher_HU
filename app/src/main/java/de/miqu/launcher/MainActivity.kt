@@ -77,6 +77,14 @@ class MainActivity : Activity() {
         // App-Liste im Hintergrund vorbereiten, damit die Übersicht sofort öffnet
         AppCache.warm(this)
         PhoneBridge.start(this)
+        // Nach einem App-Update hängt der Benachrichtigungsdienst manchmal nicht mehr am System: neu anmelden lassen
+        if (Status.hasNotifAccess(this)) {
+            try {
+                android.service.notification.NotificationListenerService.requestRebind(
+                    android.content.ComponentName(this, MediaListener::class.java)
+                )
+            } catch (e: Exception) { }
+        }
         val pkgFilter = android.content.IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
@@ -988,11 +996,13 @@ class MainActivity : Activity() {
                 prefs.phoneCode = Crypt.normalize(input.text.toString())
                 PhoneBridge.restart()
                 settings?.refresh()
+                wizard?.refresh()
             }
             .setNeutralButton(tr("Aus")) { _, _ ->
                 prefs.phoneCode = ""
                 PhoneBridge.restart()
                 settings?.refresh()
+                wizard?.refresh()
             }
             .setNegativeButton(tr("Abbrechen"), null)
             .show()
