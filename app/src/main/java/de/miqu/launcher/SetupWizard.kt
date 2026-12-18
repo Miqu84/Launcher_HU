@@ -191,7 +191,7 @@ class SetupWizard(private val a: MainActivity) {
         if (s.icon != null) {
             val img = android.widget.ImageView(a)
             img.setImageResource(s.icon)
-            body.addView(img, LinearLayout.LayoutParams(a.dp(56), a.dp(56)).apply {
+            body.addView(img, LinearLayout.LayoutParams(a.dp(72), a.dp(72)).apply {
                 leftMargin = a.dp(8); bottomMargin = a.dp(12)
             })
         }

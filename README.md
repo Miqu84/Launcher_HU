@@ -56,6 +56,11 @@ Hat das Gerät (z. B. die HU) kein Mail-Programm, dort „Anders teilen“ wähl
 
 - Android-Widgets von anderen Apps als Kacheln
 
+## Bilder und Marken
+
+- Die sechs Hintergrundbilder (`bg_*.jpg`) sind selbst per Code erzeugt und gehören dem Projekt.
+- Das PayPal-Logo im Spenden-Hinweis stammt aus dem offiziellen PayPal-Logopaket und dient nur als Hinweis auf den Spenden-Link. PayPal und das PayPal-Logo sind Marken von PayPal, Inc. Das Projekt steht in keiner Verbindung zu PayPal.
+
 ## Lizenz
 
 Alle Rechte vorbehalten, siehe `LICENSE`. Weitergabe, Vorinstallation (z. B. als Standard-Launcher auf Head Units) und Neu-Signieren nur mit schriftlicher Zustimmung des Urhebers.
