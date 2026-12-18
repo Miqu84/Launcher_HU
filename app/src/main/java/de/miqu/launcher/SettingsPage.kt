@@ -712,6 +712,9 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
             "?"
         }
         note("MiQu Car Launcher $version")
+        section("Rechtliches")
+        row("Impressum", "Angaben zum Anbieter") { showMessage(a, tr("Impressum"), Legal.IMPRESSUM) }
+        row("Datenschutz", "Welche Daten die App verarbeitet") { showMessage(a, tr("Datenschutz"), Legal.DATENSCHUTZ) }
         section("Unterstützen")
         val box = cardBox()
         box.setOnClickListener { a.openSafely(Intent(Intent.ACTION_VIEW, Uri.parse(Donate.KOFI_URL))) }

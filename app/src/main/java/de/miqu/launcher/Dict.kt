@@ -896,5 +896,10 @@ object Dict {
         e("Kein E-Mail-Programm gefunden", "No email app found", "No se encontró ninguna app de correo")
         e("Das Protokoll geht an miqudev84@gmail.com. Hat das Gerät kein Mail-Programm, wähle „Anders teilen“, speichere die Datei und schicke sie von einem anderen Gerät an diese Adresse.", "The log goes to miqudev84@gmail.com. If this device has no mail app, choose 'Share another way', save the file and send it to this address from another device.", "El registro se envía a miqudev84@gmail.com. Si el dispositivo no tiene app de correo, elige 'Compartir de otra forma', guarda el archivo y envíalo a esta dirección desde otro dispositivo.")
         e("Fehler oder Wünsche bitte mit dem Protokoll an miqudev84@gmail.com schicken.", "Please send bugs or wishes with the log to miqudev84@gmail.com.", "Envía errores o deseos con el registro a miqudev84@gmail.com.")
+        e("Rechtliches", "Legal", "Aspectos legales")
+        e("Impressum", "Legal notice", "Aviso legal")
+        e("Angaben zum Anbieter", "Details about the provider", "Datos del proveedor")
+        e("Datenschutz", "Privacy policy", "Política de privacidad")
+        e("Welche Daten die App verarbeitet", "What data the app processes", "Qué datos procesa la app")
     }
 }

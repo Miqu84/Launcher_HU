@@ -44,6 +44,13 @@ Die Begleit-App „MiQu Nachrichten“ läuft auf dem Handy und gibt Nachrichten
 3. Den angezeigten 8-stelligen Koppelcode im Launcher unter Einstellungen > Apps > „Handy für Nachrichten“ (oder im Einrichtungs-Assistenten) eingeben.
 4. Mit „Testnachricht ans Auto schicken“ in der Handy-App prüfen.
 
+## Rechtliches
+
+- [Impressum](IMPRESSUM.md)
+- [Datenschutzerklärung](DATENSCHUTZ.md)
+
+Beides ist auch in der App unter Einstellungen > Info und Hilfe zu finden.
+
 ## Fehler melden
 
 Bei Fehlern oder Wünschen bitte das Protokoll schicken: im Launcher unter Einstellungen > Info und Hilfe > „Protokoll teilen“. Es enthält Gerät, Android-Version und die letzten Ereignisse, aber keine Nachrichteninhalte.
