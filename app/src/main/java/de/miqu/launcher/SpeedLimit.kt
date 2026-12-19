@@ -24,6 +24,15 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
     /** Eine Straße aus den Kartendaten mit ihrem Verlauf */
     private class Way(val id: Long, val tags: JSONObject, val lat: DoubleArray, val lon: DoubleArray)
 
+    /** Ein Gefahrzeichen aus den Kartendaten (Bahnübergang, Wildwechsel, Kinder ...) */
+    private class Hazard(val lat: Double, val lon: Double, val label: String)
+
+    /** Gefahrzeichen voraus melden: Text und Entfernung in Metern, null = keines */
+    var onHazard: ((String?, Int) -> Unit)? = null
+    @Volatile var wantHazards = true
+    @Volatile private var hazards: List<Hazard> = emptyList()
+    @Volatile private var pendingHazards: List<Hazard> = emptyList()
+
     private var lastInfo = ""
     @Volatile private var busy = false
     @Volatile private var ways: List<Way> = emptyList()
@@ -94,6 +103,7 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
             try {
                 val list = download(lat, lon)
                 ways = list
+                hazards = pendingHazards
                 cLat = lat
                 cLon = lon
                 fails = 0
@@ -114,7 +124,10 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
     private fun download(lat: Double, lon: Double): List<Way> {
         val roads = "motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|" +
             "motorway_link|trunk_link|primary_link|secondary_link|tertiary_link"
-        val q = "[out:json][timeout:10];way(around:600,$lat,$lon)[highway~\"^($roads)$\"];out tags geom qt;"
+        val around = "(around:600,$lat,$lon)"
+        val q = "[out:json][timeout:10];(way$around[highway~\"^($roads)$\"];" +
+            "node$around[traffic_sign~\"DE:1[0-4][0-9]|DE:151|DE:201\"];" +
+            "node$around[railway=level_crossing];node$around[hazard];);out tags geom qt;"
         var last: Exception? = null
         for (k in SERVERS.indices) {
             val idx = (preferred + k) % SERVERS.size
@@ -137,9 +150,17 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
                 }
                 val els = JSONObject(text).optJSONArray("elements")
                 val out = ArrayList<Way>()
+                val hz = ArrayList<Hazard>()
                 if (els != null) {
                     for (i in 0 until els.length()) {
                         val el = els.getJSONObject(i)
+                        if (el.optString("type") == "node") {
+                            val label = hazardLabel(el.optJSONObject("tags") ?: JSONObject())
+                            if (label != null && el.has("lat") && el.has("lon")) {
+                                hz.add(Hazard(el.getDouble("lat"), el.getDouble("lon"), label))
+                            }
+                            continue
+                        }
                         val g = el.optJSONArray("geometry") ?: continue
                         if (g.length() < 2) continue
                         val la = DoubleArray(g.length())
@@ -153,6 +174,7 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
                     }
                 }
                 preferred = idx
+                pendingHazards = hz
                 logInfo("Straßendaten geladen: " + out.size + " Straßen (Server " + (idx + 1) + ")")
                 return out
             } catch (e: Exception) {
@@ -160,6 +182,94 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
             }
         }
         throw last ?: java.io.IOException("kein Server")
+    }
+
+    /** Deutscher Name des Gefahrzeichens, null = nicht anzeigen */
+    private fun hazardLabel(tags: JSONObject): String? {
+        if (tags.optString("railway") == "level_crossing") return "Bahnübergang"
+        val sign = tags.optString("traffic_sign", "")
+        for (m in Regex("DE:([0-9]{3})").findAll(sign)) {
+            val l = when (m.groupValues[1]) {
+                "101" -> "Gefahrstelle"
+                "102" -> ""
+                "103", "105" -> "Kurve"
+                "108" -> "Gefälle"
+                "110" -> "Steigung"
+                "112" -> "Unebene Fahrbahn"
+                "114" -> "Schleudergefahr"
+                "115" -> "Steinschlag"
+                "120", "121" -> "Engstelle"
+                "123" -> "Baustelle"
+                "124" -> "Stau"
+                "125" -> "Gegenverkehr"
+                "131" -> "Ampel"
+                "133", "134" -> "Fußgänger"
+                "136" -> "Kinder"
+                "138" -> "Radfahrer"
+                "140" -> "Viehtrieb"
+                "142" -> "Wildwechsel"
+                "151", "201" -> "Bahnübergang"
+                else -> "Gefahrstelle"
+            }
+            if (l.isEmpty()) return null
+            return l
+        }
+        return when (tags.optString("hazard", "")) {
+            "" -> null
+            "animal_crossing" -> "Wildwechsel"
+            "children" -> "Kinder"
+            "cyclists" -> "Radfahrer"
+            "pedestrians" -> "Fußgänger"
+            "curve" -> "Kurve"
+            "damaged_road" -> "Unebene Fahrbahn"
+            "slippery" -> "Schleudergefahr"
+            "falling_rocks" -> "Steinschlag"
+            "bump" -> "Bodenwelle"
+            else -> "Gefahrstelle"
+        }
+    }
+
+    private fun distToWay(w: Way, lat: Double, lon: Double): Double {
+        val cosLat = cos(Math.toRadians(lat))
+        var best = 1e9
+        for (j in 0 until w.lat.size - 1) {
+            val ax = (w.lon[j] - lon) * 111320.0 * cosLat
+            val ay = (w.lat[j] - lat) * 111320.0
+            val bx = (w.lon[j + 1] - lon) * 111320.0 * cosLat
+            val by = (w.lat[j + 1] - lat) * 111320.0
+            val dx = bx - ax
+            val dy = by - ay
+            val len2 = dx * dx + dy * dy
+            val t = if (len2 > 0) ((-ax * dx - ay * dy) / len2).coerceIn(0.0, 1.0) else 0.0
+            best = minOf(best, hypot(ax + t * dx, ay + t * dy))
+        }
+        return best
+    }
+
+    /** Nächstes Gefahrzeichen vor dem Auto auf der aktuellen Straße (15 bis 300 m) */
+    private fun evalHazards(lat: Double, lon: Double, bearing: Double?, road: Way?) {
+        val cb = onHazard ?: return
+        if (!wantHazards || bearing == null || road == null) {
+            cb(null, 0)
+            return
+        }
+        val cosLat = cos(Math.toRadians(lat))
+        var bestLabel: String? = null
+        var bestD = 1e9
+        for (h in hazards) {
+            val dxm = (h.lon - lon) * 111320.0 * cosLat
+            val dym = (h.lat - lat) * 111320.0
+            val d = hypot(dxm, dym)
+            if (d < 15.0 || d > 300.0 || d >= bestD) continue
+            val ang = Math.toDegrees(atan2(dxm, dym))
+            val diff = abs(((ang - bearing + 540.0) % 360.0) - 180.0)
+            // diff ist der Abstand zu "genau hinten"; vorne heißt nahe 180
+            if (180.0 - diff > 40.0) continue
+            if (distToWay(road, h.lat, h.lon) > 20.0) continue
+            bestD = d
+            bestLabel = h.label
+        }
+        if (bestLabel == null) cb(null, 0) else cb(bestLabel, bestD.toInt())
     }
 
     /** Nächste Straße zum Standort suchen und deren Tempolimit melden */
@@ -199,6 +309,7 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
             lastWay = -1L
             logInfo("keine Straße in der Nähe")
             onResult(null)
+            evalHazards(lat, lon, bearing, null)
             return
         }
         lastWay = w.id
@@ -223,6 +334,7 @@ class SpeedLimitFinder(private val ctx: Context, private val onResult: (Int?) ->
             ", " + (if (raw.isEmpty()) "kein Limit eingetragen" else "$key=$raw")
         logInfo(desc)
         onResult(value)
+        evalHazards(lat, lon, bearing, w)
     }
 
     /** 1 bis 200 = km/h, -1 = kein Tempolimit, null = unbekannt */
@@ -255,6 +367,32 @@ class SpeedSign(ctx: Context) : View(ctx) {
             invalidate()
         }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var blinker: android.animation.ObjectAnimator? = null
+
+    /** Zu schnell: das Schild blinkt */
+    var warn = false
+        set(v) {
+            if (field == v) return
+            field = v
+            blinker?.cancel()
+            blinker = null
+            alpha = 1f
+            if (v) {
+                blinker = android.animation.ObjectAnimator.ofFloat(this, "alpha", 1f, 0.15f).apply {
+                    duration = 380
+                    repeatCount = android.animation.ValueAnimator.INFINITE
+                    repeatMode = android.animation.ValueAnimator.REVERSE
+                    start()
+                }
+            }
+        }
+
+    override fun onDetachedFromWindow() {
+        blinker?.cancel()
+        blinker = null
+        alpha = 1f
+        super.onDetachedFromWindow()
+    }
 
     init {
         visibility = GONE
@@ -289,5 +427,62 @@ class SpeedSign(ctx: Context) : View(ctx) {
         val t = v.toString()
         p.textSize = r * if (t.length >= 3) 0.78f else 1.0f
         c.drawText(t, cx, cy - (p.ascent() + p.descent()) / 2f, p)
+    }
+}
+
+/** Warndreieck mit Namen und Entfernung für ein Gefahrzeichen voraus. */
+class HazardSign(private val ctx: Context) : android.widget.LinearLayout(ctx) {
+    private val tri = object : View(ctx) {
+        private val tp = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val path = android.graphics.Path()
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val m = h * 0.08f
+            path.reset()
+            path.moveTo(w / 2f, m)
+            path.lineTo(w - m, h - m)
+            path.lineTo(m, h - m)
+            path.close()
+            tp.style = Paint.Style.FILL
+            tp.color = Color.WHITE
+            c.drawPath(path, tp)
+            tp.style = Paint.Style.STROKE
+            tp.color = 0xFFD80000.toInt()
+            tp.strokeWidth = h * 0.12f
+            tp.strokeJoin = Paint.Join.ROUND
+            c.drawPath(path, tp)
+            tp.style = Paint.Style.FILL
+            tp.color = Color.BLACK
+            tp.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            tp.textAlign = Paint.Align.CENTER
+            tp.textSize = h * 0.55f
+            c.drawText("!", w / 2f, h * 0.84f - (tp.ascent() + tp.descent()) / 2f - h * 0.17f, tp)
+        }
+    }
+    private val text = android.widget.TextView(ctx)
+
+    init {
+        orientation = VERTICAL
+        gravity = android.view.Gravity.CENTER_HORIZONTAL
+        visibility = GONE
+        addView(tri, android.widget.LinearLayout.LayoutParams(ctx.dp(56), ctx.dp(50)))
+        text.setTextColor(Color.WHITE)
+        text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f * UiScale.f)
+        text.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        text.gravity = android.view.Gravity.CENTER
+        text.maxLines = 1
+        text.setPadding(ctx.dp(8), ctx.dp(2), ctx.dp(8), ctx.dp(2))
+        text.background = roundedBg(0xCC000000.toInt(), ctx.dp(10).toFloat())
+        addView(text, android.widget.LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = ctx.dp(3) })
+    }
+
+    fun show(label: String?, meters: Int) {
+        if (label == null) {
+            if (visibility != GONE) visibility = GONE
+            return
+        }
+        text.text = tr(label) + " · " + (meters / 10 * 10) + " m"
+        if (visibility != VISIBLE) visibility = VISIBLE
     }
 }

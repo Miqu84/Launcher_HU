@@ -91,6 +91,16 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("show_speed_limit", true)
         set(v) { sp.edit().putBoolean("show_speed_limit", v).apply() }
 
+    /** Zu schnell: das Tempolimit-Schild blinkt */
+    var speedWarn: Boolean
+        get() = sp.getBoolean("speed_warn", true)
+        set(v) { sp.edit().putBoolean("speed_warn", v).apply() }
+
+    /** Gefahrzeichen voraus (Bahnübergang, Wildwechsel ...) in der Karte zeigen */
+    var showHazards: Boolean
+        get() = sp.getBoolean("show_hazards", true)
+        set(v) { sp.edit().putBoolean("show_hazards", v).apply() }
+
     /** Koppelcode der Handy-App "MiQu Nachrichten" (leer = Nachrichten vom Handy aus) */
     var phoneCode: String
         get() = sp.getString("phone_code", "") ?: ""
@@ -125,22 +135,6 @@ class Prefs(ctx: Context) {
         set(v) {
             sp.edit().putString("favs", v.joinToString(",")).apply()
         }
-
-    /** Eigener Dateimanager; ist er gesetzt, werden die Datei-Apps des Systems im Raster ausgeblendet */
-    var fileManager: String?
-        get() = sp.getString("file_manager", null)
-        set(v) { sp.edit().putString("file_manager", v).apply() }
-
-    /**
-     * Der wirksame Dateimanager: gewählter, sonst automatisch "MiQu Dateien", falls installiert.
-     * "-" heißt: bewusst zurückgesetzt, dann gilt keiner.
-     */
-    fun fileManagerFrom(installed: List<AppEntry>): String? {
-        val v = fileManager
-        if (v == "-") return null
-        if (v != null) return v
-        return if (installed.any { it.pkg == OWN_FILES }) OWN_FILES else null
-    }
 
     /** Apps, die in der App-Übersicht nicht erscheinen */
     var hidden: Set<String>

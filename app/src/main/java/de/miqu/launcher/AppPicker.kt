@@ -68,24 +68,11 @@ object AppCache {
     }
 }
 
-/** Eingebaute Datei-App des Systems (an Paketname oder Name erkannt). */
-private fun isSystemFileManager(e: AppEntry): Boolean {
-    if (!e.system) return false
-    val p = e.pkg.lowercase()
-    val parts = listOf("documentsui", "filemanager", "fileexplorer", "file.manager", "filebrowser", "nbu.files", "explorer")
-    if (parts.any { p.contains(it) }) return true
-    return e.label.lowercase().trim() in setOf("dateien", "files", "dateimanager", "datei-manager", "file manager", "filemanager", "datei manager")
-}
-
 fun loadApps(ctx: Context, includeHidden: Boolean = false): List<AppEntry> {
     val prefs = Prefs(ctx)
     val hidden = if (includeHidden) emptySet() else prefs.hidden
-    // Eigener Dateimanager gewählt: die Datei-Apps des Systems im Raster ausblenden
     val all = AppCache.get(ctx)
-    val fm = if (includeHidden) null else prefs.fileManagerFrom(all)
-    return all.filter {
-        it.pkg !in hidden && !(fm != null && it.pkg != fm && isSystemFileManager(it))
-    }
+    return all.filter { it.pkg !in hidden }
 }
 
 private class AppAdapter(

@@ -225,6 +225,11 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
     /** Tempolimit der aktuellen Straße, oben rechts */
     private val limitSign = SpeedSign(ctx)
     private val limitFinder = SpeedLimitFinder(ctx) { limitSign.limit = if (prefs.showSpeedLimit) it else null }
+    private val hazardSign = HazardSign(ctx)
+
+    init {
+        limitFinder.onHazard = { label, d -> hazardSign.show(if (prefs.showHazards) label else null, d) }
+    }
 
     override val view: View = FrameLayout(ctx).apply {
         background = roundedBg(Colors.CARD, ctx.tileRadius())
@@ -247,6 +252,11 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
             limitSign,
             FrameLayout.LayoutParams(ctx.dp(56), ctx.dp(56), Gravity.TOP or Gravity.END)
                 .apply { setMargins(0, ctx.dp(40), ctx.dp(12), 0) }
+        )
+        addView(
+            hazardSign,
+            FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END)
+                .apply { setMargins(0, ctx.dp(104), ctx.dp(12), 0) }
         )
     }
 
@@ -571,12 +581,20 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         hasPos = true
         posLat = loc.latitude
         posLon = loc.longitude
-        if (prefs.showSpeedLimit) {
+        limitFinder.wantHazards = prefs.showHazards
+        if (prefs.showSpeedLimit || prefs.showHazards) {
             limitFinder.update(
                 loc.latitude, loc.longitude,
                 if (loc.hasBearing() && loc.speed > 3f) loc.bearing.toDouble() else null, loc.speed
             )
-        } else if (limitSign.limit != null) limitSign.limit = null
+        }
+        if (!prefs.showSpeedLimit && limitSign.limit != null) limitSign.limit = null
+        if (!prefs.showHazards) hazardSign.show(null, 0)
+        // Zu schnell: Schild blinkt (ab 3 km/h drüber, bis die Geschwindigkeit wieder passt)
+        val lim = limitSign.limit
+        val kmhNow = if (loc.hasSpeed()) loc.speed * 3.6 else 0.0
+        limitSign.warn = prefs.speedWarn && lim != null && lim > 0 &&
+            kmhNow > lim + (if (limitSign.warn) 0 else 3)
         if (styleReady && nightApplied != wantNight()) {
             applyStyle()
             return
