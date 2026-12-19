@@ -129,4 +129,4 @@ const val SAFETY_HINT =
     "Bitte Einstellungen und Einrichtung nur im Stand vornehmen, nicht während der Fahrt. Die Bedienung lenkt ab. Der Fahrer bleibt jederzeit selbst für sicheres Fahren verantwortlich."
 
 /** Gemeinsame Höhe der Infoleiste unten: Titelfeld der Medien-Kachel und Hinweisleiste der Karte */
-const val INFO_BAR_DP = 82
+const val INFO_BAR_DP = 64

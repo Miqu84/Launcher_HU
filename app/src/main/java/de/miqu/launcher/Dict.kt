@@ -903,5 +903,6 @@ object Dict {
         e("Welche Daten die App verarbeitet", "What data the app processes", "Qué datos procesa la app")
         e("Antwort gesendet an", "Reply sent to", "Respuesta enviada a")
         e("Keine Rückmeldung vom Handy. Die Antwort kam vermutlich nicht an, bitte erneut senden.", "No response from the phone. The reply probably did not arrive, please send it again.", "Sin respuesta del móvil. Probablemente la respuesta no llegó, envíala de nuevo.")
+        e("Handy nicht verbunden. Die Antwort wird gesendet, sobald die Verbindung steht.", "Phone not connected. The reply will be sent as soon as the connection is back.", "Móvil sin conexión. La respuesta se enviará en cuanto vuelva la conexión.")
     }
 }

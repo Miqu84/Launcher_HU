@@ -177,6 +177,10 @@ object PhoneBridge {
                     connected = true
                     setStatus(ctx, "Verbunden mit $usedHost")
                     NotifCenter.changed()
+                    thread(isDaemon = true) {
+                        try { Thread.sleep(1500) } catch (e: InterruptedException) { }
+                        flushQueue()
+                    }
                 }
                 onLine(plain)
             }
@@ -268,7 +272,29 @@ object PhoneBridge {
     }
 
     /** Antwort an das Handy geben; es schickt sie über die Antwortfunktion der Nachrichten-App ab. */
+    /** Antwort, die wegen fehlender Verbindung wartet, bis das Handy wieder erreichbar ist */
+    private class Queued(val id: String, val text: String, val time: Long)
+    private val queue = mutableListOf<Queued>()
+
+    private fun flushQueue() {
+        val due = synchronized(queue) {
+            val l = queue.filter { System.currentTimeMillis() - it.time < 10 * 60 * 1000 }
+            queue.clear(); l
+        }
+        for (q in due) {
+            appCtx?.let { Logger.log(it, "Handy: vorgemerkte Antwort wird jetzt gesendet") }
+            sendReply(q.id, q.text)
+        }
+    }
+
     fun sendReply(id: String, text: String): Boolean {
+        if (!connected || out == null) {
+            // Keine Verbindung: nicht verwerfen, sondern senden, sobald das Handy wieder da ist
+            synchronized(queue) { queue.add(Queued(id, text, System.currentTimeMillis())) }
+            appCtx?.let { Logger.log(it, "Handy: Antwort vorgemerkt, keine Verbindung") }
+            toast(tr("Handy nicht verbunden. Die Antwort wird gesendet, sobald die Verbindung steht."))
+            return true
+        }
         val r = synchronized(msgs) { msgs[id] }
         val sent = send(
             JSONObject().put("t", "reply").put("id", id).put("text", text)

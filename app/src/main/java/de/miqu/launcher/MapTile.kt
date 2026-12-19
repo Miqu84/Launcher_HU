@@ -142,7 +142,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setBackgroundColor(0xA00B1219.toInt())
-        setPadding(ctx.dp(14), ctx.dp(8), ctx.dp(14), ctx.dp(8))
+        setPadding(ctx.dp(14), ctx.dp(3), ctx.dp(14), ctx.dp(3))
         visibility = View.GONE
         addView(icon, LinearLayout.LayoutParams(ctx.dp(48), ctx.dp(48)).apply { rightMargin = ctx.dp(12) })
         addView(

@@ -499,8 +499,10 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             addView(art, FrameLayout.LayoutParams(MATCH, MATCH))
             val texts = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = Gravity.BOTTOM
-                setPadding(ctx.dp(20), ctx.dp(12), ctx.dp(20), ctx.dp(10))
+                gravity = Gravity.CENTER_VERTICAL
+                clipChildren = false
+                clipToPadding = false
+                setPadding(ctx.dp(20), 0, ctx.dp(20), 0)
                 // Das Textfeld hebt sich mit einem halbtransparenten dunklen Grund vom Bild ab
                 setBackgroundColor(0x40000000)
                 addView(title)
@@ -598,8 +600,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             1 -> btnSize + ctx.dp(24) + ctx.dp(16)
             else -> ctx.dp(3 * 42 + 8) + ctx.dp(12)
         }
-        textsBox.setPadding(ctx.dp(20), ctx.dp(12), if (m == 0) ctx.dp(20) else ctx.dp(16), ctx.dp(10))
-        textsBox.minimumHeight = if (smallTile) 0 else ctx.dp(INFO_BAR_DP)
+        textsBox.setPadding(ctx.dp(20), if (smallTile) ctx.dp(12) else 0, if (m == 0) ctx.dp(20) else ctx.dp(16), if (smallTile) ctx.dp(10) else 0)
         // Das Cover bleibt links der seitlichen Leiste und ragt nicht in den Tastenbereich
         val barW = when (m) {
             1 -> btnSize + ctx.dp(24)
@@ -609,7 +610,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         curBarW = barW
         applyArtPadding()
         // Das Textfeld und der Lauftext enden links der Tastenleiste
-        textsBox.layoutParams = FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { rightMargin = barW }
+        textsBox.layoutParams = FrameLayout.LayoutParams(MATCH, if (smallTile) WRAP else ctx.dp(INFO_BAR_DP), Gravity.BOTTOM).apply { rightMargin = barW }
         for (b in listOf(play, prev, next)) {
             b.layoutParams = when (m) {
                 0 -> LinearLayout.LayoutParams(0, ctx.dp(40), 1f).apply { marginEnd = ctx.dp(6) }
