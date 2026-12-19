@@ -1273,6 +1273,80 @@ class MainActivity : Activity() {
         dialog = styledDialog(this, "Dock-Symbolgröße", scroll, 700)
     }
 
+    /** Symbol und Farbe der eigenen Position in der Karte wählen, mit Vorschau. */
+    fun choosePuck() {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        val shapeTiles = ArrayList<Pair<String, LinearLayout>>()
+        val previews = ArrayList<View>()
+        val colorDots = ArrayList<Pair<Int, View>>()
+        fun selBg(on: Boolean) =
+            roundedBg(if (on) ((Colors.TEAL and 0x00FFFFFF) or 0x66000000) else Colors.CARD, dp(16).toFloat())
+        fun refreshSel() {
+            for ((k, t) in shapeTiles) t.background = selBg(k == prefs.puckStyle)
+            for ((c, v) in colorDots) v.background = roundedBg(c, dp(24).toFloat()).also {
+                if (c == prefs.puckColor) it.setStroke(dp(4), Colors.TEAL) else it.setStroke(dp(1), 0x66FFFFFF)
+            }
+            for (v in previews) v.invalidate()
+        }
+        box.addView(label(tr("Form"), 18f, Colors.TEXT, true).apply { setPadding(dp(4), 0, 0, dp(8)) })
+        val perRow = 3
+        var rowLayout: LinearLayout? = null
+        for ((i, st) in PuckArt.STYLES.withIndex()) {
+            if (i % perRow == 0) {
+                rowLayout = LinearLayout(this)
+                rowLayout.orientation = LinearLayout.HORIZONTAL
+                box.addView(rowLayout, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) })
+            }
+            val tile = LinearLayout(this)
+            tile.orientation = LinearLayout.VERTICAL
+            tile.gravity = Gravity.CENTER_HORIZONTAL
+            tile.setPadding(dp(6), dp(8), dp(6), dp(8))
+            tile.isClickable = true
+            val pv = object : View(this) {
+                override fun onDraw(canvas: android.graphics.Canvas) {
+                    PuckArt.draw(canvas, width / 2f, height / 2f, minOf(width, height).toFloat(), st.first, prefs.puckColor)
+                }
+            }
+            val pvBox = FrameLayout(this)
+            pvBox.background = roundedBg(0xFF3A4654.toInt(), dp(12).toFloat())
+            pvBox.addView(pv, FrameLayout.LayoutParams(MATCH, MATCH))
+            previews.add(pv)
+            tile.addView(pvBox, LinearLayout.LayoutParams(MATCH, dp(84)))
+            val name = label(tr(st.second), 14f, Colors.TEXT)
+            name.gravity = Gravity.CENTER
+            name.setPadding(0, dp(6), 0, 0)
+            tile.addView(name, LinearLayout.LayoutParams(MATCH, WRAP))
+            tile.setOnClickListener {
+                prefs.puckStyle = st.first
+                refreshSel()
+                applyBackground()
+            }
+            shapeTiles.add(st.first to tile)
+            rowLayout!!.addView(tile, LinearLayout.LayoutParams(0, WRAP, 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
+        }
+        box.addView(label(tr("Farbe"), 18f, Colors.TEXT, true).apply { setPadding(dp(4), dp(12), 0, dp(8)) })
+        val colorRow = LinearLayout(this)
+        colorRow.orientation = LinearLayout.HORIZONTAL
+        colorRow.gravity = Gravity.CENTER
+        for (c in PuckArt.COLORS) {
+            val dot = View(this)
+            dot.isClickable = true
+            dot.setOnClickListener {
+                prefs.puckColor = c
+                refreshSel()
+                applyBackground()
+            }
+            colorDots.add(c to dot)
+            colorRow.addView(dot, LinearLayout.LayoutParams(dp(44), dp(44)).apply { setMargins(dp(4), 0, dp(4), 0) })
+        }
+        box.addView(colorRow, LinearLayout.LayoutParams(MATCH, WRAP))
+        refreshSel()
+        val scroll = ScrollView(this)
+        scroll.addView(box)
+        styledDialog(this, "Standort-Symbol", scroll, 640)
+    }
+
     fun refreshSettings() {
         settings?.refresh()
     }

@@ -172,27 +172,9 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
 
     /** Eigene Position: fester Punkt auf dem Bildschirm, die Karte bewegt sich darunter (kein Hüpfen). */
     private val puck = object : View(ctx) {
-        private val halo = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xEBFFFFFF.toInt()
-        }
-        private val dot = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF2F9BFF.toInt()
-        }
-        private val tip = android.graphics.Path()
-
         override fun onDraw(canvas: android.graphics.Canvas) {
-            val cx = width / 2f
-            val cy = height / 2f
-            val r = width * 0.34f
             // Spitze nach oben: Die Karte dreht sich so, dass vorne oben ist
-            tip.reset()
-            tip.moveTo(cx, cy - r * 1.75f)
-            tip.lineTo(cx - r * 0.85f, cy - r * 0.55f)
-            tip.lineTo(cx + r * 0.85f, cy - r * 0.55f)
-            tip.close()
-            canvas.drawPath(tip, halo)
-            canvas.drawCircle(cx, cy, r, halo)
-            canvas.drawCircle(cx, cy, r * 0.68f, dot)
+            PuckArt.draw(canvas, width / 2f, height / 2f, width.toFloat(), prefs.puckStyle, prefs.puckColor)
         }
     }.apply { visibility = View.GONE }
 
@@ -581,6 +563,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         hasPos = true
         posLat = loc.latitude
         posLon = loc.longitude
+        puck.invalidate()
         limitFinder.wantHazards = prefs.showHazards
         if (prefs.showSpeedLimit || prefs.showHazards) {
             limitFinder.update(

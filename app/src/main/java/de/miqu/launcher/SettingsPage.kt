@@ -651,6 +651,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
             a.applyBackground()
             refresh()
         }
+        row("Standort-Symbol", tr(PuckArt.STYLES.firstOrNull { it.first == a.prefs.puckStyle }?.second ?: "Punkt")) { a.choosePuck() }
         switchRow("Blinken bei zu hoher Geschwindigkeit", "Das Tempolimit-Schild blinkt, wenn du mehr als 3 km/h zu schnell bist", a.prefs.speedWarn) {
             a.prefs.speedWarn = it
             refresh()

@@ -101,6 +101,15 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("show_hazards", true)
         set(v) { sp.edit().putBoolean("show_hazards", v).apply() }
 
+    /** Symbol für die eigene Position in der Karte: dot, arrow, sharp, compass, car */
+    var puckStyle: String
+        get() = sp.getString("puck_style", "dot") ?: "dot"
+        set(v) { sp.edit().putString("puck_style", v).apply() }
+
+    var puckColor: Int
+        get() = sp.getInt("puck_color", 0xFF2F9BFF.toInt())
+        set(v) { sp.edit().putInt("puck_color", v).apply() }
+
     /** Koppelcode der Handy-App "MiQu Nachrichten" (leer = Nachrichten vom Handy aus) */
     var phoneCode: String
         get() = sp.getString("phone_code", "") ?: ""

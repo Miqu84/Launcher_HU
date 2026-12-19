@@ -930,5 +930,13 @@ object Dict {
         e("Viehtrieb", "Livestock", "Ganado")
         e("Wildwechsel", "Wildlife", "Fauna")
         e("Bodenwelle", "Speed bump", "Resalto")
+        e("Standort-Symbol", "Position icon", "Símbolo de posición")
+        e("Form", "Shape", "Forma")
+        e("Farbe", "Color", "Color")
+        e("Punkt", "Dot", "Punto")
+        e("Pfeil", "Arrow", "Flecha")
+        e("Spitzer Pfeil", "Sharp arrow", "Flecha puntiaguda")
+        e("Kompass-Pfeil", "Compass arrow", "Flecha brújula")
+        e("Auto", "Car", "Coche")
     }
 }
