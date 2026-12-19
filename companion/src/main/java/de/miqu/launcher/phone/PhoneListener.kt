@@ -144,10 +144,30 @@ class PhoneListener : NotificationListenerService() {
             val id = o.optString("id")
             when (o.optString("t")) {
                 "reply" -> {
-                    val sbn = activeNotifications.orEmpty().firstOrNull { it.key == id }
+                    val want = o.optString("who")
+                    val pkg = o.optString("pkg")
+                    val all = activeNotifications.orEmpty()
+                    var sbn = all.firstOrNull { it.key == id }
+                    // Zeigt der Schlüssel inzwischen auf ein anderes Gespräch, nie dorthin antworten
+                    if (sbn != null && want.isNotEmpty() && Msgs.whoOf(sbn) != want) sbn = null
+                    if (sbn == null && want.isNotEmpty()) {
+                        sbn = all.filter {
+                            (pkg.isEmpty() || it.packageName == pkg) && Msgs.whoOf(it) == want &&
+                                Msgs.replyAction(it.notification) != null
+                        }.maxByOrNull { it.postTime }
+                    }
                     val action = sbn?.let { Msgs.replyAction(it.notification) }
                     val ok = action != null && Msgs.sendReply(this, action, o.optString("text"))
-                    send(JSONObject().put("t", "result").put("id", id).put("ok", ok))
+                    val why = when {
+                        ok -> ""
+                        sbn == null -> "Meldung nicht mehr auf dem Handy"
+                        action == null -> "Meldung hat keine Antwortfunktion"
+                        else -> Msgs.lastError
+                    }
+                    send(
+                        JSONObject().put("t", "result").put("id", id).put("ok", ok)
+                            .put("who", sbn?.let { Msgs.whoOf(it) }.orEmpty()).put("why", why)
+                    )
                 }
                 "dismiss" -> cancelNotification(id)
             }

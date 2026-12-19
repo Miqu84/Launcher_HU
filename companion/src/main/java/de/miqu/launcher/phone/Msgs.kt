@@ -41,10 +41,16 @@ object Msgs {
         pkg
     }
 
+    /** Name des Gesprächs (Kontakt oder Gruppe), wie er auch im Auto angezeigt wird */
+    fun whoOf(sbn: StatusBarNotification): String {
+        val ex = sbn.notification.extras
+        return (ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
+            ?: ex.getCharSequence(Notification.EXTRA_TITLE))?.toString().orEmpty().trim()
+    }
+
     fun toJson(ctx: Context, sbn: StatusBarNotification): JSONObject? {
         val ex = sbn.notification.extras
-        val who = (ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
-            ?: ex.getCharSequence(Notification.EXTRA_TITLE))?.toString().orEmpty().trim()
+        val who = whoOf(sbn)
         var text = ""
         try {
             @Suppress("DEPRECATION")
@@ -73,7 +79,11 @@ object Msgs {
             .put("reply", replyAction(sbn.notification) != null)
     }
 
+    /** Grund des letzten Fehlschlags, wird dem Auto mitgeteilt */
+    @Volatile var lastError = ""
+
     fun sendReply(ctx: Context, action: Notification.Action, text: String): Boolean {
+        lastError = ""
         return try {
             val inputs = action.remoteInputs ?: return false
             val intent = Intent()
@@ -86,6 +96,7 @@ object Msgs {
             action.actionIntent.send(ctx, 0, intent)
             true
         } catch (e: Exception) {
+            lastError = e.javaClass.simpleName
             false
         }
     }

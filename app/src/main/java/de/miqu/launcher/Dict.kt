@@ -901,5 +901,7 @@ object Dict {
         e("Angaben zum Anbieter", "Details about the provider", "Datos del proveedor")
         e("Datenschutz", "Privacy policy", "Política de privacidad")
         e("Welche Daten die App verarbeitet", "What data the app processes", "Qué datos procesa la app")
+        e("Antwort gesendet an", "Reply sent to", "Respuesta enviada a")
+        e("Keine Rückmeldung vom Handy. Die Antwort kam vermutlich nicht an, bitte erneut senden.", "No response from the phone. The reply probably did not arrive, please send it again.", "Sin respuesta del móvil. Probablemente la respuesta no llegó, envíala de nuevo.")
     }
 }

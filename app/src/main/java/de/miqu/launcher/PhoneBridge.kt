@@ -34,6 +34,8 @@ object PhoneBridge {
     @Volatile private var socket: Socket? = null
     @Volatile private var out: OutputStream? = null
     @Volatile private var key: SecretKeySpec? = null
+    @Volatile private var appCtx: Context? = null
+    private val waiting = mutableSetOf<String>()
     private var lastError = ""
 
     fun list(): List<Remote> = synchronized(msgs) { msgs.values.toList() }
@@ -43,6 +45,7 @@ object PhoneBridge {
         if (started) return
         started = true
         val app = ctx.applicationContext
+        appCtx = app
         thread(isDaemon = true) {
             var fails = 0
             while (true) {
@@ -216,6 +219,20 @@ object PhoneBridge {
                     synchronized(msgs) { msgs[id] = r }
                     NotifCenter.changed()
                 }
+                "result" -> {
+                    val ok = o.optBoolean("ok")
+                    val who = o.optString("who")
+                    val why = o.optString("why")
+                    synchronized(waiting) { waiting.remove(o.optString("id")) }
+                    Logger.log(
+                        appCtx ?: return,
+                        "Handy: Antwort " + (if (ok) "an \"$who\" an WhatsApp & Co. übergeben" else "nicht gesendet: $why")
+                    )
+                    toast(
+                        if (ok) (if (who.isEmpty()) tr("Antwort gesendet") else tr("Antwort gesendet an") + " " + who)
+                        else tr("Senden nicht möglich, bitte in der App antworten") + (if (why.isEmpty()) "" else " ($why)")
+                    )
+                }
                 "removed" -> {
                     synchronized(msgs) {
                         msgs.remove(o.optString("id"))
@@ -226,6 +243,13 @@ object PhoneBridge {
             }
         } catch (e: Exception) {
             // ungültige Zeile ignorieren
+        }
+    }
+
+    private fun toast(text: String) {
+        val c = appCtx ?: return
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            android.widget.Toast.makeText(c, text, android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
@@ -244,8 +268,25 @@ object PhoneBridge {
     }
 
     /** Antwort an das Handy geben; es schickt sie über die Antwortfunktion der Nachrichten-App ab. */
-    fun sendReply(id: String, text: String): Boolean =
-        send(JSONObject().put("t", "reply").put("id", id).put("text", text))
+    fun sendReply(id: String, text: String): Boolean {
+        val r = synchronized(msgs) { msgs[id] }
+        val sent = send(
+            JSONObject().put("t", "reply").put("id", id).put("text", text)
+                .put("who", r?.who.orEmpty()).put("pkg", r?.pkg.orEmpty())
+        )
+        if (sent) {
+            // Kommt keine Rückmeldung, ist die Verbindung vermutlich unbemerkt abgerissen
+            synchronized(waiting) { waiting.add(id) }
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                val still = synchronized(waiting) { waiting.remove(id) }
+                if (still) {
+                    appCtx?.let { Logger.log(it, "Handy: Antwort ohne Rückmeldung nach 8 s, Verbindung vermutlich unterbrochen") }
+                    toast(tr("Keine Rückmeldung vom Handy. Die Antwort kam vermutlich nicht an, bitte erneut senden."))
+                }
+            }, 8000)
+        }
+        return sent
+    }
 
     /** Meldung auf dem Handy und hier entfernen */
     fun dismiss(id: String) {

@@ -86,8 +86,8 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
 
     // ------------------------------------------------------------ Oberfläche
 
-    private val title = ctx.label("", 24f, Color.WHITE, true).apply {
-        maxLines = 2
+    private val title = ctx.label("", 22f, Color.WHITE, true).apply {
+        maxLines = 1
         ellipsize = android.text.TextUtils.TruncateAt.END
     }
     private val text = ctx.label("", 17f, Colors.ON_TILE_70).apply {
@@ -142,7 +142,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setBackgroundColor(0xA00B1219.toInt())
-        setPadding(ctx.dp(14), ctx.dp(10), ctx.dp(14), ctx.dp(10))
+        setPadding(ctx.dp(14), ctx.dp(8), ctx.dp(14), ctx.dp(8))
         visibility = View.GONE
         addView(icon, LinearLayout.LayoutParams(ctx.dp(48), ctx.dp(48)).apply { rightMargin = ctx.dp(12) })
         addView(
@@ -231,7 +231,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         clipToOutline = true
         addView(mapView, FrameLayout.LayoutParams(MATCH, MATCH))
         addView(touch, FrameLayout.LayoutParams(MATCH, MATCH))
-        addView(bar, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+        addView(bar, FrameLayout.LayoutParams(MATCH, ctx.dp(INFO_BAR_DP), Gravity.BOTTOM))
         addView(
             gpsHint,
             FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START)

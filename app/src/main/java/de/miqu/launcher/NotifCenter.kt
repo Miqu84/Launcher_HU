@@ -9,6 +9,15 @@ import android.os.Bundle
 import android.provider.Settings
 import android.service.notification.StatusBarNotification
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.content.ComponentName
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -153,6 +162,59 @@ object NotifCenter {
     fun count(): Int = list().size
 }
 
+/** Hält die Musik an, solange eine Nachricht vorgelesen wird, damit man sie nicht doppelt hört. */
+object SpeechMute {
+    private val paused = mutableListOf<MediaController>()
+    private var focus: AudioFocusRequest? = null
+    private var holding = false
+
+    fun start(ctx: Context) {
+        if (holding) return
+        holding = true
+        try {
+            val msm = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+            for (c in msm.getActiveSessions(ComponentName(ctx, MediaListener::class.java))) {
+                if (c.playbackState?.state == PlaybackState.STATE_PLAYING) {
+                    c.transportControls.pause()
+                    paused.add(c)
+                }
+            }
+        } catch (e: Exception) {
+            Logger.log(ctx, "Vorlesen: Musik nicht anhaltbar (" + e.javaClass.simpleName + ")")
+        }
+        try {
+            // Auch Apps ohne Medien-Sitzung (Radio) bekommen so die Bitte, still zu sein
+            val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+                )
+                .setOnAudioFocusChangeListener { }.build()
+            am.requestAudioFocus(req)
+            focus = req
+        } catch (e: Exception) {
+            // ignorieren
+        }
+    }
+
+    fun end(ctx: Context) {
+        if (!holding) return
+        holding = false
+        try {
+            focus?.let { (ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager).abandonAudioFocusRequest(it) }
+        } catch (e: Exception) {
+            // ignorieren
+        }
+        focus = null
+        for (c in paused) {
+            try { c.transportControls.play() } catch (e: Exception) { /* ignorieren */ }
+        }
+        paused.clear()
+    }
+}
+
 /** Überblendung mit den neuen Nachrichten; jede lässt sich vorlesen, öffnen oder entfernen. */
 object NotifOverlay {
     private fun tv(a: Activity, text: String, sp: Float, color: Int, bold: Boolean = false) =
@@ -191,10 +253,13 @@ object NotifOverlay {
             btn(tr("Senden"), true) {
                 val ok = if (m.remote) PhoneBridge.sendReply(m.key.removePrefix("phone:"), text)
                 else m.reply?.let { NotifCenter.sendReply(a, it, text) } ?: false
-                android.widget.Toast.makeText(
-                    a, tr(if (ok) "Antwort gesendet" else "Senden nicht möglich, bitte in der App antworten"),
-                    android.widget.Toast.LENGTH_LONG
-                ).show()
+                // Bei Nachrichten vom Handy meldet das Handy selbst, an wen die Antwort ging
+                if (!(m.remote && ok)) {
+                    android.widget.Toast.makeText(
+                        a, tr(if (ok) "Antwort gesendet" else "Senden nicht möglich, bitte in der App antworten"),
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
             }
             btn(tr("Nochmal sprechen"), false) { reply(a, m) }
             btn(tr("Abbrechen"), false) { }
@@ -211,22 +276,46 @@ object NotifOverlay {
         var tts: TextToSpeech? = null
         var ready = false
         var pending: String? = null
+        var utt = 0
+        val appCtx = a.applicationContext
+        fun attachListener() {
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(id: String?) {}
+                // Nur das Ende der letzten Ansage gibt die Musik wieder frei (ein neues Vorlesen unterbricht das alte)
+                override fun onDone(id: String?) {
+                    if (id == "n$utt") a.runOnUiThread { SpeechMute.end(appCtx) }
+                }
+                @Deprecated("Deprecated in Java")
+                override fun onError(id: String?) {
+                    if (id == "n$utt") a.runOnUiThread { SpeechMute.end(appCtx) }
+                }
+            })
+        }
         fun speak(text: String) {
+            SpeechMute.start(appCtx)
+            utt++
+            val myId = "n$utt"
             if (tts == null) {
-                tts = TextToSpeech(a.applicationContext) { status ->
+                tts = TextToSpeech(appCtx) { status ->
                     if (status == TextToSpeech.SUCCESS) {
                         val r = tts?.setLanguage(Locale.getDefault())
                         ready = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED
                         if (!ready) {
                             android.widget.Toast.makeText(a, tr("Sprachausgabe für diese Sprache fehlt"), android.widget.Toast.LENGTH_LONG).show()
+                            a.runOnUiThread { SpeechMute.end(appCtx) }
                         }
-                        pending?.let { if (ready) tts?.speak(it, TextToSpeech.QUEUE_FLUSH, null, "n") }
+                        attachListener()
+                        pending?.let { if (ready) tts?.speak(it, TextToSpeech.QUEUE_FLUSH, null, "n$utt") }
                         pending = null
+                    } else {
+                        a.runOnUiThread { SpeechMute.end(appCtx) }
                     }
                 }
                 pending = text
             } else if (ready) {
-                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "n")
+                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, myId)
+            } else {
+                SpeechMute.end(appCtx)
             }
         }
 
@@ -309,6 +398,7 @@ object NotifOverlay {
             try {
                 tts?.stop()
                 tts?.shutdown()
+                SpeechMute.end(appCtx)
             } catch (e: Exception) {
                 // ignorieren
             }
