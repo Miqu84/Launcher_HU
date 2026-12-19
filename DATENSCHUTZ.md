@@ -29,7 +29,7 @@ Vorlesen und Spracheingabe laufen über die Sprachdienste deines Geräts (zum Be
 Die App führt lokal ein Protokoll, um Fehler zu finden. Es enthält Gerät, Android-Version, Einstellungen und Ereignisse, darunter Namen von Apps, Titel von Dauer-Meldungen und Straßennamen aus der Tempolimit-Erkennung. Es wird nur gesendet, wenn du in den Einstellungen „Protokoll teilen“ wählst und es per E-Mail an den Entwickler schickst. Es dient nur der Fehlersuche und wird auf Wunsch gelöscht.
 
 ## 8. Spendenlink
-Der Link zu Ko-fi öffnet eine Seite im Browser. Die App überträgt dabei nichts. Ko-fi verarbeitet Daten nach der eigenen Datenschutzerklärung.
+Beim Spenden wählst du einen Betrag, die App öffnet dann die Ko-fi-Seite im Browser. Der gewählte Betrag steht dabei in der Adresse, sonst überträgt die App nichts. Ko-fi verarbeitet Daten nach der eigenen Datenschutzerklärung.
 
 ## 9. Berechtigungen
 Standort (Karte, Tempolimit, Wetter), Netzwerkstatus, Anzeige über anderen Apps und Systemeinstellungen (Bedienung des Launchers) sowie das Entfernen von Apps (auf deinen Wunsch). Es werden keine Kontakte, Fotos oder Mikrofone vom Launcher selbst gelesen.

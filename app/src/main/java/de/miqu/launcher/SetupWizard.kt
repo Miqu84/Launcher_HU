@@ -7,10 +7,88 @@ import android.provider.Settings
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 
 /** Freiwillige Spende über Ko-fi (Assistent und Einstellungen > Info und Hilfe). */
 object Donate {
     const val KOFI_URL = "https://ko-fi.com/miqu84"
+    private val AMOUNTS = listOf(1, 2, 5, 10)
+
+    /** Betrag wählen, dann weiter zu Ko-fi. Der Betrag wird an die Ko-fi-Adresse angehängt (Ko-fi: "Add /(amount)"). */
+    fun show(a: MainActivity) {
+        var chosen = 0
+        val box = LinearLayout(a)
+        box.orientation = LinearLayout.VERTICAL
+        box.addView(a.label(
+            tr("Der Launcher ist kostenlos. Eine Spende ist freiwillig und läuft über Ko-fi."),
+            17f, Colors.WHITE_70
+        ).apply { setPadding(0, 0, 0, a.dp(14)) })
+
+        val tiles = mutableListOf<Pair<TextView, Int>>()
+        val input = android.widget.EditText(a)
+        var go: TextView? = null
+        fun refresh() {
+            for ((v, amt) in tiles) {
+                val on = amt == chosen
+                v.background = roundedBg(if (on) Colors.TEAL else Colors.CARD, a.dp(14).toFloat())
+                v.setTextColor(if (on) Colors.ON_ACCENT else Colors.TEXT)
+            }
+            go?.alpha = if (chosen > 0) 1f else 0.4f
+        }
+        val grid = LinearLayout(a)
+        grid.orientation = LinearLayout.HORIZONTAL
+        for (amt in AMOUNTS) {
+            val t = a.label("$amt €", 24f, Colors.TEXT, true).apply {
+                gravity = Gravity.CENTER
+                isClickable = true
+                setOnClickListener {
+                    chosen = amt
+                    input.setText("")
+                    refresh()
+                }
+            }
+            tiles.add(t to amt)
+            grid.addView(t, LinearLayout.LayoutParams(0, a.dp(64), 1f).apply { marginEnd = a.dp(8) })
+        }
+        box.addView(grid)
+
+        input.hint = tr("Eigenen Betrag eingeben (€)")
+        input.inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        input.setSingleLine()
+        input.setTextColor(Colors.TEXT)
+        input.setHintTextColor(Colors.WHITE_70)
+        input.textSize = 20f
+        input.setPadding(a.dp(16), a.dp(12), a.dp(16), a.dp(12))
+        input.background = roundedBg(Colors.CARD, a.dp(14).toFloat())
+        input.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, af: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                val n = s?.toString()?.trim()?.toIntOrNull() ?: 0
+                if (n > 0) {
+                    chosen = n.coerceAtMost(500)
+                    refresh()
+                } else if (!s.isNullOrEmpty()) {
+                    chosen = 0
+                    refresh()
+                }
+            }
+        })
+        box.addView(input, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(12) })
+
+        var dlg: android.app.Dialog? = null
+        val goBtn = bigButton(a, tr("Weiter zu Ko-fi"), true) {
+            if (chosen > 0) {
+                dlg?.dismiss()
+                a.openSafely(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("$KOFI_URL/$chosen")))
+            }
+        }
+        goBtn.gravity = Gravity.CENTER
+        go = goBtn
+        box.addView(goBtn, LinearLayout.LayoutParams(MATCH, a.dp(64)).apply { topMargin = a.dp(16) })
+        refresh()
+        dlg = styledDialog(a, tr("Freiwillig spenden"), box, 640)
+    }
 }
 
 /** Einrichtungs-Assistent: führt durch alle Rechte und Hilfen, ohne Root. */
@@ -116,9 +194,7 @@ class SetupWizard(private val a: MainActivity) {
                 "Den Link findest du jederzeit unter Einstellungen > Info und Hilfe."
         },
         null,
-        listOf("Über Ko-fi spenden" to {
-            a.openSafely(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Donate.KOFI_URL)))
-        }),
+        listOf("Über Ko-fi spenden" to { Donate.show(a) }),
         R.drawable.ic_donate
     )
 

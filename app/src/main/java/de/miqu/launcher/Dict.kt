@@ -904,5 +904,8 @@ object Dict {
         e("Antwort gesendet an", "Reply sent to", "Respuesta enviada a")
         e("Keine Rückmeldung vom Handy. Die Antwort kam vermutlich nicht an, bitte erneut senden.", "No response from the phone. The reply probably did not arrive, please send it again.", "Sin respuesta del móvil. Probablemente la respuesta no llegó, envíala de nuevo.")
         e("Handy nicht verbunden. Die Antwort wird gesendet, sobald die Verbindung steht.", "Phone not connected. The reply will be sent as soon as the connection is back.", "Móvil sin conexión. La respuesta se enviará en cuanto vuelva la conexión.")
+        e("Der Launcher ist kostenlos. Eine Spende ist freiwillig und läuft über Ko-fi.", "The launcher is free. Donating is voluntary and goes through Ko-fi.", "El launcher es gratuito. Donar es voluntario y se hace a través de Ko-fi.")
+        e("Eigenen Betrag eingeben (€)", "Enter your own amount (€)", "Introduce otro importe (€)")
+        e("Weiter zu Ko-fi", "Continue to Ko-fi", "Continuar a Ko-fi")
     }
 }

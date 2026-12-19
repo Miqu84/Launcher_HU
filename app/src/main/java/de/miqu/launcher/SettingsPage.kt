@@ -717,7 +717,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
         row("Datenschutz", "Welche Daten die App verarbeitet") { showMessage(a, tr("Datenschutz"), Legal.DATENSCHUTZ) }
         section("Unterstützen")
         val box = cardBox()
-        box.setOnClickListener { a.openSafely(Intent(Intent.ACTION_VIEW, Uri.parse(Donate.KOFI_URL))) }
+        box.setOnClickListener { Donate.show(a) }
         val icon = android.widget.ImageView(a)
         icon.setImageResource(R.drawable.ic_donate)
         box.addView(icon, LinearLayout.LayoutParams(a.dp(52), a.dp(52)).apply { rightMargin = a.dp(16) })

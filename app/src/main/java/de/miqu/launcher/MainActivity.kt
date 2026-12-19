@@ -776,6 +776,10 @@ class MainActivity : Activity() {
             setImageResource(res)
             setColorFilter(Colors.TEXT)
             background = roundedBg(Colors.WHITE_20, dp(28).toFloat())
+            // Symbol füllt die Taste (vorher fest 24 dp in der Mitte)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            val pad = (size * 0.2f).toInt()
+            setPadding(pad, pad, pad, pad)
             setOnClickListener { onClick() }
             layoutParams = LinearLayout.LayoutParams(size, size)
         }
