@@ -249,7 +249,7 @@ class MainActivity : Activity() {
                 val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 col.addView(makeHolder(1), lp(MATCH, 0, Layouts.R9_TOP, b = m))
                 col.addView(makeHolder(3), lp(MATCH, 0, Layouts.R9_MID, b = m))
-                if (!prefs.dockLeft) col.addView(buildDock(), lp(MATCH, dp(prefs.dockIcon) + dp(20), 0f))
+                if (!prefs.dockVertical) col.addView(buildDock(), lp(MATCH, dp(prefs.dockIcon) + dp(20), 0f))
                 content.addView(col, lp(0, MATCH, Layouts.RIGHT9))
             }
             5 -> {
@@ -289,11 +289,16 @@ class MainActivity : Activity() {
             }
         }
 
-        if (prefs.dockLeft) {
-            // Dock senkrecht am linken Rand, Kacheln rechts davon
+        if (prefs.dockVertical) {
+            // Dock senkrecht am linken oder rechten Rand
             val outer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            outer.addView(buildDock(), lp(dp(prefs.dockIcon) + dp(20), MATCH, 0f, m, m, 0, m))
-            outer.addView(content, lp(0, MATCH, 1f, m, m, m, m))
+            if (prefs.dockSide == "right") {
+                outer.addView(content, lp(0, MATCH, 1f, m, m, m, m))
+                outer.addView(buildDock(), lp(dp(prefs.dockIcon) + dp(20), MATCH, 0f, 0, m, m, m))
+            } else {
+                outer.addView(buildDock(), lp(dp(prefs.dockIcon) + dp(20), MATCH, 0f, m, m, 0, m))
+                outer.addView(content, lp(0, MATCH, 1f, m, m, m, m))
+            }
             root.addView(outer, lp(MATCH, 0, 1f))
         } else if (prefs.layoutMode == 9) {
             // Das Dock sitzt im rechten Teil der Anordnung
@@ -484,7 +489,8 @@ class MainActivity : Activity() {
             prefs.statusItems().contains(id)
 
     private fun buildDock(): View {
-        val vert = prefs.dockLeft
+        if (prefs.dockVertical) return buildVerticalDock()
+        val vert = false
         val bar = LinearLayout(this).apply {
             orientation = if (vert) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
             gravity = if (vert) Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL
@@ -497,7 +503,8 @@ class MainActivity : Activity() {
         // Abstand zur vorigen Taste: links bei waagrechtem, oben bei senkrechtem Dock
         fun g(n: Int) = if (vert) lp(btn, btn, 0f, t = n) else lp(btn, btn, 0f, l = n)
         var leftN = 0
-        var rightN = 2 // "+" und die Glocke sitzen immer rechts
+        // Waagrecht: "+" und Glocke sitzen immer rechts. Senkrecht: Navi, Glocke (nur mit Handy) und Zahnrad unten.
+        var rightN = if (vert) 1 + (if (prefs.phoneCode.isNotEmpty()) 1 else 0) else 2
         if (!statusProvides("apps")) {
             bar.addView(dockButton(R.drawable.ic_apps, btn) { showAllApps() })
             leftN++
@@ -590,6 +597,196 @@ class MainActivity : Activity() {
             bar.addView(gear, g(gap))
         }
         return bar
+    }
+
+    /**
+     * Senkrechtes Dock am Rand, von oben nach unten: Apps, Telefon, Mikro, Navi, Favoriten (Herz),
+     * Glocke (nur mit Handy-Kopplung), Zahnrad, gleichmäßig verteilt. Die Tasten schrumpfen bei Platzmangel.
+     */
+    private fun buildVerticalDock(): View {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = dockBg(prefs.dockOpacity)
+            setPadding(dp(6), dp(10), dp(6), dp(10))
+        }
+        dockBar = bar
+        // Die Favoriten liegen im Fenster hinter dem Herz, nicht im Dock; die Liste hier bleibt leer
+        favBox = LinearLayout(this)
+        val btn = (dp(prefs.dockIcon) * 0.88f).toInt()
+        val gap = dp(8)
+        val items = ArrayList<View>()
+        // Gleichmäßig von oben nach unten verteilt: zwischen den Tasten dehnbarer Abstand
+        fun add(v: View, first: Boolean = false) {
+            if (items.isNotEmpty()) bar.addView(View(this), LinearLayout.LayoutParams(1, gap, 1f))
+            items.add(v)
+            bar.addView(v, lp(btn, btn, 0f))
+        }
+        if (!statusProvides("apps")) add(dockButton(R.drawable.ic_apps, btn) { showAllApps() }, items.isEmpty())
+        if (!statusProvides("phone")) {
+            val phoneBtn = dockButton(R.drawable.ic_phone, btn) { openPhone() }
+            phoneBtn.setOnLongClickListener {
+                choosePhoneApp()
+                true
+            }
+            add(phoneBtn, items.isEmpty())
+        }
+        if (!statusProvides("mic")) {
+            val micBtn = dockButton(R.drawable.ic_mic, btn) { openVoice() }
+            micBtn.setOnLongClickListener {
+                chooseVoice()
+                true
+            }
+            add(micBtn, items.isEmpty())
+        }
+        val navBtn = dockButton(R.drawable.ic_navigate, btn) { openNavFullscreen() }
+        navBtn.setOnLongClickListener {
+            chooseNavApp()
+            true
+        }
+        add(navBtn)
+        add(dockButton(R.drawable.ic_favorite, btn) { showFavorites() })
+        val bellBox = FrameLayout(this)
+        bellBox.addView(dockButton(R.drawable.ic_bell, btn) { NotifOverlay.show(this) }, FrameLayout.LayoutParams(MATCH, MATCH))
+        val badge = android.widget.TextView(this).apply {
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f * UiScale.f)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            background = roundedBg(0xFFE53935.toInt(), dp(10).toFloat())
+            setPadding(dp(6), 0, dp(6), 0)
+            minWidth = dp(20)
+            visibility = View.GONE
+        }
+        bellBox.addView(badge, FrameLayout.LayoutParams(WRAP, dp(20), Gravity.TOP or Gravity.END))
+        bellBadge = badge
+        bellView = bellBox
+        bellBox.visibility = if (prefs.phoneCode.isNotEmpty()) View.VISIBLE else View.GONE
+        add(bellBox)
+        if (!statusProvides("settings")) {
+            val gear = dockButton(R.drawable.ic_gear, btn) { showSettings() }
+            gear.setOnLongClickListener {
+                try {
+                    startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (e: Exception) {
+                    Toast.makeText(this, tr("Systemeinstellungen nicht gefunden"), Toast.LENGTH_LONG).show()
+                }
+                true
+            }
+            add(gear)
+        }
+        // Zu wenig Höhe für alle Tasten: gleichmäßig verkleinern
+        var cur = btn
+        bar.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            val avail = (bottom - top) - bar.paddingTop - bar.paddingBottom
+            val shown = items.filter { it.visibility != View.GONE }
+            if (avail <= 0 || shown.isEmpty()) return@addOnLayoutChangeListener
+            val want = ((avail - (shown.size - 1) * gap) / shown.size).coerceIn(dp(32), btn)
+            if (want != cur) {
+                cur = want
+                for (v in items) {
+                    val l = v.layoutParams as LinearLayout.LayoutParams
+                    l.width = want
+                    l.height = want
+                    v.layoutParams = l
+                }
+            }
+        }
+        return bar
+    }
+
+    /** Fenster mit den Favoriten: Tippen startet die App, langer Tipp entfernt sie, "Hinzufügen" ergänzt. */
+    fun showFavorites() {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        var dialog: Dialog? = null
+        val apps = ArrayList<Pair<String, android.graphics.drawable.Drawable>>()
+        for (pkg in prefs.favorites) {
+            try {
+                apps.add(pkg to packageManager.getApplicationIcon(pkg))
+            } catch (e: Exception) {
+                continue
+            }
+        }
+        val gray = prefs.dockStyle == "gray"
+        val tiles = ArrayList<View>()
+        for ((pkg, icon) in apps) {
+            val t = LinearLayout(this)
+            t.orientation = LinearLayout.VERTICAL
+            t.gravity = Gravity.CENTER_HORIZONTAL
+            t.setPadding(dp(6), dp(10), dp(6), dp(8))
+            t.background = pressableBg(this, Color.TRANSPARENT, Colors.CARD_PRESSED)
+            t.isClickable = true
+            val iv = ImageView(this)
+            iv.setImageDrawable(icon)
+            if (gray) iv.colorFilter = grayFilter()
+            t.addView(iv, LinearLayout.LayoutParams(dp(56), dp(56)))
+            val name = try {
+                packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+            } catch (e: Exception) {
+                pkg
+            }
+            val tv = label(name, 13f, Colors.TEXT)
+            tv.gravity = Gravity.CENTER
+            tv.maxLines = 1
+            tv.ellipsize = android.text.TextUtils.TruncateAt.END
+            t.addView(tv, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(4) })
+            t.setOnClickListener {
+                dialog?.dismiss()
+                launchApp(pkg)
+            }
+            t.setOnLongClickListener {
+                dialog?.dismiss()
+                confirmRemove(pkg) { showFavorites() }
+                true
+            }
+            tiles.add(t)
+        }
+        // Letzte Kachel: Favorit hinzufügen
+        val addTile = LinearLayout(this)
+        addTile.orientation = LinearLayout.VERTICAL
+        addTile.gravity = Gravity.CENTER_HORIZONTAL
+        addTile.setPadding(dp(6), dp(10), dp(6), dp(8))
+        addTile.background = pressableBg(this, Color.TRANSPARENT, Colors.CARD_PRESSED)
+        addTile.isClickable = true
+        val plus = ImageView(this)
+        plus.setImageResource(android.R.drawable.ic_input_add)
+        plus.setColorFilter(Colors.TEXT)
+        plus.setPadding(dp(12), dp(12), dp(12), dp(12))
+        plus.background = roundedBg(Colors.WHITE_20, dp(16).toFloat())
+        addTile.addView(plus, LinearLayout.LayoutParams(dp(56), dp(56)))
+        val addLabel = label(tr("Hinzufügen"), 13f, Colors.TEXT)
+        addLabel.gravity = Gravity.CENTER
+        addTile.addView(addLabel, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(4) })
+        addTile.setOnClickListener {
+            dialog?.dismiss()
+            addFavorite { showFavorites() }
+        }
+        tiles.add(addTile)
+        val perRow = 5
+        var row: LinearLayout? = null
+        for ((i, t) in tiles.withIndex()) {
+            if (i % perRow == 0) {
+                row = LinearLayout(this)
+                row.orientation = LinearLayout.HORIZONTAL
+                box.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+            }
+            row!!.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
+        }
+        // Leere Plätze in der letzten Reihe, damit die Kacheln gleich breit bleiben
+        val rest = (perRow - tiles.size % perRow) % perRow
+        for (k in 0 until rest) row!!.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        if (apps.isEmpty()) {
+            box.addView(
+                label(tr("Noch keine Favoriten. Tippe auf „Hinzufügen“."), 15f, Colors.WHITE_70).apply {
+                    setPadding(dp(8), dp(12), dp(8), dp(4))
+                },
+                0
+            )
+        }
+        val scroll = ScrollView(this)
+        scroll.addView(box)
+        dialog = styledDialog(this, "Favoriten", scroll, 640)
     }
 
     /** Mögliche Sprachassistenten: Paare aus Aktion und Paketname. */
@@ -881,7 +1078,7 @@ class MainActivity : Activity() {
             val idx = shown.size
             shown.add(pkg)
             makeDraggable(iv, pkg, idx, shown)
-            if (prefs.dockLeft) favBox.addView(iv, lp(dp(prefs.dockIcon), dp(prefs.dockIcon), 0f, 0, dp(6), 0, dp(6)))
+            if (prefs.dockVertical) favBox.addView(iv, lp(dp(prefs.dockIcon), dp(prefs.dockIcon), 0f, 0, dp(6), 0, dp(6)))
             else favBox.addView(iv, lp(dp(prefs.dockIcon), dp(prefs.dockIcon), 0f, dp(6), 0, dp(6), 0))
         }
     }
@@ -894,7 +1091,7 @@ class MainActivity : Activity() {
     private fun makeDraggable(iv: View, pkg: String, idx: Int, shown: List<String>) {
         var dragging = false
         var downX = 0f
-        val vert = prefs.dockLeft
+        val vert = prefs.dockVertical
         val slotW = (dp(prefs.dockIcon) + dp(12)).toFloat()
         fun targetFor(dx: Float): Int =
             (idx + (dx / slotW).roundToInt()).coerceIn(0, (favBox.childCount - 1).coerceAtLeast(0))
@@ -966,7 +1163,7 @@ class MainActivity : Activity() {
         if (intent != null) startActivity(intent)
     }
 
-    private fun addFavorite() {
+    private fun addFavorite(after: (() -> Unit)? = null) {
         showAppPicker(this, "Favorit hinzufügen") { app ->
             val list = prefs.favorites.toMutableList()
             if (!list.contains(app.pkg)) {
@@ -974,16 +1171,18 @@ class MainActivity : Activity() {
                 prefs.favorites = list
                 refreshFavorites()
             }
+            after?.invoke()
         }
     }
 
-    private fun confirmRemove(pkg: String) {
+    private fun confirmRemove(pkg: String, after: (() -> Unit)? = null) {
         showBigMenu(
             this, "Aus dem Dock entfernen?",
             listOf(
                 MenuItemDef("Entfernen", accent = true) {
                     prefs.favorites = prefs.favorites.filter { it != pkg }
                     refreshFavorites()
+                    after?.invoke()
                 },
                 MenuItemDef("Abbrechen") {}
             ),

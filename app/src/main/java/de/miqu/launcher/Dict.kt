@@ -940,5 +940,21 @@ object Dict {
         e("Auto", "Car", "Coche")
         e("Dock links, hochkant", "Dock on the left, vertical", "Dock a la izquierda, vertical")
         e("Das Dock steht senkrecht am linken Rand statt unten", "The dock stands vertically on the left edge instead of the bottom", "El dock va en vertical en el borde izquierdo en lugar de abajo")
+        e("Dock-Position", "Dock position", "Posición del dock")
+        e("Unten", "Bottom", "Abajo")
+        e("Links, hochkant", "Left, vertical", "Izquierda, vertical")
+        e("Rechts, hochkant", "Right, vertical", "Derecha, vertical")
+        e("Beim senkrechten Dock liegen die Favoriten hinter dem Herz-Symbol, dort kannst du sie auch hinzufügen. Das Navi-Symbol öffnet die Navi-App, langer Tipp wählt eine andere.",
+          "With a vertical dock the favorites are behind the heart icon, where you can also add them. The navigation icon opens the navigation app, a long press chooses another one.",
+          "Con el dock vertical los favoritos están tras el icono del corazón, donde también puedes añadirlos. El icono de navegación abre la app de navegación, una pulsación larga elige otra.")
+        e("Favoriten",
+          "Favorites",
+          "Favoritos")
+        e("Hinzufügen",
+          "Add",
+          "Añadir")
+        e("Noch keine Favoriten. Tippe auf „Hinzufügen“.",
+          "No favorites yet. Tap “Add”.",
+          "Aún no hay favoritos. Toca «Añadir».")
     }
 }
