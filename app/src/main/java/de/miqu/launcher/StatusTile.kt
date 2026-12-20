@@ -310,6 +310,15 @@ object Dimmer {
         }
     }
 
+    /** Aktuelle Deckkraft der Dimm-Überlagerung (0 = aus oder System-Methode), für die Lautstärkeleiste. */
+    fun currentAlpha(ctx: Context): Int {
+        val p = Prefs(ctx)
+        if (p.dimMethod == "system" || !Settings.canDrawOverlays(ctx)) return 0
+        val level = if (isNight(ctx)) p.dimLevel else 100
+        if (level >= 100) return 0
+        return ((100 - level) * 255 / 100).coerceIn(0, 235)
+    }
+
     /** Wendet den gewählten Modus an (beim Start, beim Tippen und im Auto-Modus jede Minute). */
     fun apply(ctx: Context) {
         val c = ctx.applicationContext

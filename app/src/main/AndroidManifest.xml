@@ -72,6 +72,12 @@
             android:exported="false"
             android:foregroundServiceType="location" />
 
+        <!-- Gibt nur die Dimm-Stufe als Zahl heraus, für die Lautstärkeleiste -->
+        <provider
+            android:name=".DimProvider"
+            android:authorities="de.miqu.launcher.dim"
+            android:exported="true" />
+
         <!-- Für das Teilen des Protokolls als Textdatei -->
         <provider
             android:name="androidx.core.content.FileProvider"

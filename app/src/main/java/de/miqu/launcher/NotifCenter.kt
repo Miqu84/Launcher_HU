@@ -251,8 +251,10 @@ object NotifOverlay {
                     LinearLayout.LayoutParams(MATCH, a.dp(64)).apply { topMargin = a.dp(10) })
             }
             btn(tr("Senden"), true) {
+                Logger.log(a, "Antwort: Senden gedrückt (" + (if (m.remote) "über Handy" else "direkt") + ", " + text.length + " Zeichen)")
                 val ok = if (m.remote) PhoneBridge.sendReply(m.key.removePrefix("phone:"), text)
                 else m.reply?.let { NotifCenter.sendReply(a, it, text) } ?: false
+                Logger.log(a, "Antwort: Senden " + (if (ok) "ausgelöst" else "fehlgeschlagen"))
                 // Bei Nachrichten vom Handy meldet das Handy selbst, an wen die Antwort ging
                 if (!(m.remote && ok)) {
                     android.widget.Toast.makeText(

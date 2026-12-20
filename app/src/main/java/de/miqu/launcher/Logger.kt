@@ -11,9 +11,21 @@ object Logger {
     private const val FILE = "launcher.log"
     private const val MAX = 60000
 
+    /** Meldungen, die sich alle paar Sekunden wiederholen: höchstens eine pro Minute ins Protokoll */
+    private val NOISY = listOf(
+        "Navi-Hinweis ", "Tempolimit: Straßendaten geladen", "Wetter brightsky", "Karte: Stil geladen", "Medien-Sitzungen:"
+    )
+    private val lastNoisy = HashMap<String, Long>()
+
     @Synchronized
     fun log(ctx: Context, msg: String) {
         try {
+            val noisy = NOISY.firstOrNull { msg.startsWith(it) }
+            if (noisy != null) {
+                val now = System.currentTimeMillis()
+                if (now - (lastNoisy[noisy] ?: 0L) < 60000L) return
+                lastNoisy[noisy] = now
+            }
             val f = File(ctx.filesDir, FILE)
             if (f.length() > MAX) {
                 f.writeText(f.readText().takeLast(MAX / 2))

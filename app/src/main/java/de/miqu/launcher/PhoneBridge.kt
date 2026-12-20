@@ -26,7 +26,9 @@ object PhoneBridge {
 
     private val msgs = LinkedHashMap<String, Remote>()
     /** Hier weggewischte Meldungen (Schlüssel -> Zeit der Nachricht): kommen sie vom Handy noch einmal, werden sie ignoriert */
-    private val dismissed = HashMap<String, Long>()
+    /** Weggewischte Meldung: Zeit, Text und Zeitpunkt des Wischens, dazu wie oft der Löschbefehl wiederholt wurde */
+    private class Gone(val time: Long, val text: String, val at: Long, var tries: Int = 0)
+    private val dismissed = HashMap<String, Gone>()
     private val lock = Any()
     @Volatile var connected = false
         private set
@@ -210,10 +212,20 @@ object PhoneBridge {
             when (o.optString("t")) {
                 "posted" -> {
                     val id = o.optString("id")
-                    val done = synchronized(msgs) { dismissed[id] }
-                    if (done != null && done == o.optLong("time")) {
-                        // Schon weggewischt, aber das Handy hat sie noch: Löschbefehl wiederholen
-                        send(JSONObject().put("t", "dismiss").put("id", id))
+                    val now = System.currentTimeMillis()
+                    val done = synchronized(msgs) {
+                        dismissed.values.removeAll { now - it.at > 10 * 60 * 1000 }
+                        dismissed[id]
+                    }
+                    // Dieselbe Meldung (gleiche Zeit) oder nach dem Wischen sofort wieder eingestellt (gleicher Text,
+                    // z. B. Telegram): nicht erneut anzeigen und den Löschbefehl wiederholen, höchstens dreimal
+                    if (done != null && (done.time == o.optLong("time") ||
+                            (done.text == o.optString("text") && now - done.at < 2 * 60 * 1000))
+                    ) {
+                        if (done.tries < 3) {
+                            done.tries++
+                            send(JSONObject().put("t", "dismiss").put("id", id))
+                        }
                         return
                     }
                     val r = Remote(
@@ -238,10 +250,8 @@ object PhoneBridge {
                     )
                 }
                 "removed" -> {
-                    synchronized(msgs) {
-                        msgs.remove(o.optString("id"))
-                        dismissed.remove(o.optString("id"))
-                    }
+                    // Der Eintrag in "dismissed" bleibt bewusst stehen: manche Apps stellen die Meldung gleich neu ein
+                    synchronized(msgs) { msgs.remove(o.optString("id")) }
                     NotifCenter.changed()
                 }
             }
@@ -317,7 +327,7 @@ object PhoneBridge {
     /** Meldung auf dem Handy und hier entfernen */
     fun dismiss(id: String) {
         synchronized(msgs) {
-            msgs[id]?.let { dismissed[id] = it.time }
+            msgs[id]?.let { dismissed[id] = Gone(it.time, it.text, System.currentTimeMillis()) }
             msgs.remove(id)
         }
         send(JSONObject().put("t", "dismiss").put("id", id))

@@ -863,8 +863,10 @@ class MainActivity : Activity() {
         return try {
             replyCallback = cb
             startActivityForResult(i, REQ_REPLY)
+            Logger.log(this, "Antwort: Spracheingabe gestartet")
             true
         } catch (e: Exception) {
+            Logger.log(this, "Antwort: Spracheingabe nicht verfügbar (" + e.javaClass.simpleName + ")")
             replyCallback = null
             Toast.makeText(this, tr("Spracheingabe nicht verfügbar"), Toast.LENGTH_LONG).show()
             false
@@ -1370,6 +1372,12 @@ class MainActivity : Activity() {
             } else null
             val cb = replyCallback
             replyCallback = null
+            Logger.log(
+                this,
+                "Antwort: Spracheingabe zurück, Ergebnis=" + (if (resultCode == RESULT_OK) "ok" else "abgebrochen/Fehler ($resultCode)") +
+                    ", Text=" + (if (t.isNullOrBlank()) "leer" else "${t.length} Zeichen") +
+                    (if (cb == null) ", ABER Rückruf fehlt (Launcher wurde zwischendurch neu gestartet)" else "")
+            )
             cb?.invoke(t?.trim()?.takeIf { it.isNotEmpty() })
             return
         }
@@ -1639,7 +1647,7 @@ class MainActivity : Activity() {
         sb.append("Standort-Recht: ${yesNo(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)}\n")
         sb.append("Benachrichtigungszugriff: ${yesNo(NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName))}\n")
         sb.append("\n--- Ereignisse ---\n")
-        sb.append(Logger.read(this).takeLast(8000))
+        sb.append(Logger.read(this).takeLast(20000))
         return sb.toString()
     }
 
