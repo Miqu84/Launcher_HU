@@ -421,7 +421,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
                 a.applyLanguage()
             }
         }
-        val sizes = listOf("small" to "Klein", "medium" to "Mittel", "large" to "Groß")
+        val sizes = listOf("small" to "Klein", "medium" to "Mittel", "medlarge" to "Mittel-groß", "large" to "Groß")
         val sizeName = sizes.firstOrNull { it.first == a.prefs.uiSize }?.second ?: "Mittel"
         row("Größe von Text und Darstellung", sizeName) {
             choose("Größe von Text und Darstellung", sizes, a.prefs.uiSize) {

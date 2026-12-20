@@ -21,6 +21,7 @@ object UiScale {
     fun setUser(size: String) {
         user = when (size) {
             "small" -> 0.88f
+            "medlarge" -> 1.07f
             "large" -> 1.15f
             else -> 1f
         }

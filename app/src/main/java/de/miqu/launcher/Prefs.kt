@@ -251,7 +251,7 @@ class Prefs(ctx: Context) {
             sp.edit().putInt("app_cols", v).apply()
         }
 
-    /** "small", "medium", "large" */
+    /** "small", "medium", "medlarge", "large" */
     var uiSize: String
         get() = sp.getString("ui_size", "medium") ?: "medium"
         set(v) {

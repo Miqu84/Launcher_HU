@@ -357,9 +357,9 @@ object Dict {
         e("Benachrichtigungszugriff",
           "Notification access",
           "Acceso a notificaciones")
-        e("Damit die Musik-Kachel Titel, Cover und Tasten zeigt und die Karte den nächsten Navi-Hinweis einblendet. Schalte „MiQu Car Launcher“ ein. Ist der Schalter grau: In der App-Info oben rechts die drei Punkte öffnen, „Eingeschränkte Einstellungen zulassen“ wählen und dann zurückgehen.",
-          "So the music tile shows title, cover and buttons of the running music app. Switch on “MiQu Car Launcher”. If the switch is greyed out: in the app info open the three dots at the top right, choose “Allow restricted settings” and go back.",
-          "Para que el mosaico de música muestre título, carátula y botones de la app de música. Activa «MiQu Car Launcher». Si el interruptor está en gris: en la info de la app abre los tres puntos arriba a la derecha, elige «Permitir ajustes restringidos» y vuelve.")
+        e("Damit die Musik-Kachel Titel, Cover und Tasten zeigt und die Karte den nächsten Navi-Hinweis einblendet. Zuerst: In der App-Info oben rechts die drei Punkte öffnen, „Eingeschränkte Einstellungen zulassen“ wählen und zurückgehen. Danach den Benachrichtigungszugriff öffnen und „MiQu Car Launcher“ einschalten.",
+          "So the music tile shows title, cover and buttons of the running music app. First: in the app info open the three dots at the top right, choose “Allow restricted settings” and go back. Then open notification access and switch on “MiQu Car Launcher”.",
+          "Para que el mosaico de música muestre título, carátula y botones de la app de música. Primero: en la info de la app abre los tres puntos arriba a la derecha, elige «Permitir ajustes restringidos» y vuelve. Después abre el acceso a notificaciones y activa «MiQu Car Launcher».")
         e("Benachrichtigungszugriff öffnen",
           "Open notification access",
           "Abrir acceso a notificaciones")

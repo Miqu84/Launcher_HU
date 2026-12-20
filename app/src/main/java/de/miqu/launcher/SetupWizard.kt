@@ -143,16 +143,15 @@ class SetupWizard(private val a: MainActivity) {
             "Benachrichtigungszugriff",
             {
                 "Damit die Musik-Kachel Titel, Cover und Tasten zeigt und die Karte den nächsten Navi-Hinweis einblendet. " +
-                    "Schalte „MiQu Car Launcher“ ein. Ist der Schalter grau: In der App-Info oben " +
-                    "rechts die drei Punkte öffnen, „Eingeschränkte Einstellungen zulassen“ " +
-                    "wählen und dann zurückgehen."
+                    "Zuerst: In der App-Info oben rechts die drei Punkte öffnen, „Eingeschränkte Einstellungen zulassen“ " +
+                    "wählen und zurückgehen. Danach den Benachrichtigungszugriff öffnen und „MiQu Car Launcher“ einschalten."
             },
             { Status.hasNotifAccess(a) },
             listOf(
+                "App-Info öffnen (Eingeschränkte Einstellungen)" to { a.openAppInfo(a.packageName) },
                 "Benachrichtigungszugriff öffnen" to {
                     a.openSafely(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                },
-                "App-Info öffnen (Eingeschränkte Einstellungen)" to { a.openAppInfo(a.packageName) }
+                }
             )
         ),
         Step(

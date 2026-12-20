@@ -241,7 +241,40 @@ class ClockTile(ctx: Context, private val embedded: Boolean = false) : Tile(ctx)
             timeView.text = SimpleDateFormat(pattern, locale).format(now)
         }
         val sk = prefs.dateFormat
-        dateView.text = if (sk == "off") "" else DateFormats.example(sk, locale)
+        val txt = if (sk == "off") "" else DateFormats.example(sk, locale)
+        // Uhr und Wetter in kleiner Kachel: nur wenn das Datum einzeilig verkleinert werden müsste,
+        // steht der Wochentag oben und Zahl mit Monat darunter
+        val twoLines = embedded && flatMode && txt.contains(", ") && !fitsOneLine(txt)
+        dateView.text = if (twoLines) txt.replaceFirst(", ", ",\n") else txt
+        val lines = if (twoLines) 2 else 1
+        if (dateView.maxLines != lines) dateView.maxLines = lines
+        alignDate(twoLines)
+    }
+
+    private var tileW = 0
+
+    /** Passt das Datum bei voller Schriftgröße in die Breite seiner Hälfte? */
+    private fun fitsOneLine(txt: String): Boolean {
+        val paint = android.text.TextPaint(dateView.paint)
+        paint.textSize = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP, 22f * UiScale.f, ctx.resources.displayMetrics
+        )
+        val avail = (tileW - ctx.dp(20)) * 1.3f / 2.3f
+        return paint.measureText(txt) <= avail
+    }
+
+    /** Einzeiliges Datum sitzt mit der Grundlinie der Uhrzeit auf einer Höhe. */
+    private fun alignDate(twoLines: Boolean) {
+        if (twoLines || !embedded || !flatMode) {
+            dateView.translationY = 0f
+            return
+        }
+        dateView.post {
+            if (timeView.layout != null && dateView.layout != null) {
+                dateView.translationY =
+                    ((timeView.top + timeView.baseline) - (dateView.top + dateView.baseline)).toFloat()
+            }
+        }
     }
 
     /** In niedrigen Kacheln weniger Rand, bei der analogen Uhr ohne Datum. */
@@ -267,6 +300,8 @@ class ClockTile(ctx: Context, private val embedded: Boolean = false) : Tile(ctx)
                 dateView.gravity = Gravity.CENTER
                 box.requestLayout()
             }
+            tileW = w
+            if (embedded) update()
         }
     }
 
