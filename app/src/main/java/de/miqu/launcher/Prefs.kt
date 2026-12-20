@@ -285,6 +285,11 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("tile_transp", 0).coerceIn(0, 100)
         set(v) { sp.edit().putInt("tile_transp", v.coerceIn(0, 100)).apply() }
 
+    /** Dock senkrecht am linken Rand statt unten */
+    var dockLeft: Boolean
+        get() = sp.getBoolean("dock_left", false)
+        set(v) { sp.edit().putBoolean("dock_left", v).apply() }
+
     /** Symbolgröße im Dock in dp */
     var dockIcon: Int
         get() = sp.getInt("dock_icon", 64)

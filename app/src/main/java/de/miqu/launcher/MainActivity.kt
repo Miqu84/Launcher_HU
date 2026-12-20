@@ -249,7 +249,7 @@ class MainActivity : Activity() {
                 val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 col.addView(makeHolder(1), lp(MATCH, 0, Layouts.R9_TOP, b = m))
                 col.addView(makeHolder(3), lp(MATCH, 0, Layouts.R9_MID, b = m))
-                col.addView(buildDock(), lp(MATCH, dp(prefs.dockIcon) + dp(20), 0f))
+                if (!prefs.dockLeft) col.addView(buildDock(), lp(MATCH, dp(prefs.dockIcon) + dp(20), 0f))
                 content.addView(col, lp(0, MATCH, Layouts.RIGHT9))
             }
             5 -> {
@@ -289,7 +289,13 @@ class MainActivity : Activity() {
             }
         }
 
-        if (prefs.layoutMode == 9) {
+        if (prefs.dockLeft) {
+            // Dock senkrecht am linken Rand, Kacheln rechts davon
+            val outer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            outer.addView(buildDock(), lp(dp(prefs.dockIcon) + dp(20), MATCH, 0f, m, m, 0, m))
+            outer.addView(content, lp(0, MATCH, 1f, m, m, m, m))
+            root.addView(outer, lp(MATCH, 0, 1f))
+        } else if (prefs.layoutMode == 9) {
             // Das Dock sitzt im rechten Teil der Anordnung
             root.addView(content, lp(MATCH, 0, 1f, m, m, m, m))
         } else {
@@ -478,15 +484,18 @@ class MainActivity : Activity() {
             prefs.statusItems().contains(id)
 
     private fun buildDock(): View {
+        val vert = prefs.dockLeft
         val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            orientation = if (vert) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            gravity = if (vert) Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL
             background = dockBg(prefs.dockOpacity)
-            setPadding(dp(16), dp(6), dp(16), dp(6))
+            if (vert) setPadding(dp(6), dp(16), dp(6), dp(16)) else setPadding(dp(16), dp(6), dp(16), dp(6))
         }
         dockBar = bar
         val btn = (dp(prefs.dockIcon) * 0.88f).toInt()
         val gap = dp(10)
+        // Abstand zur vorigen Taste: links bei waagrechtem, oben bei senkrechtem Dock
+        fun g(n: Int) = if (vert) lp(btn, btn, 0f, t = n) else lp(btn, btn, 0f, l = n)
         var leftN = 0
         var rightN = 2 // "+" und die Glocke sitzen immer rechts
         if (!statusProvides("apps")) {
@@ -500,7 +509,7 @@ class MainActivity : Activity() {
                 choosePhoneApp()
                 true
             }
-            bar.addView(phoneBtn, lp(btn, btn, 0f, l = if (leftN > 0) gap else 0))
+            bar.addView(phoneBtn, g(if (leftN > 0) gap else 0))
             leftN++
         }
         // Sprachbefehl (Google Assistent oder Sprachassistent des Geräts)
@@ -510,18 +519,25 @@ class MainActivity : Activity() {
                 chooseVoice()
                 true
             }
-            bar.addView(micBtn, lp(btn, btn, 0f, l = if (leftN > 0) gap else 0))
+            bar.addView(micBtn, g(if (leftN > 0) gap else 0))
             leftN++
         }
         if (!statusProvides("settings")) rightN++
 
-        val scroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            isFillViewport = true
+        val scroll: android.view.ViewGroup = if (vert) {
+            ScrollView(this).apply {
+                isVerticalScrollBarEnabled = false
+                isFillViewport = true
+            }
+        } else {
+            HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                isFillViewport = true
+            }
         }
         // Favoriten sitzen mittig im Dock und wachsen mit jeder neuen App nach beiden Seiten
         favBox = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = if (vert) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
         scroll.addView(favBox, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -529,10 +545,17 @@ class MainActivity : Activity() {
         // damit die Mitte des Bereichs genau die Dock-Mitte ist.
         val leftW = leftN * btn + maxOf(0, leftN - 1) * gap
         val rightW = rightN * btn + (rightN - 1) * gap
-        bar.addView(
-            scroll,
-            lp(0, MATCH, 1f, l = dp(12) + maxOf(0, rightW - leftW), r = dp(12) + maxOf(0, leftW - rightW))
-        )
+        if (vert) {
+            bar.addView(
+                scroll,
+                lp(MATCH, 0, 1f, t = dp(12) + maxOf(0, rightW - leftW), b = dp(12) + maxOf(0, leftW - rightW))
+            )
+        } else {
+            bar.addView(
+                scroll,
+                lp(0, MATCH, 1f, l = dp(12) + maxOf(0, rightW - leftW), r = dp(12) + maxOf(0, leftW - rightW))
+            )
+        }
 
         bar.addView(dockButton(android.R.drawable.ic_input_add, btn) { addFavorite() }.apply { alpha = 0.45f })
         // Glocke mit Zähler: neue Nachrichten anzeigen und vorlesen lassen
@@ -552,7 +575,7 @@ class MainActivity : Activity() {
         bellBadge = badge
         bellView = bellBox
         bellBox.visibility = if (prefs.phoneCode.isNotEmpty()) View.VISIBLE else View.GONE
-        bar.addView(bellBox, lp(btn, btn, 0f, l = gap))
+        bar.addView(bellBox, g(gap))
         if (!statusProvides("settings")) {
             val gear = dockButton(R.drawable.ic_gear, btn) { showSettings() }
             // Langer Tipp öffnet die Android-Systemeinstellungen
@@ -564,7 +587,7 @@ class MainActivity : Activity() {
                 }
                 true
             }
-            bar.addView(gear, lp(btn, btn, 0f, l = gap))
+            bar.addView(gear, g(gap))
         }
         return bar
     }
@@ -858,7 +881,8 @@ class MainActivity : Activity() {
             val idx = shown.size
             shown.add(pkg)
             makeDraggable(iv, pkg, idx, shown)
-            favBox.addView(iv, lp(dp(prefs.dockIcon), dp(prefs.dockIcon), 0f, dp(6), 0, dp(6), 0))
+            if (prefs.dockLeft) favBox.addView(iv, lp(dp(prefs.dockIcon), dp(prefs.dockIcon), 0f, 0, dp(6), 0, dp(6)))
+            else favBox.addView(iv, lp(dp(prefs.dockIcon), dp(prefs.dockIcon), 0f, dp(6), 0, dp(6), 0))
         }
     }
 
@@ -870,6 +894,7 @@ class MainActivity : Activity() {
     private fun makeDraggable(iv: View, pkg: String, idx: Int, shown: List<String>) {
         var dragging = false
         var downX = 0f
+        val vert = prefs.dockLeft
         val slotW = (dp(prefs.dockIcon) + dp(12)).toFloat()
         fun targetFor(dx: Float): Int =
             (idx + (dx / slotW).roundToInt()).coerceIn(0, (favBox.childCount - 1).coerceAtLeast(0))
@@ -883,12 +908,12 @@ class MainActivity : Activity() {
         iv.setOnTouchListener { v, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    downX = ev.rawX
+                    downX = if (vert) ev.rawY else ev.rawX
                     false
                 }
                 MotionEvent.ACTION_MOVE -> if (dragging) {
-                    val dx = ev.rawX - downX
-                    v.translationX = dx
+                    val dx = (if (vert) ev.rawY else ev.rawX) - downX
+                    if (vert) v.translationY = dx else v.translationX = dx
                     val target = targetFor(dx)
                     for (j in 0 until favBox.childCount) {
                         if (j == idx) continue
@@ -897,13 +922,15 @@ class MainActivity : Activity() {
                             j in target until idx -> slotW
                             else -> 0f
                         }
-                        favBox.getChildAt(j).animate().translationX(t).setDuration(120).start()
+                        val an = favBox.getChildAt(j).animate()
+                        val moved = if (vert) an.translationY(t) else an.translationX(t)
+                        moved.setDuration(120).start()
                     }
                     true
                 } else false
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
                     dragging = false
-                    val dx = ev.rawX - downX
+                    val dx = (if (vert) ev.rawY else ev.rawX) - downX
                     val target = targetFor(dx)
                     if (ev.actionMasked == MotionEvent.ACTION_UP && target != idx) {
                         val order = shown.toMutableList()
@@ -913,7 +940,9 @@ class MainActivity : Activity() {
                         refreshFavorites()
                     } else {
                         for (j in 0 until favBox.childCount) {
-                            favBox.getChildAt(j).animate().translationX(0f).scaleX(1f).scaleY(1f).setDuration(120).start()
+                            val an = favBox.getChildAt(j).animate()
+                            val moved = if (vert) an.translationY(0f) else an.translationX(0f)
+                            moved.scaleX(1f).scaleY(1f).setDuration(120).start()
                         }
                         v.elevation = 0f
                         if (ev.actionMasked == MotionEvent.ACTION_UP && kotlin.math.abs(dx) < dp(10)) confirmRemove(pkg)

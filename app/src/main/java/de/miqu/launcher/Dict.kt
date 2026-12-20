@@ -938,5 +938,7 @@ object Dict {
         e("Spitzer Pfeil", "Sharp arrow", "Flecha puntiaguda")
         e("Kompass-Pfeil", "Compass arrow", "Flecha brújula")
         e("Auto", "Car", "Coche")
+        e("Dock links, hochkant", "Dock on the left, vertical", "Dock a la izquierda, vertical")
+        e("Das Dock steht senkrecht am linken Rand statt unten", "The dock stands vertically on the left edge instead of the bottom", "El dock va en vertical en el borde izquierdo en lugar de abajo")
     }
 }
