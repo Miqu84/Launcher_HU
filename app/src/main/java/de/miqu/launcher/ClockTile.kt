@@ -206,6 +206,40 @@ class ClockTile(ctx: Context, private val embedded: Boolean = false) : Tile(ctx)
 
     private val analogView = AnalogClockView(ctx).apply { face = prefs.clockFace }
 
+    /** Analoge Uhr hat kein großes Datum unter der Uhrzeit */
+    val isAnalog: Boolean get() = analog
+
+    private var dateOut = false
+
+    /**
+     * Nimmt das Datum aus der Uhr heraus (die kombinierte Kachel zeigt es dann über die ganze Breite)
+     * und gibt es zurück. Es ist dann auch größer als in der Uhr allein.
+     */
+    fun detachDate(): TextView {
+        if (!dateOut && !analog) {
+            dateOut = true
+            (dateView.parent as? android.view.ViewGroup)?.removeView(dateView)
+            dateView.translationY = 0f
+            dateView.setAutoSizeTextTypeUniformWithConfiguration(
+                (11 * UiScale.f).toInt(), (30 * UiScale.f).toInt(), 1, TypedValue.COMPLEX_UNIT_SP
+            )
+            update()
+        }
+        return dateView
+    }
+
+    /** Datum wieder in die Uhr zurücksetzen */
+    fun attachDate() {
+        if (!dateOut) return
+        dateOut = false
+        (dateView.parent as? android.view.ViewGroup)?.removeView(dateView)
+        dateView.setAutoSizeTextTypeUniformWithConfiguration(
+            (11 * UiScale.f).toInt(), (22 * UiScale.f).toInt(), 1, TypedValue.COMPLEX_UNIT_SP
+        )
+        (view as LinearLayout).addView(dateView, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        update()
+    }
+
     private val tick = object : Runnable {
         override fun run() {
             update()
@@ -244,7 +278,7 @@ class ClockTile(ctx: Context, private val embedded: Boolean = false) : Tile(ctx)
         val txt = if (sk == "off") "" else DateFormats.example(sk, locale)
         // Uhr und Wetter in kleiner Kachel: nur wenn das Datum einzeilig verkleinert werden müsste,
         // steht der Wochentag oben und Zahl mit Monat darunter
-        val twoLines = embedded && flatMode && txt.contains(", ") && !fitsOneLine(txt)
+        val twoLines = embedded && flatMode && !dateOut && txt.contains(", ") && !fitsOneLine(txt)
         dateView.text = if (twoLines) txt.replaceFirst(", ", ",\n") else txt
         val lines = if (twoLines) 2 else 1
         if (dateView.maxLines != lines) dateView.maxLines = lines
@@ -265,7 +299,7 @@ class ClockTile(ctx: Context, private val embedded: Boolean = false) : Tile(ctx)
 
     /** Einzeiliges Datum sitzt mit der Grundlinie der Uhrzeit auf einer Höhe. */
     private fun alignDate(twoLines: Boolean) {
-        if (twoLines || !embedded || !flatMode) {
+        if (twoLines || !embedded || !flatMode || dateOut) {
             dateView.translationY = 0f
             return
         }
@@ -285,7 +319,7 @@ class ClockTile(ctx: Context, private val embedded: Boolean = false) : Tile(ctx)
         else box.setPadding(ctx.dp(14), ctx.dp(12), ctx.dp(14), ctx.dp(12))
         if (analog) dateView.visibility = if (compact) View.GONE else View.VISIBLE
         if (!analog) {
-            val flat = h < ctx.dp(62) && w >= h * 3f
+            val flat = !dateOut && h < ctx.dp(62) && w >= h * 3f
             if (flat != flatMode) {
                 flatMode = flat
                 if (flat) {

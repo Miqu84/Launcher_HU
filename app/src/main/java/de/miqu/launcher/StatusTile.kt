@@ -460,8 +460,8 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
         includeFontPadding = false
         setPadding(0, 0, 0, 0)
     }
-    private val satText = value()
-    private val altText = value()
+    private val satText = value(17f)
+    private val altText = value(17f)
     private val driveText = value()
     private val tempText = value()
     private val clockText = value(22f)
@@ -585,7 +585,9 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
                 // In der flachen Reihe sind alle Symbole gleich groß
                 // Symbole ohne Zahl darunter (WLAN, Bluetooth, Helligkeit) nutzen die ganze Zelle
                 val size = if (hasText(id)) {
-                    (minOf(cw, ch - textHeight()) * 0.9f).toInt().coerceIn(ctx.dp(18), ctx.dp(90))
+                    // Höhe und Satelliten: Symbol kleiner, dafür die Zahl darunter größer
+                    val k = if (id == "alt" || id == "sats") 0.72f else 0.9f
+                    (minOf(cw, ch - textHeight()) * k).toInt().coerceIn(ctx.dp(18), ctx.dp(90))
                 } else {
                     (minOf(cw, ch) * 0.85f).toInt().coerceIn(ctx.dp(24), ctx.dp(110))
                 }

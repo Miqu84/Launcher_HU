@@ -205,6 +205,20 @@ class MediaListener : NotificationListenerService() {
         if (sbn != null) NotifCenter.diag(this, sbn)
         if (sbn != null) NotifCenter.diagMedia(this, sbn)
         if (sbn != null && NotifCenter.isMessage(sbn)) NotifCenter.changed()
+        // Einmalige Hinweise der Navi-App (Baustelle, Stau, Unfall) sind keine Dauer-Meldung und wurden bisher
+        // nicht ausgeblendet: Auf dem Startbildschirm als Banner unterdrücken (Löschen ist hier erlaubt)
+        if (sbn != null && hideActive() && !sbn.isOngoing && sbn.packageName in NavInfo.PACKAGES &&
+            !NotifCenter.isMessage(sbn)
+        ) {
+            try {
+                cancelNotification(sbn.key)
+                val n = sbn.notification
+                Logger.log(this, "Navi-Einzelhinweis ausgeblendet ${sbn.packageName}: kategorie=${n.category} kanal=${n.channelId}")
+            } catch (e: Exception) {
+                Logger.log(this, "Navi-Einzelhinweis ausblenden fehlgeschlagen: " + e.javaClass.simpleName)
+            }
+            return
+        }
         if (sbn == null || !NavInfo.isNav(sbn)) return
         refresh()
         if (hideActive() && sbn.isOngoing) snooze(sbn)
