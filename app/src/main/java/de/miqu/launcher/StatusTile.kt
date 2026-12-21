@@ -460,8 +460,15 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
         includeFontPadding = false
         setPadding(0, 0, 0, 0)
     }
-    private val satText = value(17f)
-    private val altText = value(17f)
+    // Einzeilig und mit der Breite der Zelle: wird es eng, schrumpft die Schrift, statt "m" in die nächste Zeile zu schieben
+    private fun fitted(size: Float) = value(size).apply {
+        maxLines = 1
+        setAutoSizeTextTypeUniformWithConfiguration(
+            (10 * UiScale.f).toInt().coerceAtLeast(6), (size * UiScale.f).toInt(), 1, android.util.TypedValue.COMPLEX_UNIT_SP
+        )
+    }
+    private val satText = fitted(17f)
+    private val altText = fitted(17f)
     private val driveText = value()
     private val tempText = value()
     private val clockText = value(22f)
@@ -534,7 +541,7 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
             gravity = Gravity.CENTER
         }
         fun icon(v: View) = cell.addView(v, LinearLayout.LayoutParams(iconSize, iconSize))
-        fun text(v: TextView) = cell.addView(v, LinearLayout.LayoutParams(WRAP, WRAP))
+        fun text(v: TextView) = cell.addView(v, LinearLayout.LayoutParams(MATCH, WRAP))
         when (id) {
             "wifi" -> icon(wifi)
             "bright" -> icon(bright)
@@ -725,7 +732,7 @@ class StatusTile(ctx: Context, private val onLong: () -> Unit) : Tile(ctx) {
             sat.tint = if (gps.sats > 0) Colors.TEXT else Colors.WHITE_70
         }
         if ("alt" in items) {
-            altText.text = gps.altitude?.let { "${it.roundToInt()} m" } ?: "–"
+            altText.text = gps.altitude?.let { "${it.roundToInt()}\u00A0m" } ?: "–"
             alt.tint = if (gps.altitude != null) Colors.TEXT else Colors.WHITE_70
         }
         if ("drive" in items) driveText.text = DriveTime.format(DriveTime.ms(ctx))

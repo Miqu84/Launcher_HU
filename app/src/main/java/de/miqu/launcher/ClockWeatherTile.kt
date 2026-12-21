@@ -24,7 +24,10 @@ class ClockWeatherTile(ctx: Context) : Tile(ctx) {
     }
 
     /** Darunter: das Datum über die ganze Breite, wenn Uhr und Wetter nebeneinander stehen */
-    private val dateHolder = android.widget.FrameLayout(ctx)
+    private val dateHolder = android.widget.FrameLayout(ctx).apply {
+        // Etwas Luft unten, damit das Datum nicht am Kachelrand klebt
+        setPadding(0, 0, 0, ctx.dp(10))
+    }
 
     private val box = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
