@@ -209,6 +209,12 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
     private val limitFinder = SpeedLimitFinder(ctx) { limitSign.limit = if (prefs.showSpeedLimit) it else null }
     private val hazardSign = HazardSign(ctx)
 
+    /** Warnsymbol für einmalige Hinweise der Navi-App (Baustelle, Stau), über der Leiste unten rechts */
+    private val alertBadge = AlertBadge(ctx)
+    private val alertListener: (String, String) -> Unit = { t, x ->
+        Handler(Looper.getMainLooper()).post { alertBadge.show(t, x) }
+    }
+
     init {
         limitFinder.onHazard = { label, d -> hazardSign.show(if (prefs.showHazards) label else null, d) }
     }
@@ -234,6 +240,11 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
             limitSign,
             FrameLayout.LayoutParams(ctx.dp(56), ctx.dp(56), Gravity.TOP or Gravity.END)
                 .apply { setMargins(0, ctx.dp(40), ctx.dp(12), 0) }
+        )
+        addView(
+            alertBadge,
+            FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.END)
+                .apply { setMargins(ctx.dp(12), 0, ctx.dp(12), ctx.dp(INFO_BAR_DP + 8)) }
         )
         addView(
             hazardSign,
@@ -642,6 +653,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         mapView.onStart()
         mapView.onResume()
         NavInfo.add(navListener)
+        NavInfo.addAlert(alertListener)
         updateStartChip()
         render(NavInfo.current)
         if (styleReady && nightApplied != wantNight()) applyStyle()
@@ -664,6 +676,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         running = false
         stopAnimation()
         NavInfo.remove(navListener)
+        NavInfo.removeAlert(alertListener)
         try {
             lm.removeUpdates(listener)
         } catch (e: Exception) {
@@ -682,5 +695,78 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
 
     companion object {
         private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
+    }
+}
+
+
+/**
+ * Gelbes Warndreieck für einmalige Hinweise der Navi-App (Baustelle, Stau, Unfall).
+ * Der Text steht zuerst kurz daneben, danach bleibt das Dreieck; Antippen zeigt den Text wieder.
+ */
+class AlertBadge(private val ctx: Context) : LinearLayout(ctx) {
+    private val handler = Handler(Looper.getMainLooper())
+    private val msg = TextView(ctx)
+    private val tri = object : View(ctx) {
+        private val tp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val path = android.graphics.Path()
+        override fun onDraw(c: android.graphics.Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val m = h * 0.1f
+            path.reset()
+            path.moveTo(w / 2f, m)
+            path.lineTo(w - m, h - m)
+            path.lineTo(m, h - m)
+            path.close()
+            tp.style = android.graphics.Paint.Style.FILL
+            tp.color = 0xFFFFC107.toInt()
+            c.drawPath(path, tp)
+            tp.style = android.graphics.Paint.Style.STROKE
+            tp.color = Color.BLACK
+            tp.strokeWidth = h * 0.08f
+            tp.strokeJoin = android.graphics.Paint.Join.ROUND
+            c.drawPath(path, tp)
+            tp.style = android.graphics.Paint.Style.FILL
+            tp.typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            tp.textAlign = android.graphics.Paint.Align.CENTER
+            tp.textSize = h * 0.55f
+            c.drawText("!", w / 2f, h * 0.84f - (tp.ascent() + tp.descent()) / 2f - h * 0.17f, tp)
+        }
+    }
+    private val hideText = Runnable { msg.visibility = GONE }
+    private val hideAll = Runnable { visibility = GONE }
+
+    init {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL or Gravity.END
+        visibility = GONE
+        msg.setTextColor(Color.WHITE)
+        msg.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f * UiScale.f)
+        msg.maxLines = 3
+        msg.maxWidth = ctx.dp(300)
+        msg.setPadding(ctx.dp(10), ctx.dp(6), ctx.dp(10), ctx.dp(6))
+        msg.background = roundedBg(0xDD000000.toInt(), ctx.dp(10).toFloat())
+        msg.visibility = GONE
+        addView(msg, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = ctx.dp(8) })
+        addView(tri, LinearLayout.LayoutParams(ctx.dp(52), ctx.dp(46)))
+        setOnClickListener {
+            if (msg.visibility == VISIBLE) {
+                msg.visibility = GONE
+            } else {
+                msg.visibility = VISIBLE
+                handler.removeCallbacks(hideText)
+                handler.postDelayed(hideText, 10000L)
+            }
+        }
+    }
+
+    fun show(title: String, text: String) {
+        msg.text = listOf(title, text).filter { it.isNotEmpty() }.joinToString("\n")
+        visibility = VISIBLE
+        msg.visibility = VISIBLE
+        handler.removeCallbacks(hideText)
+        handler.removeCallbacks(hideAll)
+        handler.postDelayed(hideText, 12000L)
+        handler.postDelayed(hideAll, 60000L)
     }
 }

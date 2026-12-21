@@ -61,6 +61,13 @@ object NavInfo {
     /** Der Startbildschirm ist gerade vorne */
     @Volatile var homeVisible = false
 
+    /** Einmaliger Hinweis der Navi-App (Baustelle, Stau, Unfall) für das Warnsymbol in der Karte */
+    private val alertListeners = mutableListOf<(String, String) -> Unit>()
+
+    fun addAlert(l: (String, String) -> Unit) { alertListeners.add(l) }
+    fun removeAlert(l: (String, String) -> Unit) { alertListeners.remove(l) }
+    fun alert(title: String, text: String) { for (l in alertListeners.toList()) l(title, text) }
+
     var current: Info? = null
         private set
     private val listeners = mutableListOf<(Info?) -> Unit>()
@@ -211,9 +218,14 @@ class MediaListener : NotificationListenerService() {
             !NotifCenter.isMessage(sbn)
         ) {
             try {
+                val ex = sbn.notification.extras
+                val at = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
+                val ax = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))
+                    ?.toString().orEmpty().trim()
+                if (at.isNotEmpty() || ax.isNotEmpty()) NavInfo.alert(at, ax)
                 cancelNotification(sbn.key)
                 val n = sbn.notification
-                Logger.log(this, "Navi-Einzelhinweis ausgeblendet ${sbn.packageName}: kategorie=${n.category} kanal=${n.channelId}")
+                Logger.log(this, "Navi-Einzelhinweis ausgeblendet ${sbn.packageName}: kategorie=${n.category} kanal=${n.channelId} titel=\"$at\" text=\"$ax\"")
             } catch (e: Exception) {
                 Logger.log(this, "Navi-Einzelhinweis ausblenden fehlgeschlagen: " + e.javaClass.simpleName)
             }
