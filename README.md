@@ -1,87 +1,67 @@
-# MiQu Launcher (Launcher_Hu)
+# MiQu Car Launcher
 
-Android-Auto-ähnlicher Launcher für Head Units. Paketname: `de.miqu.launcher`. Läuft ohne Root.
+Android-Auto-style launcher for head units. Package `de.miqu.launcher`. **No root required.**
 
-## Funktionen
+## Features
 
-- Frei tauschbare Kacheln: Karte, Uhr (digital oder analog, mehrere Zifferblätter), Wetter, Musik, km/h
-- Acht Anordnungen des Startbildschirms, Kachel lange drücken zum Tauschen
-- Dock unten: Favoriten-Apps, App-Übersicht, Telefon, Sprachsuche, Einstellungen
-- Hell, Dunkel oder automatisch nach Uhrzeit; Sprachen: System, Deutsch, Englisch, Spanisch
-- Eigene Hintergründe, Skalierung von Text und Darstellung, Vollbildmodus
+- Swappable tiles: map, clock (digital/analog), weather, music, speed, status; eight home screen layouts (long-press a tile to swap)
+- Dock at the bottom, left or right: favorites, app grid, phone, voice search, navigation, settings
+- Own navigation map (MapLibre + OpenFreeMap, © OpenStreetMap): 3D buildings, tilted view, selectable position symbol (arrow, car, …), speed-limit sign that blinks when you are too fast, hazard signs (level crossings, danger zones)
+- Turn-by-turn hints from Google Maps and OsmAnd shown in the map, plus a warning icon for one-off alerts (roadworks, traffic jams)
+- Music tile with cover, title and controls
+- Notification bell: read messages aloud and reply by voice
+- Night dimming, light/dark/auto theme, own backgrounds, UI scaling
+- Languages: System, German, English, Spanish
 
-## Karte
+The map needs an internet connection (tiles are only partly cached, there is no offline map). Tapping the map opens your chosen navigation app.
 
-- Eigene Karte (MapLibre mit OpenFreeMap-Daten, © OpenStreetMap): 3D-Gebäude, gekippte Ansicht, Fahrtrichtung oben
-- Kartenfarbe: Automatisch nach Tageszeit, wie der Launcher, immer Tag oder immer Nacht
-- Die Karte funktioniert nur online korrekt: Kartenkacheln werden aus dem Internet geladen und nur teilweise zwischengespeichert. Eine Offline-Karte gibt es nicht.
-- Tippen auf die Karte oder auf „Start …“ oben öffnet die gewählte Navi-App
+**Navi hints work with Google Maps and OsmAnd only.** Other apps (Waze, Sygic, HERE WeGo, Magic Earth, Yandex Maps) navigate normally but only send a placeholder notification, so the bar stays empty.
 
-### Navi-Hinweise (Pfeil und Wegbeschreibung)
+## Setup
 
-Unten in der Karte erscheinen der nächste Abbiegehinweis, Restkilometer, Restzeit und Ankunft. Das klappt **nur mit Google Maps und OsmAnd**. Beide zeigen ihre Hinweise in einer Benachrichtigung, die der Launcher mitliest (Einstellungen > Karte > Benachrichtigungszugriff).
+> **Google Play Protect:** The APKs are self-signed and not on the Play Store, so Play Protect may warn or block the installation on some Android versions. Choose "Install anyway", or briefly turn it off: Play Store > profile picture > Play Protect > gear > "Scan apps with Play Protect". Turn it back on afterwards. The app is not harmful.
 
-Andere Navi-Apps funktionieren zum Starten und Navigieren wie gewohnt, liefern aber nur einen Platzhalter ohne Navi-Daten und bleiben deshalb in der Leiste leer: Waze, Sygic, HERE WeGo, Magic Earth, Yandex Maps.
+1. Install the APK, open the launcher, set it as the default launcher.
+2. Allow location (map, speed, weather).
+3. Allow notification access for "MiQu Car Launcher" (music tile, navi hints). If asked, first allow "restricted settings" in the app info (three dots, top right).
+4. Choose your navigation app (Settings > Map).
+5. After an app update, switch notification access off and on once if needed.
 
-## Einrichtung
+Problems? Settings > Help > Share log (creates a TXT file).
 
-> **Hinweis zu Google Play Protect:** Die APKs sind selbst signiert und nicht im Play Store. Play Protect kann die Installation deshalb blockieren oder warnen („Unbekannte App“). Dann bei der Warnung „Trotzdem installieren“ wählen oder Play Protect vorübergehend ausschalten: Play Store > Profilbild > Play Protect > Zahnrad > „Apps mit Play Protect scannen“ aus. Nach der Installation wieder einschalten.
+## Messages from your phone (MiQu Nachrichten)
 
-1. APK installieren, Launcher öffnen, als Standard-Launcher wählen.
-2. Standort-Recht erlauben (Karte, km/h, Wetter).
-3. Benachrichtigungszugriff für „MiQu Launcher“ erlauben (Musik-Kachel und Navi-Hinweise).
-4. Navi-App wählen (Einstellungen > Karte > Navigations-App).
-5. Nach einem App-Update den Benachrichtigungszugriff bei Bedarf einmal aus- und wieder einschalten.
+The companion app runs on your phone and forwards messages (WhatsApp, SMS, Telegram, …) encrypted to the launcher over the phone's hotspot. Everything stays between phone and car, nothing goes through the internet.
 
-Hilfe bei Problemen: Einstellungen > Hilfe > Protokoll teilen (erzeugt eine TXT-Datei).
+1. Install "MiQu Nachrichten" on the phone (attached to the launcher release and to its own `phone-v…` release).
+2. Allow notification access. **After every phone app update, switch it off and on once.**
+3. Enter the 8-digit pairing code in the launcher: Settings > Apps > "Phone for messages" (or in the setup wizard).
+4. Check with "Send test message to car" in the phone app.
 
-## Nachrichten vom Handy (MiQu Nachrichten)
+## Report a bug
 
-Die Begleit-App „MiQu Nachrichten“ läuft auf dem Handy und gibt Nachrichten (WhatsApp, SMS, Telegram ...) verschlüsselt über das WLAN an den Launcher weiter. Die HU muss dafür im Hotspot des Handys hängen. Alles läuft direkt zwischen Handy und Auto, nichts über das Internet.
+Send the log from Settings > Info and Help > "Share log". It contains device, Android version and recent events, but no message contents.
+E-mail: miqudev84@gmail.com. If the head unit has no mail app, save the file and send it from another device.
 
-1. App „MiQu Nachrichten“ auf dem Handy installieren (liegt im Release des Launchers und im eigenen Release `phone-v...`).
-2. Benachrichtigungszugriff erlauben. **Nach jedem Update der Handy-App den Zugriff einmal aus- und wieder einschalten**, sonst läuft der Dienst nicht.
-3. Den angezeigten 8-stelligen Koppelcode im Launcher unter Einstellungen > Apps > „Handy für Nachrichten“ (oder im Einrichtungs-Assistenten) eingeben.
-4. Mit „Testnachricht ans Auto schicken“ in der Handy-App prüfen.
+## Not included yet
 
-## Rechtliches
+- Widgets from other apps as tiles
 
-- [Impressum](IMPRESSUM.md)
-- [Datenschutzerklärung](DATENSCHUTZ.md)
+## Data sources and licenses
 
-Beides ist auch in der App unter Einstellungen > Info und Hilfe zu finden.
+Rights to the data belong to the respective providers (summary, their terms apply):
 
-## Fehler melden
+- **Map:** © OpenStreetMap contributors (ODbL). Tiles by [OpenFreeMap](https://openfreemap.org), rendering with [MapLibre Native](https://maplibre.org) (BSD).
+- **Speed limits and hazards:** OpenStreetMap data via the Overpass API (ODbL). Where OSM has no entry, nothing is shown.
+- **Weather (selectable):** [MET Norway](https://api.met.no) (CC BY 4.0, NLOD), [Open-Meteo](https://open-meteo.com) (CC BY 4.0), Deutscher Wetterdienst via [Bright Sky](https://brightsky.dev).
+- **Libraries:** AndroidX and Kotlin (Apache 2.0).
 
-Bei Fehlern oder Wünschen bitte das Protokoll schicken: im Launcher unter Einstellungen > Info und Hilfe > „Protokoll teilen“. Es enthält Gerät, Android-Version und die letzten Ereignisse, aber keine Nachrichteninhalte.
+Images: the six backgrounds (`bg_*.jpg`) and the donation icon are self-made and belong to the project.
 
-E-Mail: miqudev84@gmail.com
+## Legal
 
-Hat das Gerät (z. B. die HU) kein Mail-Programm, dort „Anders teilen“ wählen, die Datei speichern und von einem anderen Gerät an diese Adresse schicken.
+[Impressum](IMPRESSUM.md) and [Datenschutzerklärung](DATENSCHUTZ.md) (privacy policy, in German), also available in the app under Settings > Info and Help.
 
-## Noch nicht enthalten
+## License
 
-- Android-Widgets von anderen Apps als Kacheln
-
-## Datenquellen und Lizenzen
-
-Der Launcher lädt Daten von diesen Diensten. Die Rechte an den Daten liegen bei den jeweiligen Anbietern:
-
-- **Karte:** © OpenStreetMap-Mitwirkende (Open Database License, ODbL). Kacheln von [OpenFreeMap](https://openfreemap.org), Kartendarstellung mit [MapLibre Native](https://maplibre.org) (BSD-Lizenz).
-- **Tempolimit:** Straßendaten und Geschwindigkeitsangaben aus OpenStreetMap, abgerufen über die Overpass API (ODbL). Wo in OpenStreetMap kein Limit eingetragen ist, zeigt der Launcher auch keins an.
-- **Wetter, Auswahl in den Einstellungen:**
-  - Daten von [MET Norway](https://api.met.no) (Lizenz CC BY 4.0 und NLOD).
-  - [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
-  - Quelle: Deutscher Wetterdienst (DWD), bereitgestellt über [Bright Sky](https://brightsky.dev).
-- **Bibliotheken:** AndroidX und Kotlin (Apache-Lizenz 2.0).
-
-Die Hinweise zu den Diensten sind eine Zusammenfassung. Maßgeblich sind die Bedingungen der Anbieter. Die Lizenz dieses Projekts (siehe unten) gilt nur für den Code und die Bilder des Projekts selbst, nicht für diese Daten.
-
-## Bilder und Marken
-
-- Die sechs Hintergrundbilder (`bg_*.jpg`) sind selbst per Code erzeugt und gehören dem Projekt.
-- Das Spenden-Symbol (Kaffeetasse mit Herz) ist selbst gezeichnet und gehört dem Projekt.
-
-## Lizenz
-
-Alle Rechte vorbehalten, siehe `LICENSE`. Weitergabe, Vorinstallation (z. B. als Standard-Launcher auf Head Units) und Neu-Signieren nur mit schriftlicher Zustimmung des Urhebers.
+All rights reserved, see `LICENSE`. Redistribution, preinstalling (e.g. as the default launcher on head units) and re-signing only with the author's written permission. The license covers the project's own code and images, not the data listed above.
