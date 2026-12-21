@@ -1,5 +1,7 @@
 # MiQu Car Launcher
 
+🇬🇧 English · 🇩🇪 [Deutsch](README.de.md)
+
 Android-Auto-style launcher for head units. Package `de.miqu.launcher`. **No root required.**
 
 ## Features
