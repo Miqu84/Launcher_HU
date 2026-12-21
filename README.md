@@ -11,7 +11,7 @@ Android-Auto-style launcher for head units. Package `de.miqu.launcher`. **No roo
 - Own navigation map (MapLibre + OpenFreeMap, © OpenStreetMap): 3D buildings, tilted view, selectable position symbol (arrow, car, …), speed-limit sign that blinks when you are too fast, hazard signs (level crossings, danger zones)
 - Turn-by-turn hints from Google Maps and OsmAnd shown in the map, plus a warning icon for one-off alerts (roadworks, traffic jams)
 - Music tile with cover, title and controls
-- Notification bell: read messages aloud and reply by voice
+- Notification bell: read messages aloud
 - Night dimming, light/dark/auto theme, own backgrounds, UI scaling
 - Languages: System, German, English, Spanish
 
@@ -47,6 +47,7 @@ E-mail: miqudev84@gmail.com. If the head unit has no mail app, save the file and
 
 ## Not included yet
 
+- Replying to messages by voice (in progress)
 - Widgets from other apps as tiles
 
 ## Data sources and licenses

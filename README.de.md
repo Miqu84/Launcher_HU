@@ -11,7 +11,7 @@ Android-Auto-ähnlicher Launcher für Head Units. Paketname `de.miqu.launcher`. 
 - Eigene Navi-Karte (MapLibre + OpenFreeMap, © OpenStreetMap): 3D-Gebäude, gekippte Ansicht, wählbares Standort-Symbol (Pfeil, Auto, …), Tempolimit-Schild, das bei zu schneller Fahrt blinkt, Gefahrenschilder (Bahnübergänge, Gefahrenstellen)
 - Abbiege-Hinweise aus Google Maps und OsmAnd in der Karte, dazu ein Warnsymbol für einmalige Hinweise (Baustelle, Stau)
 - Musik-Kachel mit Cover, Titel und Tasten
-- Benachrichtigungs-Glocke: Nachrichten vorlesen und per Sprache antworten
+- Benachrichtigungs-Glocke: Nachrichten vorlesen
 - Nachtdimmen, Hell/Dunkel/Automatisch, eigene Hintergründe, Skalierung der Darstellung
 - Sprachen: System, Deutsch, Englisch, Spanisch
 
@@ -47,6 +47,7 @@ E-Mail: miqudev84@gmail.com. Hat die HU kein Mail-Programm, die Datei speichern 
 
 ## Noch nicht enthalten
 
+- Antworten auf Nachrichten per Sprache (in Arbeit)
 - Android-Widgets anderer Apps als Kacheln
 
 ## Datenquellen und Lizenzen
