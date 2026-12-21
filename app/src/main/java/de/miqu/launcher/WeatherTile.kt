@@ -327,7 +327,10 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
         hours.visibility = vis
         for (hi in hourIcons) hi.visibility = if (h >= ctx.dp(200)) View.VISIBLE else View.GONE
         credit.visibility = vis
-        val size = if (compact) minOf(ctx.dp(84), (h - ctx.dp(16)).coerceAtLeast(ctx.dp(36))) else ctx.dp(84)
+        // In der kombinierten Kachel ist jede Hälfte schmal: Symbol nach Breite begrenzen, damit die Temperatur Platz hat
+        val narrow = embedded && compact
+        var size = if (compact) minOf(ctx.dp(84), (h - ctx.dp(16)).coerceAtLeast(ctx.dp(36))) else ctx.dp(84)
+        if (narrow) size = minOf(size, (w * 0.42f).toInt()).coerceAtLeast(ctx.dp(28))
         val lp = icon.layoutParams
         if (lp != null && (lp.width != size || lp.height != size)) {
             lp.width = size
@@ -339,12 +342,13 @@ class WeatherTile(ctx: Context, private val embedded: Boolean = false) : Tile(ct
         textBox.layoutParams = if (wide) {
             LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = ctx.dp(6) }
         } else if (compact) {
-            LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = ctx.dp(14) }
+            LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = ctx.dp(if (narrow) 4 else 14) }
         } else {
             LinearLayout.LayoutParams(0, WRAP, 1f)
         }
         temp.setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (compact) 36f else 40f) * UiScale.f)
-        if (compact) root.setPadding(ctx.dp(14), ctx.dp(6), ctx.dp(14), ctx.dp(6))
+        if (narrow) root.setPadding(ctx.dp(4), ctx.dp(6), ctx.dp(4), ctx.dp(6))
+        else if (compact) root.setPadding(ctx.dp(14), ctx.dp(6), ctx.dp(14), ctx.dp(6))
         else root.setPadding(ctx.dp(18), ctx.dp(14), ctx.dp(18), ctx.dp(10))
     }
 

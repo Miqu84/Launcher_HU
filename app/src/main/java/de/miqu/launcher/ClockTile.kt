@@ -221,7 +221,7 @@ class ClockTile(ctx: Context, private val embedded: Boolean = false) : Tile(ctx)
             (dateView.parent as? android.view.ViewGroup)?.removeView(dateView)
             dateView.translationY = 0f
             dateView.setAutoSizeTextTypeUniformWithConfiguration(
-                (11 * UiScale.f).toInt(), (30 * UiScale.f).toInt(), 1, TypedValue.COMPLEX_UNIT_SP
+                (11 * UiScale.f).toInt(), (24 * UiScale.f).toInt(), 1, TypedValue.COMPLEX_UNIT_SP
             )
             update()
         }
