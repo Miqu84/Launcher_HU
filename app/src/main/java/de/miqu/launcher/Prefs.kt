@@ -356,7 +356,7 @@ class Prefs(ctx: Context) {
 
     /** Vorlauf der Karte in Millisekunden: Gleicht aus, dass die Position der Karte hinterherhängt */
     var mapLead: Int
-        get() = sp.getInt("map_lead", 1500)
+        get() = sp.getInt("map_lead", 2000)
         set(v) { sp.edit().putInt("map_lead", v.coerceIn(0, 4000)).apply() }
 
     /** Tacho-Anzeige: "auto" (nach Kachelform), "digital" (nur Zahl) oder "needle" (Rundskala mit Nadel) */
