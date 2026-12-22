@@ -341,6 +341,11 @@ class Prefs(ctx: Context) {
             sp.edit().putInt("speed_max", v).apply()
         }
 
+    /** Beim Vorlesen die Medienlautstärke um so viel Prozent der Skala anheben (danach wieder zurück) */
+    var speechBoost: Int
+        get() = sp.getInt("speech_boost", 30).coerceIn(0, 80)
+        set(v) { sp.edit().putInt("speech_boost", v.coerceIn(0, 80)).apply() }
+
     /** Korrektur der angezeigten Geschwindigkeit (in der gewählten Einheit), z. B. -3: 63 km/h GPS zeigen 60 */
     var speedOffset: Int
         get() = sp.getInt("speed_offset", 0).coerceIn(-5, 5)

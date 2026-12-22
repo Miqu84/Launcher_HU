@@ -310,6 +310,14 @@ object PhoneBridge {
             JSONObject().put("t", "reply").put("id", id).put("text", text)
                 .put("who", r?.who.orEmpty()).put("pkg", r?.pkg.orEmpty())
         )
+        if (!sent) {
+            // Die Verbindung war schon tot, ohne dass es aufgefallen ist: vormerken und neu verbinden
+            synchronized(queue) { queue.add(Queued(id, text, System.currentTimeMillis())) }
+            appCtx?.let { Logger.log(it, "Handy: Senden fehlgeschlagen, Antwort vorgemerkt, Verbindung wird erneuert") }
+            try { socket?.close() } catch (e: Exception) { }
+            toast(tr("Handy nicht verbunden. Die Antwort wird gesendet, sobald die Verbindung steht."))
+            return true
+        }
         if (sent) {
             // Kommt keine Rückmeldung, ist die Verbindung vermutlich unbemerkt abgerissen
             synchronized(waiting) { waiting.add(id) }

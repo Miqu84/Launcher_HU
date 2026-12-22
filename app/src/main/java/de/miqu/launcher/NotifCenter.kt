@@ -167,10 +167,31 @@ object SpeechMute {
     private val paused = mutableListOf<MediaController>()
     private var focus: AudioFocusRequest? = null
     private var holding = false
+    private var volBefore = -1
+    private var volSet = -1
 
     fun start(ctx: Context) {
         if (holding) return
         holding = true
+        // Die Sprachausgabe ist leiser als Musik: Lautstärke für die Dauer der Ansage etwas anheben
+        try {
+            val boost = Prefs(ctx).speechBoost
+            val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+            val target = minOf(max, cur + Math.round(max * boost / 100f))
+            if (boost > 0 && target > cur) {
+                volBefore = cur
+                volSet = target
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+                Logger.log(ctx, "Vorlesen: Lautstärke $cur -> $target (max $max)")
+            } else {
+                volBefore = -1
+            }
+        } catch (e: Exception) {
+            volBefore = -1
+            Logger.log(ctx, "Vorlesen: Lautstärke nicht änderbar (" + e.javaClass.simpleName + ")")
+        }
         try {
             val msm = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
             for (c in msm.getActiveSessions(ComponentName(ctx, MediaListener::class.java))) {
@@ -202,6 +223,16 @@ object SpeechMute {
     fun end(ctx: Context) {
         if (!holding) return
         holding = false
+        try {
+            val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            // Nur zurücksetzen, wenn der Fahrer sie in der Zwischenzeit nicht selbst verstellt hat
+            if (volBefore >= 0 && am.getStreamVolume(AudioManager.STREAM_MUSIC) == volSet) {
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, volBefore, 0)
+            }
+        } catch (e: Exception) {
+            // ignorieren
+        }
+        volBefore = -1
         try {
             focus?.let { (ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager).abandonAudioFocusRequest(it) }
         } catch (e: Exception) {
@@ -306,6 +337,11 @@ object NotifOverlay {
                             android.widget.Toast.makeText(a, tr("Sprachausgabe für diese Sprache fehlt"), android.widget.Toast.LENGTH_LONG).show()
                             a.runOnUiThread { SpeechMute.end(appCtx) }
                         }
+                        // Wie Musik über den Medienkanal ausgeben, damit die Lautstärke dort greift
+                        tts?.setAudioAttributes(
+                            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+                        )
                         attachListener()
                         pending?.let { if (ready) tts?.speak(it, TextToSpeech.QUEUE_FLUSH, null, "n$utt") }
                         pending = null

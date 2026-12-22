@@ -960,5 +960,6 @@ object Dict {
         e("Anzeige angleichen", "Adjust display", "Ajustar indicación")
         e("Anzeige angleichen (Differenz zum Tacho im Auto)", "Adjust display (difference to the car's speedometer)", "Ajustar indicación (diferencia con el velocímetro del coche)")
         e("Karten-Vorlauf (Position voraus)", "Map lead (position ahead)", "Adelanto del mapa (posición adelantada)")
+        e("Lautstärke beim Vorlesen anheben", "Raise volume while reading aloud", "Subir el volumen al leer en voz alta")
     }
 }
