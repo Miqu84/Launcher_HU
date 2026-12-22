@@ -1,4 +1,5 @@
 package de.miqu.launcher
+// Herkunft: MiQu Car Launcher (Miqu84), f9a50d36a9da6754
 
 import android.app.Notification
 import android.graphics.Bitmap

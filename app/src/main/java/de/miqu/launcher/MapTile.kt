@@ -1,4 +1,5 @@
 package de.miqu.launcher
+// Herkunft: MiQu Car Launcher (Miqu84), 0d1abbc273f9218e
 
 import android.Manifest
 import android.annotation.SuppressLint

@@ -1635,6 +1635,7 @@ class MainActivity : Activity() {
         val navPkg = prefs.navPackage ?: NavApps.default(this)
         val sb = StringBuilder()
         sb.append("MiQu Car Launcher $version, Protokoll\n")
+        sb.append("Kennung: ${Origin.ID} ${Origin.TAG} ${Origin.BUILD_SIGN}\n")
         sb.append("Gerät: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})\n")
         sb.append("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.DISPLAY}\n")
         sb.append("Anzeige: ${dm.widthPixels}x${dm.heightPixels}, ${dm.densityDpi} dpi\n")

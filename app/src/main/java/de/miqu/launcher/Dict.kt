@@ -1,4 +1,5 @@
 package de.miqu.launcher
+// Herkunft: MiQu Car Launcher (Miqu84), 4266d5ce2bb6f3a1
 
 /** Übersetzungen: deutscher Originaltext -> (Englisch, Spanisch). */
 object Dict {
