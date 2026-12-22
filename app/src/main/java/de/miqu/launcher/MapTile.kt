@@ -586,7 +586,10 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         if (!prefs.showHazards) hazardSign.show(null, 0)
         // Zu schnell: Schild blinkt (ab 3 km/h drüber, bis die Geschwindigkeit wieder passt)
         val lim = limitSign.limit
-        val kmhNow = if (loc.hasSpeed()) loc.speed * 3.6 else 0.0
+        val kmhNow = if (loc.hasSpeed()) {
+            // Wie im Tacho angezeigt (mit Korrektur), in km/h umgerechnet
+            prefs.shownSpeed(loc.speed).toDouble() / (if (prefs.speedUnit == "mph") 0.621371 else 1.0)
+        } else 0.0
         limitSign.warn = prefs.speedWarn && lim != null && lim > 0 &&
             kmhNow > lim + (if (limitSign.warn) 0 else 3)
         if (styleReady && nightApplied != wantNight()) {
@@ -619,8 +622,6 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
             fromLat = curLat
             fromLon = curLon
         }
-        toLat = loc.latitude
-        toLon = loc.longitude
         // Geschwindigkeit in Grad pro Sekunde, nur bei echter Fahrt
         if (loc.hasSpeed() && loc.speed > 1.5f && loc.hasBearing()) {
             val b = Math.toRadians(loc.bearing.toDouble())
@@ -630,6 +631,11 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
             velLat = 0.0
             velLon = 0.0
         }
+        // Die Karte zeigt die Position etwas voraus: Die Meldung ist schon alt, wenn sie ankommt,
+        // und die Kamera fährt erst innerhalb einer Sekunde dorthin
+        val lead = prefs.mapLead / 1000.0
+        toLat = loc.latitude + velLat * lead
+        toLon = loc.longitude + velLon * lead
         fixDur = if (lastFixAt == 0L || first) 1000L else (now - lastFixAt).coerceIn(400L, 3000L)
         lastFixAt = now
         fixStart = now

@@ -317,7 +317,7 @@ class SpeedTile(ctx: Context, compactOnly: Boolean = false, hideUnit: Boolean = 
     private val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
             val ms = if (location.hasSpeed()) location.speed else 0f
-            val v = ms * (if (mph) 2.23694f else 3.6f)
+            val v = prefs.shownSpeed(ms)
             gauge.value = v
             gauge.numberText = v.roundToInt().toString()
         }

@@ -565,6 +565,14 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
                 a.applyBackground()
             }
         }
+        val offs = (-10..10).map { it.toString() to (if (it == 0) tr("Keine") else (if (it > 0) "+$it" else "$it") + " $unitName") }
+        row("Anzeige angleichen", offs.first { it.first == a.prefs.speedOffset.coerceIn(-10, 10).toString() }.second) {
+            choose("Anzeige angleichen (Differenz zum Tacho im Auto)", offs, a.prefs.speedOffset.coerceIn(-10, 10).toString()) {
+                a.prefs.speedOffset = it.toInt()
+                a.applyBackground()
+                refresh()
+            }
+        }
         val colorName = speedColors.firstOrNull { it.first == a.prefs.speedColor }?.second ?: "Grün"
         row("Farbe des Zeigers", colorName) {
             choose(
@@ -639,6 +647,16 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
         row("Kartenansicht", viewName) {
             choose("Kartenansicht", views, a.prefs.mapTilt.toString()) {
                 a.prefs.mapTilt = it.toInt()
+                refresh()
+            }
+        }
+        val leads = listOf(0, 500, 1000, 1500, 2000, 2500, 3000).map {
+            it.toString() to (if (it == 0) tr("Aus") else "${it / 1000.0} s".replace('.', ','))
+        }
+        val leadName = leads.firstOrNull { it.first == a.prefs.mapLead.toString() }?.second ?: "${a.prefs.mapLead / 1000.0} s".replace('.', ',')
+        row("Karten-Vorlauf (Position voraus)", leadName) {
+            choose("Karten-Vorlauf (Position voraus)", leads, a.prefs.mapLead.toString()) {
+                a.prefs.mapLead = it.toInt()
                 refresh()
             }
         }

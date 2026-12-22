@@ -956,5 +956,8 @@ object Dict {
         e("Noch keine Favoriten. Tippe auf „Hinzufügen“.",
           "No favorites yet. Tap “Add”.",
           "Aún no hay favoritos. Toca «Añadir».")
+        e("Anzeige angleichen", "Adjust display", "Ajustar indicación")
+        e("Anzeige angleichen (Differenz zum Tacho im Auto)", "Adjust display (difference to the car's speedometer)", "Ajustar indicación (diferencia con el velocímetro del coche)")
+        e("Karten-Vorlauf (Position voraus)", "Map lead (position ahead)", "Adelanto del mapa (posición adelantada)")
     }
 }

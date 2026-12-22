@@ -190,7 +190,7 @@ jobs:
           path: ${{ steps.ver.outputs.phoneapk }}
 
       - name: Launcher-Release automatisch erstellen (Tag steigt mit der Version)
-        if: ${{ env.BUILD_LAUNCHER == 'true' && !startsWith(github.ref, 'refs/tags/v') }}
+        if: ${{ env.BUILD_LAUNCHER == 'true' && !startsWith(github.ref, 'refs/tags/v') && !contains(github.event.head_commit.message, '[kein Release]') }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
@@ -207,7 +207,7 @@ jobs:
           generate_release_notes: true
 
       - name: Nachrichten-App-Release erstellen (eigener Tag phone-v...)
-        if: ${{ env.BUILD_PHONE == 'true' }}
+        if: ${{ env.BUILD_PHONE == 'true' && !contains(github.event.head_commit.message, '[kein Release]') }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: phone-v${{ steps.ver.outputs.phoneversion }}
@@ -218,7 +218,7 @@ jobs:
           generate_release_notes: true
 
       - name: Nachrichten-App auch am neuesten Launcher-Release anhaengen
-        if: ${{ env.BUILD_PHONE == 'true' && env.BUILD_LAUNCHER != 'true' && steps.ver.outputs.launchertag != '' }}
+        if: ${{ env.BUILD_PHONE == 'true' && env.BUILD_LAUNCHER != 'true' && steps.ver.outputs.launchertag != '' && !contains(github.event.head_commit.message, '[kein Release]') }}
         run: |
           LT="${{ steps.ver.outputs.launchertag }}"
           for a in $(gh release view "$LT" --json assets -q '.assets[].name' | grep '^MiQu-Nachrichten-' || true); do
