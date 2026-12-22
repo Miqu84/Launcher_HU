@@ -343,8 +343,8 @@ class Prefs(ctx: Context) {
 
     /** Korrektur der angezeigten Geschwindigkeit (in der gewählten Einheit), z. B. -3: 63 km/h GPS zeigen 60 */
     var speedOffset: Int
-        get() = sp.getInt("speed_offset", 0)
-        set(v) { sp.edit().putInt("speed_offset", v.coerceIn(-20, 20)).apply() }
+        get() = sp.getInt("speed_offset", 0).coerceIn(-5, 5)
+        set(v) { sp.edit().putInt("speed_offset", v.coerceIn(-5, 5)).apply() }
 
     /** Angezeigte Geschwindigkeit aus der GPS-Geschwindigkeit in m/s (Einheit und Korrektur eingerechnet) */
     fun shownSpeed(ms: Float): Float {
@@ -356,8 +356,8 @@ class Prefs(ctx: Context) {
 
     /** Vorlauf der Karte in Millisekunden: Gleicht aus, dass die Position der Karte hinterherhängt */
     var mapLead: Int
-        get() = sp.getInt("map_lead", 2000)
-        set(v) { sp.edit().putInt("map_lead", v.coerceIn(0, 4000)).apply() }
+        get() = sp.getInt("map_lead", 0).coerceIn(0, 3000)
+        set(v) { sp.edit().putInt("map_lead", v.coerceIn(0, 3000)).apply() }
 
     /** Tacho-Anzeige: "auto" (nach Kachelform), "digital" (nur Zahl) oder "needle" (Rundskala mit Nadel) */
     var speedStyle: String

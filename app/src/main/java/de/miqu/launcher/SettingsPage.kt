@@ -565,9 +565,9 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
                 a.applyBackground()
             }
         }
-        val offs = (-10..10).map { it.toString() to (if (it == 0) tr("Keine") else (if (it > 0) "+$it" else "$it") + " $unitName") }
-        row("Anzeige angleichen", offs.first { it.first == a.prefs.speedOffset.coerceIn(-10, 10).toString() }.second) {
-            choose("Anzeige angleichen (Differenz zum Tacho im Auto)", offs, a.prefs.speedOffset.coerceIn(-10, 10).toString()) {
+        val offs = (-5..5).map { it.toString() to (if (it == 0) tr("Keine") else (if (it > 0) "+$it" else "$it") + " $unitName") }
+        row("Anzeige angleichen", offs.first { it.first == a.prefs.speedOffset.toString() }.second) {
+            choose("Anzeige angleichen (Differenz zum Tacho im Auto)", offs, a.prefs.speedOffset.toString()) {
                 a.prefs.speedOffset = it.toInt()
                 a.applyBackground()
                 refresh()
