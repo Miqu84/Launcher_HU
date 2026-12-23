@@ -122,9 +122,14 @@ class MapMode(private val a: MainActivity) {
             if (s == 1) {
                 val d = buildDock()
                 dock = d
-                wm.addView(d, params(a.dp(a.prefs.dockIcon) + a.dp(20), dm.heightPixels - 2 * m, Gravity.TOP or Gravity.START, m, m))
+                val dockW = a.dp(a.prefs.dockIcon) + a.dp(20)
+                val right = a.prefs.mapDockSide == "right"
+                wm.addView(d, params(dockW, dm.heightPixels - 2 * m, Gravity.TOP or (if (right) Gravity.END else Gravity.START), m, m))
                 val c = column ?: buildColumn().also { column = it }
-                wm.addView(c, params((dm.widthPixels * 0.44f).toInt(), dm.heightPixels - 2 * m, Gravity.TOP or Gravity.END, m, m))
+                val gapTop = dm.heightPixels * a.prefs.mapTopGap / 100
+                // Rechtes Dock: die Spalte rückt links daneben
+                wm.addView(c, params((dm.widthPixels * a.prefs.mapColWidth / 100f).toInt(), dm.heightPixels - 2 * m - gapTop,
+                    Gravity.TOP or Gravity.END, if (right) 2 * m + dockW else m, m + gapTop))
                 if (!tilesRunning) {
                     tilesRunning = true
                     for (t in tiles) { try { t.onStart() } catch (e: Exception) { } }

@@ -292,6 +292,30 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
             row("Nutzungszugriff", if (a.hasUsageAccess()) "Erlaubt" else "Bitte erlauben") {
                 try { a.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Exception) { }
             }
+            val mapSides = listOf("left" to "Links", "right" to "Rechts")
+            row("Dock-Seite im Maps-Modus", mapSides.first { it.first == a.prefs.mapDockSide }.second) {
+                choose("Dock-Seite im Maps-Modus", mapSides, a.prefs.mapDockSide) {
+                    a.prefs.mapDockSide = it
+                    a.mapMode?.refresh()
+                    refresh()
+                }
+            }
+            val widths = listOf(30, 36, 40, 44, 50).map { it.toString() to "$it %" }
+            row("Breite der Kachel-Spalte", "${a.prefs.mapColWidth} %") {
+                choose("Breite der Kachel-Spalte", widths, a.prefs.mapColWidth.toString()) {
+                    a.prefs.mapColWidth = it.toInt()
+                    a.mapMode?.refresh()
+                    refresh()
+                }
+            }
+            val gaps = listOf(0, 8, 12, 16, 20, 25).map { it.toString() to "$it %" }
+            row("Freier Streifen oben", "${a.prefs.mapTopGap} %") {
+                choose("Freier Streifen oben", gaps, a.prefs.mapTopGap.toString()) {
+                    a.prefs.mapTopGap = it.toInt()
+                    a.mapMode?.refresh()
+                    refresh()
+                }
+            }
         }
         // Hinweis ganz oben: kleine Vorschau der Anordnung mit Finger auf einer Kachel
         val hint = cardBox()

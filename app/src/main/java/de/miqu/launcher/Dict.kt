@@ -1008,5 +1008,9 @@ object Dict {
         e("Bitte erlauben", "Please allow", "Por favor, permitir")
         e("Bitte „Über anderen Apps einblenden“ für den Launcher erlauben", "Please allow \"Display over other apps\" for the launcher", "Permite «Mostrar sobre otras apps» para el launcher")
         e("Bitte den Nutzungszugriff für den Launcher erlauben", "Please allow usage access for the launcher", "Permite el acceso de uso para el launcher")
+        e("Dock-Seite im Maps-Modus", "Dock side in Maps mode", "Lado del dock en modo Maps")
+        e("Breite der Kachel-Spalte", "Width of the tile column", "Ancho de la columna de mosaicos")
+        e("Freier Streifen oben", "Free strip at the top", "Franja libre arriba")
+        e("Links", "Left", "Izquierda")
     }
 }
