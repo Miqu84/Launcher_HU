@@ -131,6 +131,7 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 8) render()
         if (requestCode == 7 && grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) sendTest()
     }
 
@@ -140,7 +141,7 @@ class MainActivity : Activity() {
         val bad = 0xFFFF6B6B.toInt()
         val dim = 0xFF90A4AE.toInt()
         add(label("MiQu Nachrichten", 28f, Color.WHITE, true), 0)
-        add(label("Gibt Nachrichten (WhatsApp, SMS, Telegram …) verschlüsselt über das WLAN an den MiQu Car Launcher im Auto weiter. " +
+        add(label("Gibt Nachrichten (WhatsApp, SMS, Telegram …) verschlüsselt per Bluetooth oder WLAN an den MiQu Car Launcher im Auto weiter. " +
             "Antworten per Sprache gehen über dieses Handy zurück. Es läuft alles direkt zwischen Handy und Auto, nichts über das Internet.", 15f, 0xFFB0BEC5.toInt()))
 
         add(label("1. Benachrichtigungszugriff: " + if (listenerOn()) "aktiv" else "AUS", 17f,
@@ -159,8 +160,15 @@ class MainActivity : Activity() {
             render()
         })
 
-        add(label("3. Hotspot", 17f, Color.WHITE, true), 24)
-        add(label("Das Auto (die HU) muss im WLAN-Hotspot dieses Handys hängen. Dann findet der Launcher das Handy von selbst.", 13f, dim), 6)
+        add(label("3. Verbindung zum Auto", 17f, Color.WHITE, true), 24)
+        val btOk = android.os.Build.VERSION.SDK_INT < 31 ||
+            checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        add(label("Bluetooth: " + if (btOk) "erlaubt" else "Recht fehlt", 16f, if (btOk) good else bad, true), 8)
+        if (!btOk) add(button("Bluetooth-Recht erlauben") {
+            requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 8)
+        })
+        add(label("Ist die HU mit diesem Handy per Bluetooth gekoppelt, verbindet sich der Launcher darüber, auch ohne Hotspot. " +
+            "Sonst nimmt er den WLAN-Hotspot dieses Handys. Karte und Verkehr brauchen weiterhin den Hotspot.", 13f, dim), 6)
 
         add(label("4. Akku und Autostart", 17f, Color.WHITE, true), 24)
         add(label("Damit das Handy den Dienst im Hintergrund nicht beendet: Akku auf „Keine Einschränkungen“ stellen und Autostart erlauben.", 13f, dim), 6)
@@ -174,5 +182,6 @@ class MainActivity : Activity() {
         add(label("Schickt eine Meldung an dieses Handy. Im Auto sollte die Glocke einen roten Punkt zeigen, und du kannst per Sprache darauf antworten.", 13f, dim), 6)
 
         add(label("Status: " + PhoneListener.status, 16f, Color.WHITE), 28)
+        if (PhoneListener.btStatus.isNotEmpty()) add(label(PhoneListener.btStatus, 13f, dim), 4)
     }
 }

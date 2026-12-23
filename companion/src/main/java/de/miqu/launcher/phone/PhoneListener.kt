@@ -6,7 +6,11 @@ import org.json.JSONObject
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.io.Closeable
+import java.io.InputStream
 import java.io.OutputStream
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import javax.crypto.spec.SecretKeySpec
 import kotlin.concurrent.thread
 
@@ -18,13 +22,18 @@ class PhoneListener : NotificationListenerService() {
 
     companion object {
         const val PORT = 38417
+        /** Kennung des Bluetooth-Dienstes, muss in Launcher und Handy-App gleich sein */
+        val BT_UUID: UUID = UUID.fromString("5d1a7c3e-9b24-4f68-a0c1-4d6e8f2b7a13")
         @Volatile var status: String = "Dienst nicht aktiv"
+        @Volatile var btStatus: String = ""
     }
 
     private val lock = Any()
     @Volatile private var running = false
     @Volatile private var server: ServerSocket? = null
-    @Volatile private var socket: Socket? = null
+    @Volatile private var socket: Closeable? = null
+    @Volatile private var btRunning = false
+    @Volatile private var btServer: android.bluetooth.BluetoothServerSocket? = null
     @Volatile private var out: OutputStream? = null
     @Volatile private var key: SecretKeySpec? = null
 
@@ -45,6 +54,9 @@ class PhoneListener : NotificationListenerService() {
 
     private fun stopServer() {
         running = false
+        btRunning = false
+        try { btServer?.close() } catch (e: Exception) { }
+        btServer = null
         try { server?.close() } catch (e: Exception) { }
         try { socket?.close() } catch (e: Exception) { }
         server = null
@@ -52,9 +64,56 @@ class PhoneListener : NotificationListenerService() {
         out = null
     }
 
+    /** Bluetooth-Weg: der Launcher kann sich ohne Hotspot direkt per Bluetooth verbinden (Geräte müssen gekoppelt sein) */
+    private fun startBt() {
+        if (btRunning) return
+        btRunning = true
+        thread(isDaemon = true) {
+            while (running && btRunning) {
+                try {
+                    if (android.os.Build.VERSION.SDK_INT >= 31 &&
+                        checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) !=
+                        android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) {
+                        btStatus = "Bluetooth-Recht fehlt"
+                        Thread.sleep(5000)
+                        continue
+                    }
+                    val ad = (getSystemService(BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)?.adapter
+                    if (ad == null || !ad.isEnabled) {
+                        btStatus = "Bluetooth ist aus"
+                        Thread.sleep(5000)
+                        continue
+                    }
+                    val ss = ad.listenUsingRfcommWithServiceRecord("MiQu Nachrichten", BT_UUID)
+                    btServer = ss
+                    btStatus = "Bluetooth bereit"
+                    while (running && btRunning) {
+                        val bs = ss.accept()
+                        thread(isDaemon = true) {
+                            try {
+                                handle(bs, bs.inputStream, bs.outputStream, "Bluetooth")
+                            } catch (e: Exception) {
+                                try { bs.close() } catch (e2: Exception) { }
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    try { btServer?.close() } catch (e2: Exception) { }
+                    btServer = null
+                    if (running && btRunning) {
+                        btStatus = "Bluetooth-Fehler, neuer Versuch"
+                        try { Thread.sleep(3000) } catch (e3: InterruptedException) { }
+                    }
+                }
+            }
+        }
+    }
+
     private fun startServer() {
         if (running) return
         running = true
+        startBt()
         thread(isDaemon = true) {
             while (running) {
                 try {
@@ -65,7 +124,9 @@ class PhoneListener : NotificationListenerService() {
                     status = "Wartet auf das Auto"
                     while (running) {
                         val s = ss.accept()
-                        handle(s)
+                        s.soTimeout = 45000
+                        s.tcpNoDelay = true
+                        handle(s, s.getInputStream(), s.getOutputStream(), "WLAN")
                     }
                 } catch (e: Exception) {
                     try { server?.close() } catch (e2: Exception) { }
@@ -79,36 +140,44 @@ class PhoneListener : NotificationListenerService() {
         }
     }
 
-    private fun handle(s: Socket) {
+    private fun handle(s: Closeable, inp: InputStream, outs: OutputStream, via: String) {
+        val lastRx = AtomicLong(System.currentTimeMillis())
         try {
-            s.soTimeout = 45000
-            s.tcpNoDelay = true
             val code = Code.get(this)
             val k = Crypt.key(code)
-            val reader = s.getInputStream().bufferedReader(Charsets.UTF_8)
+            val reader = inp.bufferedReader(Charsets.UTF_8)
             // Die erste Zeile muss mit dem richtigen Koppelcode verschlüsselt sein
             val first = reader.readLine()?.let { Crypt.dec(k, it) }
             if (first == null || JSONObject(first).optString("t") != "hello") {
                 s.close()
                 return
             }
+            // Eine ältere Verbindung (z. B. WLAN, wenn jetzt Bluetooth kommt) wird beendet
+            val old = socket
+            if (old != null && old !== s) try { old.close() } catch (e: Exception) { }
             key = k
             socket = s
-            out = s.getOutputStream()
-            status = "Verbunden mit dem Auto"
+            out = outs
+            status = "Verbunden mit dem Auto ($via)"
             send(JSONObject().put("t", "hello"))
             // Beim Verbinden alle aktuellen Nachrichten schicken
             for (sbn in activeNotifications.orEmpty()) {
                 if (Msgs.isMessage(sbn)) Msgs.toJson(this, sbn)?.let { send(it) }
             }
             thread(isDaemon = true) {
-                while (socket === s && !s.isClosed) {
+                while (socket === s) {
                     try { Thread.sleep(15000) } catch (e: InterruptedException) { }
+                    // Bluetooth kennt keine Zeitüberschreitung: kommt lange nichts mehr, Verbindung beenden
+                    if (System.currentTimeMillis() - lastRx.get() > 50000) {
+                        try { s.close() } catch (e: Exception) { }
+                        break
+                    }
                     send(JSONObject().put("t", "ping"))
                 }
             }
             while (running) {
                 val line = reader.readLine() ?: break
+                lastRx.set(System.currentTimeMillis())
                 val plain = Crypt.dec(k, line) ?: break
                 onCommand(plain)
             }
@@ -124,6 +193,7 @@ class PhoneListener : NotificationListenerService() {
             }
         }
     }
+
 
     private fun send(obj: JSONObject) {
         val o = out ?: return

@@ -62,6 +62,10 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
     private var posLon = 0.0
     private var nightApplied: Boolean? = null
 
+    /** Anordnung "Karte als Hintergrund": rechts liegen Kacheln über der Karte, der Pfeil rückt nach links */
+    private var rightFrac = 0f
+    private var bigMode = false
+
     private val mapView: MapView
 
     init {
@@ -123,20 +127,23 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         contentDescription = "Navigation beenden"
         visibility = View.GONE
         isClickable = true
-        setOnClickListener {
-            try {
-                stopIntent?.send()
-                Logger.log(ctx, "Navigation beenden: Aktion gesendet")
-            } catch (e: Exception) {
-                Logger.log(ctx, "Navigation beenden: " + e.javaClass.simpleName)
-                android.widget.Toast.makeText(
-                    ctx, tr("Navigation lässt sich von hier nicht beenden. Bitte in Maps beenden."),
-                    android.widget.Toast.LENGTH_LONG
-                ).show()
-            }
-            // Leiste sofort ausblenden, auch wenn die Meldung kurz weiterläuft
-            MediaListener.instance?.dismissCurrent()
+        setOnClickListener { stopNav() }
+    }
+
+    /** Navigation beenden über die Aktion der Benachrichtigung */
+    private fun stopNav() {
+        try {
+            stopIntent?.send()
+            Logger.log(ctx, "Navigation beenden: Aktion gesendet")
+        } catch (e: Exception) {
+            Logger.log(ctx, "Navigation beenden: " + e.javaClass.simpleName)
+            android.widget.Toast.makeText(
+                ctx, tr("Navigation lässt sich von hier nicht beenden. Bitte in Maps beenden."),
+                android.widget.Toast.LENGTH_LONG
+            ).show()
         }
+        // Leiste sofort ausblenden, auch wenn die Meldung kurz weiterläuft
+        MediaListener.instance?.dismissCurrent()
     }
 
     private val bar = LinearLayout(ctx).apply {
@@ -164,6 +171,69 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
             LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = ctx.dp(12) }
         )
         addView(stopBtn, LinearLayout.LayoutParams(ctx.dp(46), ctx.dp(46)).apply { leftMargin = ctx.dp(12) })
+    }
+
+    // ---- Große Navi-Anzeige (Anordnung "Karte als Hintergrund"): oben Abbiegepfeil und nächste Straße, unten Ankunft
+    private val bigIcon = ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+    private val bigTitle = ctx.label("", 34f, Color.WHITE, true).apply {
+        maxLines = 2
+        ellipsize = android.text.TextUtils.TruncateAt.END
+    }
+    private val bigText = ctx.label("", 24f, 0xFFDDEEE9.toInt()).apply {
+        maxLines = 2
+        ellipsize = android.text.TextUtils.TruncateAt.END
+    }
+    private val bigCard = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        background = roundedBg(0xF0105C4C.toInt(), ctx.dp(20).toFloat())
+        setPadding(ctx.dp(18), ctx.dp(12), ctx.dp(18), ctx.dp(12))
+        visibility = View.GONE
+        addView(bigIcon, LinearLayout.LayoutParams(ctx.dp(88), ctx.dp(88)).apply { rightMargin = ctx.dp(16) })
+        addView(
+            LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(bigTitle)
+                addView(bigText)
+            },
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+    }
+    private val etaDur = ctx.label("", 34f, 0xFF7CE0A0.toInt(), true)
+    private val etaDist = ctx.label("", 26f, Color.WHITE)
+    private val etaSub = ctx.label("", 20f, Colors.ON_TILE_70)
+    private val bigStop: TextView = ctx.label("✕", 30f, Color.WHITE, true).apply {
+        gravity = Gravity.CENTER
+        background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(0xB3D32F2F.toInt())
+        }
+        visibility = View.GONE
+        isClickable = true
+        setOnClickListener { stopNav() }
+    }
+    private val bottomCard = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        background = roundedBg(0xE60B1219.toInt(), ctx.dp(20).toFloat())
+        setPadding(ctx.dp(18), ctx.dp(10), ctx.dp(14), ctx.dp(10))
+        visibility = View.GONE
+        addView(
+            LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(
+                    LinearLayout(ctx).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.BOTTOM
+                        addView(etaDur)
+                        addView(etaDist, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = ctx.dp(16) })
+                    }
+                )
+                addView(etaSub)
+            },
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        addView(bigStop, LinearLayout.LayoutParams(ctx.dp(56), ctx.dp(56)).apply { leftMargin = ctx.dp(12) })
     }
 
     private val gpsHint: TextView = ctx.label("GPS wird gesucht …", 13f, Color.WHITE).apply {
@@ -227,6 +297,16 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         addView(touch, FrameLayout.LayoutParams(MATCH, MATCH))
         addView(bar, FrameLayout.LayoutParams(MATCH, ctx.dp(INFO_BAR_DP), Gravity.BOTTOM))
         addView(
+            bigCard,
+            FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP or Gravity.START)
+                .apply { setMargins(ctx.dp(12), ctx.dp(12), ctx.dp(12), 0) }
+        )
+        addView(
+            bottomCard,
+            FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM or Gravity.START)
+                .apply { setMargins(ctx.dp(12), 0, ctx.dp(12), ctx.dp(12)) }
+        )
+        addView(
             gpsHint,
             FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START)
                 .apply { setMargins(ctx.dp(12), ctx.dp(54), 0, 0) }
@@ -259,6 +339,10 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
     private val navListener: (NavInfo.Info?) -> Unit = { render(it) }
 
     private fun render(info: NavInfo.Info?) {
+        if (bigMode) {
+            renderBig(info)
+            return
+        }
         if (info == null) {
             bar.visibility = View.GONE
             return
@@ -286,6 +370,54 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         stopBtn.visibility = if (info.stop != null) View.VISIBLE else View.GONE
         bar.visibility = View.VISIBLE
         applyPadding()
+    }
+
+    /** Große Anzeige: Abbiegepfeil, Abstand und nächste Straße oben, Restzeit, Strecke und Ankunft unten */
+    private fun renderBig(info: NavInfo.Info?) {
+        bar.visibility = View.GONE
+        if (info == null) {
+            bigCard.visibility = View.GONE
+            bottomCard.visibility = View.GONE
+            startChip.visibility = View.VISIBLE
+            applyInsets()
+            applyPadding()
+            return
+        }
+        val first = if (info.title.isNotEmpty()) info.title else info.text
+        val second = if (info.title.isNotEmpty()) info.text else ""
+        bigTitle.text = first
+        bigText.text = second
+        bigText.visibility = if (second.isEmpty()) View.GONE else View.VISIBLE
+        if (info.icon != null) {
+            bigIcon.setImageBitmap(info.icon)
+            if (isMono(info.icon)) bigIcon.setColorFilter(Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN)
+            else bigIcon.clearColorFilter()
+            bigIcon.visibility = View.VISIBLE
+        } else {
+            bigIcon.visibility = View.GONE
+        }
+        val arrival = Regex("\\d{1,2}:\\d{2}").find(info.sub)?.value
+        if (info.dur.isEmpty() && info.dist.isEmpty()) {
+            etaDur.text = info.sub
+            etaDist.text = ""
+            etaSub.text = ""
+        } else {
+            etaDur.text = info.dur
+            etaDist.text = info.dist
+            etaSub.text = if (arrival != null) tr("Ankunft") + " " + arrival else ""
+        }
+        etaSub.visibility = if (etaSub.text.isEmpty()) View.GONE else View.VISIBLE
+        stopIntent = info.stop
+        bigStop.visibility = if (info.stop != null) View.VISIBLE else View.GONE
+        startChip.visibility = View.GONE
+        bigCard.visibility = View.VISIBLE
+        bottomCard.visibility = View.VISIBLE
+        applyInsets()
+        // Höhe der unteren Karte erst nach dem Layout bekannt: dann Pfeil und Hinweise darüber setzen
+        bottomCard.post {
+            applyInsets()
+            applyPadding()
+        }
     }
 
     /** Ist das Bild einfarbig (nur Grautöne mit Transparenz)? Dann ist es ein Symbol, das man einfärben darf. */
@@ -449,23 +581,61 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
     private fun applyPadding() {
         val m = map ?: return
         if (lastH <= 0) return
-        val barH = if (bar.visibility == View.VISIBLE) bar.height else 0
+        val padR = (lastW * rightFrac).toInt()
+        val barH = if (bigMode) {
+            if (bottomCard.visibility == View.VISIBLE) bottomCard.height + ctx.dp(12) else 0
+        } else if (bar.visibility == View.VISIBLE) bar.height else 0
         val tilt = prefs.mapTilt
         val top = if (tilt > 0) (lastH * 0.34f).toInt() else 0
-        m.setPadding(0, top, 0, barH)
-        placePuck(top, barH)
+        m.setPadding(0, top, padR, barH)
+        placePuck(top, barH, padR)
+    }
+
+    /** Anordnung "Karte als Hintergrund": Kacheln liegen rechts darüber, Karte und Pfeil rücken nach links */
+    fun setBackdrop(rightFraction: Float) {
+        rightFrac = rightFraction
+        bigMode = rightFraction > 0f
+        applyInsets()
+        applyPadding()
+    }
+
+    /** Schilder, Hinweise und die große Anzeige enden links von der Kachel-Spalte */
+    private fun applyInsets() {
+        if (!bigMode) return
+        val padR = (lastW * rightFrac).toInt()
+        val side = ctx.dp(12) + padR
+        (bigCard.layoutParams as? FrameLayout.LayoutParams)?.let { it.rightMargin = side; bigCard.layoutParams = it }
+        (bottomCard.layoutParams as? FrameLayout.LayoutParams)?.let { it.rightMargin = side; bottomCard.layoutParams = it }
+        val signTop = if (bigCard.visibility == View.VISIBLE) ctx.dp(150) else ctx.dp(40)
+        (limitSign.layoutParams as? FrameLayout.LayoutParams)?.let {
+            it.rightMargin = side
+            it.topMargin = signTop
+            limitSign.layoutParams = it
+        }
+        (hazardSign.layoutParams as? FrameLayout.LayoutParams)?.let {
+            it.rightMargin = side
+            it.topMargin = signTop + ctx.dp(64)
+            hazardSign.layoutParams = it
+        }
+        (alertBadge.layoutParams as? FrameLayout.LayoutParams)?.let {
+            it.rightMargin = side
+            it.bottomMargin = ctx.dp(8) + (if (bottomCard.visibility == View.VISIBLE) maxOf(bottomCard.height, ctx.dp(80)) + ctx.dp(12) else 0)
+            alertBadge.layoutParams = it
+        }
+        map?.uiSettings?.setAttributionMargins(0, ctx.dp(6), side, 0)
     }
 
     /** Der Punkt sitzt in der Mitte des freien Kartenbereichs (dort liegt der Kamerapunkt). */
-    private fun placePuck(top: Int, barH: Int) {
+    private fun placePuck(top: Int, barH: Int, padR: Int) {
         val size = ctx.dp(44)
-        puck.translationX = lastW / 2f - size / 2f
+        puck.translationX = (lastW - padR) / 2f - size / 2f
         puck.translationY = top + (lastH - top - barH) / 2f - size / 2f
     }
 
     override fun onResized(w: Int, h: Int) {
         lastW = w
         lastH = h
+        applyInsets()
         applyPadding()
     }
 

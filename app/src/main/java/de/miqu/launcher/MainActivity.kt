@@ -263,14 +263,20 @@ class MainActivity : Activity() {
                 content.addView(col, lp(0, MATCH, 1f))
             }
             9 -> {
-                // Schmale Spalte links, große Kachel, rechts zwei Kacheln und darunter das schmale Dock
-                content.addView(makeHolder(4), lp(0, MATCH, Layouts.COL9, r = m))
-                content.addView(makeHolder(0), lp(0, MATCH, Layouts.BIG9, r = m))
+                // Karte als Hintergrund, rechts darüber drei feste Kacheln: oben Status und Uhr/Wetter, darunter Media
+                val stack = FrameLayout(this)
+                stack.addView(makeHolder(0), FrameLayout.LayoutParams(MATCH, MATCH))
+                val over = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                over.addView(View(this), lp(0, MATCH, Layouts.MAP_FREE9))
                 val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                col.addView(makeHolder(1), lp(MATCH, 0, Layouts.R9_TOP, b = m))
-                col.addView(makeHolder(3), lp(MATCH, 0, Layouts.R9_MID, b = m))
-                if (!prefs.dockVertical) col.addView(buildDock(), lp(MATCH, dp(prefs.dockIcon) + dp(20), 0f))
-                content.addView(col, lp(0, MATCH, Layouts.RIGHT9))
+                val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                top.addView(makeHolder(1), lp(0, MATCH, 1f, r = m / 2))
+                top.addView(makeHolder(2), lp(0, MATCH, 1f, l = m / 2))
+                col.addView(top, lp(MATCH, 0, Layouts.COL9_TOP, t = m, b = m))
+                col.addView(makeHolder(3), lp(MATCH, 0, Layouts.COL9_LOW, b = m))
+                over.addView(col, lp(0, MATCH, Layouts.COL9_W, r = m))
+                stack.addView(over, FrameLayout.LayoutParams(MATCH, MATCH))
+                content.addView(stack, lp(0, MATCH, 1f))
             }
             5 -> {
                 // Zwei große Kacheln nebeneinander
@@ -320,9 +326,6 @@ class MainActivity : Activity() {
                 outer.addView(content, lp(0, MATCH, 1f, m, m, m, m))
             }
             root.addView(outer, lp(MATCH, 0, 1f))
-        } else if (prefs.layoutMode == 9) {
-            // Das Dock sitzt im rechten Teil der Anordnung
-            root.addView(content, lp(MATCH, 0, 1f, m, m, m, m))
         } else {
             root.addView(content, lp(MATCH, 0, 1f, m, m, m, 0))
             root.addView(buildDock(), lp(MATCH, dp(prefs.dockIcon) + dp(20), 0f, m, m, m, m))
@@ -388,6 +391,14 @@ class MainActivity : Activity() {
             row.setOnClickListener {
                 dialog?.dismiss()
                 prefs.layoutMode = i
+                if (i == 9) {
+                    // Feste Belegung wie im Entwurf: Karte, oben Status und Uhr/Wetter, unten Media; Dock links
+                    prefs.setSlot(0, TileType.MAP)
+                    prefs.setSlot(1, TileType.STATUS)
+                    prefs.setSlot(2, TileType.CLOCKWEATHER)
+                    prefs.setSlot(3, TileType.MEDIA)
+                    prefs.dockSide = "left"
+                }
                 applyLayout()
             }
             val lp = LinearLayout.LayoutParams(MATCH, dp(96))
@@ -502,11 +513,7 @@ class MainActivity : Activity() {
         styledDialog(this, "Dock-Transparenz", box, 560)
     }
 
-    /** In Anordnung 9 übernimmt die Status-Kachel diese Tasten, wenn sie als Element gewählt sind. */
-    private fun statusProvides(id: String): Boolean =
-        prefs.layoutMode == 9 &&
-            Layouts.slots(9).any { prefs.slot(it) == TileType.STATUS } &&
-            prefs.statusItems().contains(id)
+        private fun statusProvides(id: String): Boolean = false
 
     private fun buildDock(): View {
         if (prefs.dockVertical) return buildVerticalDock()
@@ -1027,7 +1034,12 @@ class MainActivity : Activity() {
             tiles[i] = null
             return
         }
+        // Anordnung 9: die beiden oberen Kacheln sind besonders durchsichtig
+        TileFade.extra = if (prefs.layoutMode == 9 && (i == 1 || i == 2)) 55 else 0
         val tile = createTile(prefs.slot(i), i)
+        TileFade.extra = 0
+        // Anordnung 9: die Karte liegt hinten, der Pfeil sitzt links von der Kachel-Spalte
+        if (prefs.layoutMode == 9 && i == 0) (tile as? MapTile)?.setBackdrop(Layouts.COL9_W + 0.02f)
         tiles[i] = tile
         holder.removeAllViews()
         holder.addView(tile.view, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -1044,11 +1056,6 @@ class MainActivity : Activity() {
 
     private fun applyTile(i: Int, type: TileType) {
         prefs.setSlot(i, type)
-        if (prefs.layoutMode == 9) {
-            // Das Dock richtet sich danach, ob eine Status-Kachel da ist: alles neu aufbauen
-            applyLayout()
-            return
-        }
         bindSlot(i)
         settings?.refresh()
     }
@@ -1406,7 +1413,7 @@ class MainActivity : Activity() {
         box.setPadding(dp(20), dp(8), dp(20), 0)
         box.addView(
             android.widget.TextView(this).apply {
-                text = tr("Die Handy-App „MiQu Nachrichten“ zeigt einen Code. Die HU muss im Hotspot des Handys hängen.")
+                text = tr("Die Handy-App „MiQu Nachrichten“ zeigt einen Code. Die HU muss mit dem Handy per Bluetooth gekoppelt sein oder im Hotspot des Handys hängen.")
             }
         )
         box.addView(input)
@@ -1947,6 +1954,8 @@ class MainActivity : Activity() {
         val need = arrayOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION
+        ).plus(
+            if (android.os.Build.VERSION.SDK_INT >= 31) listOf(Manifest.permission.BLUETOOTH_CONNECT) else emptyList()
         ).filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (need.isNotEmpty()) requestPermissions(need.toTypedArray(), 1)
     }

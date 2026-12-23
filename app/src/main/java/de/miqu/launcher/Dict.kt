@@ -885,7 +885,7 @@ object Dict {
         e("Auf dem Handy muss die App „MiQu Nachrichten“ eingerichtet sein.", "The app 'MiQu Nachrichten' must be set up on the phone.", "La app 'MiQu Nachrichten' debe estar configurada en el móvil.")
         e("Aus", "Off", "Desactivado")
         e("Code aus der Handy-App", "Code from the phone app", "Código de la app del móvil")
-        e("Die Handy-App „MiQu Nachrichten“ zeigt einen Code. Die HU muss im Hotspot des Handys hängen.", "The phone app 'MiQu Nachrichten' shows a code. The head unit must be connected to the phone's hotspot.", "La app 'MiQu Nachrichten' muestra un código. La unidad debe estar conectada al hotspot del móvil.")
+        e("Die Handy-App „MiQu Nachrichten“ zeigt einen Code. Die HU muss mit dem Handy per Bluetooth gekoppelt sein oder im Hotspot des Handys hängen.", "The phone app 'MiQu Nachrichten' shows a code. The head unit must be paired with the phone via Bluetooth or connected to its hotspot.", "La app 'MiQu Nachrichten' muestra un código. La unidad debe estar emparejada con el móvil por Bluetooth o conectada a su hotspot.")
         e("Speichern", "Save", "Guardar")
         e("Verbunden", "Connected", "Conectado")
         e("Nicht verbunden", "Not connected", "No conectado")
@@ -998,5 +998,7 @@ object Dict {
         e("Genaues Warten ist aktiv.", "Exact waiting is active.", "La espera exacta está activa.")
         e("Genaues Warten erlauben", "Allow exact waiting", "Permitir espera exacta")
         e("Ohne Erlaubnis wartet der Launcher pro App feste 6 Sekunden. Mit „Nutzungszugriff“ erkennt er, wann die App wirklich vorn ist", "Without permission the launcher waits a fixed 6 seconds per app. With \"Usage access\" it detects when the app is really in front", "Sin permiso el launcher espera 6 segundos fijos por app. Con «Acceso de uso» detecta cuándo la app está realmente delante")
+        e("Karte als Hintergrund, Dock links, drei Kacheln rechts", "Map as background, dock on the left, three tiles on the right", "Mapa de fondo, dock a la izquierda, tres mosaicos a la derecha")
+        e("Ankunft", "Arrival", "Llegada")
     }
 }

@@ -48,7 +48,7 @@ class Prefs(ctx: Context) {
 
     /** 0 = Kachel links, 1 = rechts, 2 = Mitte, 3 und 4 = zwei niedrige oben, 5 = zwei große, 6 = zwei große mit drei gleich großen darunter */
     var layoutMode: Int
-        get() = sp.getInt("layout_mode", 0).let { if (it > 8) 0 else it }
+        get() = sp.getInt("layout_mode", 0).let { if (it > 9) 0 else it }
         set(v) {
             sp.edit().putInt("layout_mode", v).apply()
         }

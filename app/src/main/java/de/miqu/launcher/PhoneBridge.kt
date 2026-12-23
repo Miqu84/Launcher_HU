@@ -5,9 +5,13 @@ import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
 import java.net.Inet4Address
 import org.json.JSONObject
+import java.io.Closeable
+import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import javax.crypto.spec.SecretKeySpec
 import kotlin.concurrent.thread
 
@@ -18,6 +22,11 @@ import kotlin.concurrent.thread
  */
 object PhoneBridge {
     const val PORT = 38417
+    /** Kennung des Bluetooth-Dienstes der Handy-App, muss dort gleich sein */
+    val BT_UUID: UUID = UUID.fromString("5d1a7c3e-9b24-4f68-a0c1-4d6e8f2b7a13")
+
+    /** Eine offene Verbindung zum Handy, über Bluetooth oder WLAN */
+    private class Link(val closer: Closeable, val inp: InputStream, val outs: OutputStream, val desc: String)
 
     class Remote(
         val id: String, val pkg: String, val app: String, val who: String,
@@ -33,7 +42,7 @@ object PhoneBridge {
     @Volatile var connected = false
         private set
     @Volatile private var started = false
-    @Volatile private var socket: Socket? = null
+    @Volatile private var socket: Closeable? = null
     @Volatile private var out: OutputStream? = null
     @Volatile private var key: SecretKeySpec? = null
     @Volatile private var appCtx: Context? = null
@@ -91,6 +100,55 @@ object PhoneBridge {
         }
     }
 
+    /** Versucht, das gekoppelte Handy per Bluetooth zu erreichen (ohne Hotspot). Null, wenn das nicht klappt. */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun btConnect(ctx: Context): Link? {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 31 &&
+                ctx.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                btNote = "Bluetooth-Recht fehlt"
+                return null
+            }
+            val ad = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)?.adapter
+            if (ad == null) { btNote = "kein Bluetooth"; return null }
+            if (!ad.isEnabled) { btNote = "Bluetooth aus"; return null }
+            val bonded = ad.bondedDevices.orEmpty().toList()
+            // Zuerst Geräte der Klasse Handy, gibt es keine, alle gekoppelten
+            val phones = bonded.filter {
+                it.bluetoothClass?.majorDeviceClass == android.bluetooth.BluetoothClass.Device.Major.PHONE
+            }
+            val cands = if (phones.isNotEmpty()) phones else bonded
+            if (cands.isEmpty()) { btNote = "kein Gerät gekoppelt"; return null }
+            try { ad.cancelDiscovery() } catch (e: Exception) { }
+            for (d in cands) {
+                val sock = try { d.createRfcommSocketToServiceRecord(BT_UUID) } catch (e: Exception) { continue }
+                val done = java.util.concurrent.atomic.AtomicBoolean(false)
+                // Ein Verbindungsversuch kann lange hängen: nach 8 Sekunden abbrechen, damit der Hotspot-Weg nicht wartet
+                thread(isDaemon = true) {
+                    try { Thread.sleep(8000) } catch (e: InterruptedException) { }
+                    if (!done.get()) try { sock.close() } catch (e: Exception) { }
+                }
+                try {
+                    sock.connect()
+                    done.set(true)
+                    btNote = ""
+                    return Link(sock, sock.inputStream, sock.outputStream, "Bluetooth (" + (d.name ?: "Handy") + ")")
+                } catch (e: Exception) {
+                    done.set(true)
+                    try { sock.close() } catch (e2: Exception) { }
+                    btNote = "Handy per Bluetooth nicht erreichbar"
+                }
+            }
+        } catch (e: Exception) {
+            btNote = "Bluetooth-Fehler " + e.javaClass.simpleName
+        }
+        return null
+    }
+
+    @Volatile private var btNote = ""
+
     /** Mögliche Adressen des Handys im WLAN: Gateway (Hotspot), Standardrouten, sonst x.y.z.1 des eigenen Netzes */
     @Suppress("DEPRECATION")
     private fun hosts(ctx: Context): List<String> {
@@ -126,33 +184,37 @@ object PhoneBridge {
     }
 
     private fun connectOnce(ctx: Context, code: String): Boolean {
-        val list = hosts(ctx)
-        if (list.isEmpty()) {
-            setStatus(ctx, "Kein WLAN gefunden, ist die HU im Hotspot des Handys?")
-            return false
-        }
         val k = Crypt.key(code)
-        var found: Socket? = null
-        var usedHost = ""
-        for (h in list) {
-            val t = Socket()
-            try {
-                t.connect(InetSocketAddress(h, PORT), 2500)
-                found = t
-                usedHost = h
-                break
-            } catch (e: Exception) {
-                try { t.close() } catch (e2: Exception) { }
+        var link: Link? = btConnect(ctx)
+        if (link == null) {
+            val list = hosts(ctx)
+            val bt = if (btNote.isEmpty()) "" else " ($btNote)"
+            if (list.isEmpty()) {
+                setStatus(ctx, "Kein WLAN gefunden, ist die HU im Hotspot des Handys?$bt")
+                return false
+            }
+            for (h in list) {
+                val t = Socket()
+                try {
+                    t.connect(InetSocketAddress(h, PORT), 2500)
+                    t.soTimeout = 45000
+                    t.tcpNoDelay = true
+                    link = Link(t, t.getInputStream(), t.getOutputStream(), h)
+                    break
+                } catch (e: Exception) {
+                    try { t.close() } catch (e2: Exception) { }
+                }
+            }
+            if (link == null) {
+                setStatus(ctx, "Handy nicht erreichbar (versucht: " + list.joinToString(", ") + ")$bt")
+                return false
             }
         }
-        val s: Socket = found ?: run {
-            setStatus(ctx, "Handy nicht erreichbar (versucht: " + list.joinToString(", ") + ")")
-            return false
-        }
-        s.soTimeout = 45000
-        s.tcpNoDelay = true
+        val s: Closeable = link.closer
+        val usedHost = link.desc
+        val lastRx = AtomicLong(System.currentTimeMillis())
         socket = s
-        out = s.getOutputStream()
+        out = link.outs
         key = k
         var gotAny = false
         var reason = "Handy hat die Verbindung beendet"
@@ -161,14 +223,20 @@ object PhoneBridge {
             send(JSONObject().put("t", "hello"))
             // Alle 15 Sekunden ein Lebenszeichen, damit beide Seiten eine tote Verbindung merken
             thread(isDaemon = true) {
-                while (socket === s && !s.isClosed) {
+                while (socket === s) {
                     try { Thread.sleep(15000) } catch (e: InterruptedException) { }
+                    // Bluetooth kennt keine Zeitüberschreitung: kommt lange nichts mehr, Verbindung beenden
+                    if (System.currentTimeMillis() - lastRx.get() > 50000) {
+                        try { s.close() } catch (e: Exception) { }
+                        break
+                    }
                     send(JSONObject().put("t", "ping"))
                 }
             }
-            val reader = s.getInputStream().bufferedReader(Charsets.UTF_8)
+            val reader = link.inp.bufferedReader(Charsets.UTF_8)
             while (true) {
                 val line = reader.readLine() ?: break
+                lastRx.set(System.currentTimeMillis())
                 val plain = Crypt.dec(k, line)
                 if (plain == null) {
                     reason = "Zeile nicht entschlüsselbar"
