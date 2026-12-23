@@ -109,7 +109,9 @@ class MainActivity : Activity() {
         } else {
             registerReceiver(wakeReceiver, wakeFilter)
         }
-        lastSleepMs = sleepMs()
+        // Wurde der Launcher im Schlaf beendet, gilt der gemerkte Stand von vor dem Schlaf (nur innerhalb desselben Starts)
+        val bootNow = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
+        lastSleepMs = if (prefs.sleepMark >= 0 && bootNow == prefs.sleepMarkBoot) prefs.sleepMark else sleepMs()
     }
 
     private val pkgReceiver = object : android.content.BroadcastReceiver() {
@@ -140,7 +142,14 @@ class MainActivity : Activity() {
         handler.postDelayed(themeTicker, 60000L)
     }
 
+    /** Schlaf-Stand merken, falls die App im Schlaf beendet wird */
+    private fun saveSleepMark() {
+        prefs.sleepMarkBoot = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
+        prefs.sleepMark = sleepMs()
+    }
+
     override fun onPause() {
+        saveSleepMark()
         NavInfo.homeVisible = false
         MediaListener.instance?.restoreNow()
         super.onPause()
@@ -1298,11 +1307,23 @@ class MainActivity : Activity() {
             if (!prefs.autostartReturn) return
             // Zum Schluss wieder den Launcher zeigen, die Apps laufen im Hintergrund weiter
             handler.postDelayed({
+                Logger.log(this, "Autostart: zurück zum Launcher")
                 try {
                     startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
                 } catch (e: Exception) {
-                    // ignorieren
+                    Logger.log(this, "Autostart: Rückkehr nicht möglich (" + e.javaClass.simpleName + ")")
                 }
+                // Kam der Launcher nicht nach vorn, noch einmal über den Home-Weg versuchen
+                handler.postDelayed({
+                    if (!NavInfo.homeVisible) {
+                        Logger.log(this, "Autostart: Launcher nicht vorn, zweiter Versuch")
+                        try {
+                            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        } catch (e: Exception) {
+                            Logger.log(this, "Autostart: zweiter Versuch fehlgeschlagen (" + e.javaClass.simpleName + ")")
+                        }
+                    }
+                }, 2500L)
             }, 3000L)
         }
         fun next() {
@@ -1396,6 +1417,7 @@ class MainActivity : Activity() {
     private fun onWake(why: String) {
         val now = android.os.SystemClock.elapsedRealtime()
         lastSleepMs = sleepMs()
+        saveSleepMark()
         screenOffAt = 0L
         if (!prefs.autostartWake || prefs.autostart.isEmpty() || !prefs.setupDone) return
         if (now - lastAutostart < 15000L) return

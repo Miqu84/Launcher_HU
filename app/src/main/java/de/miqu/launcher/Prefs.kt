@@ -182,6 +182,14 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("autostart_return", true)
         set(v) { sp.edit().putBoolean("autostart_return", v).apply() }
 
+    /** Merkt den Tiefschlaf-Stand (Schlafzeit in ms) und den Startzähler, damit ein im Schlaf beendeter Launcher den Schlaf nicht vergisst */
+    var sleepMark: Long
+        get() = sp.getLong("sleep_mark", -1L)
+        set(v) { sp.edit().putLong("sleep_mark", v).apply() }
+    var sleepMarkBoot: Int
+        get() = sp.getInt("sleep_mark_boot", -1)
+        set(v) { sp.edit().putInt("sleep_mark_boot", v).apply() }
+
     /** Startzähler des Geräts beim letzten Autostart, damit er je Neustart nur einmal läuft */
     var autostartBoot: Int
         get() = sp.getInt("autostart_boot", -1)
