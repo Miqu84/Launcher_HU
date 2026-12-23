@@ -39,6 +39,8 @@ class MainActivity : Activity() {
     companion object {
         private const val REQ_SPEECH = 4711
         private const val REQ_REPLY = 4712
+        @Volatile
+        var instance: MainActivity? = null
     }
 
     lateinit var prefs: Prefs
@@ -62,6 +64,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        instance = this
         prefs = Prefs(this)
         prefs.migrateStatusSpeed()
         I18n.lang = I18n.resolve(prefs.language)
@@ -116,6 +119,32 @@ class MainActivity : Activity() {
         if (savedInstanceState == null && prefs.setupDone && mapModeReady() && prefs.autostart.isEmpty()) {
             handler.postDelayed({ openMaps() }, 1200L)
         }
+        if (savedInstanceState == null && prefs.setupDone && splitReady() && prefs.autostart.isEmpty()) {
+            handler.postDelayed({ startSplit() }, 1500L)
+        }
+    }
+
+    /** Modus "Geteilter Bildschirm" gewählt und die Bedienungshilfe ist an */
+    fun splitReady(): Boolean = prefs.homeMode == 3 && SplitService.instance != null
+
+    /** Maps öffnen, den Split-Modus des Systems einschalten und den Launcher in die andere Hälfte setzen */
+    fun startSplit() {
+        if (SplitActivity.alive || !splitReady()) return
+        openMaps()
+        handler.postDelayed({
+            val ok = SplitService.instance?.toggleSplit() ?: false
+            Logger.log(this, "Split: Umschalten " + (if (ok) "angefordert" else "nicht möglich"))
+        }, 2000L)
+        handler.postDelayed({
+            try {
+                startActivity(
+                    Intent(this, SplitActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                )
+            } catch (e: Exception) {
+                Logger.log(this, "Split: Launcher-Hälfte nicht gestartet (" + e.javaClass.simpleName + ")")
+            }
+        }, 3500L)
     }
 
     /** Maps-Modus gewählt und alle nötigen Freigaben da */
@@ -155,6 +184,12 @@ class MainActivity : Activity() {
 
     /** Nach dem Wechsel des Modus in den Einstellungen: fehlende Freigaben anfordern */
     fun onHomeModeChanged() {
+        if (prefs.homeMode == 3 && SplitService.instance == null) {
+            try {
+                Toast.makeText(this, tr("Bitte die Bedienungshilfe „MiQu Car Launcher“ einschalten"), Toast.LENGTH_LONG).show()
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            } catch (e: Exception) { }
+        }
         if (prefs.homeMode == 2) {
             try {
                 if (!Settings.canDrawOverlays(this)) {
@@ -176,6 +211,9 @@ class MainActivity : Activity() {
         if (intent != null && intent.hasCategory(Intent.CATEGORY_HOME) && pendingAction == null && mapModeReady()) {
             handler.postDelayed({ openMaps() }, 150L)
         }
+        if (intent != null && intent.hasCategory(Intent.CATEGORY_HOME) && pendingAction == null && splitReady()) {
+            handler.postDelayed({ startSplit() }, 150L)
+        }
     }
 
     private val pkgReceiver = object : android.content.BroadcastReceiver() {
@@ -185,6 +223,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (instance === this) instance = null
         mapMode?.stop()
         mapMode = null
         try {
@@ -1322,6 +1361,7 @@ class MainActivity : Activity() {
             handler.postDelayed({
                 try {
                     if (mapModeReady()) openMaps()
+                    else if (splitReady()) startSplit()
                     else startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
                 } catch (e: Exception) {
                     // ignorieren

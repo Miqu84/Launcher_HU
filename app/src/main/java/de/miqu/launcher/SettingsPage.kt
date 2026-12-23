@@ -275,13 +275,20 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
     private fun pageHome() {
         val mode = a.prefs.layoutMode.coerceIn(0, Layouts.COUNT - 1)
         section("Anzeige-Modus")
-        val homeModes = listOf("1" to "Kacheln frei wählbar", "2" to "Google Maps Modus")
+        val homeModes = listOf("1" to "Kacheln frei wählbar", "2" to "Google Maps Modus", "3" to "Maps geteilter Bildschirm (Test)")
         row("Modus", homeModes.first { it.first == a.prefs.homeMode.toString() }.second) {
             choose("Modus", homeModes, a.prefs.homeMode.toString()) {
                 a.prefs.homeMode = it.toInt()
                 a.onHomeModeChanged()
                 refresh()
             }
+        }
+        if (a.prefs.homeMode == 3) {
+            note("Maps läuft links, der Launcher mit Dock und Kacheln rechts daneben, nichts liegt mehr über der Karte. Dafür muss die Bedienungshilfe „MiQu Car Launcher“ eingeschaltet sein. Sie schaltet nur den Split-Modus des Systems ein und liest nichts mit. Die Trennlinie kannst du mit dem Finger verschieben.")
+            row("Bedienungshilfe", if (SplitService.instance != null) "Eingeschaltet" else "Bitte einschalten") {
+                try { a.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e: Exception) { }
+            }
+            row("Split jetzt starten", "Zum Testen, ohne die HU neu zu starten") { a.startSplit() }
         }
         if (a.prefs.homeMode == 2) {
             note("Google Maps läuft im Hintergrund, Dock und Kacheln liegen darüber. Dafür braucht der Launcher die Freigaben „Über anderen Apps einblenden“ und „Nutzungszugriff“.")

@@ -1012,5 +1012,11 @@ object Dict {
         e("Breite der Kachel-Spalte", "Width of the tile column", "Ancho de la columna de mosaicos")
         e("Freier Streifen oben", "Free strip at the top", "Franja libre arriba")
         e("Links", "Left", "Izquierda")
+        e("Maps geteilter Bildschirm (Test)", "Maps split screen (test)", "Maps en pantalla dividida (prueba)")
+        e("Maps läuft links, der Launcher mit Dock und Kacheln rechts daneben, nichts liegt mehr über der Karte. Dafür muss die Bedienungshilfe „MiQu Car Launcher“ eingeschaltet sein. Sie schaltet nur den Split-Modus des Systems ein und liest nichts mit. Die Trennlinie kannst du mit dem Finger verschieben.", "Maps runs on the left, the launcher with dock and tiles next to it on the right, nothing covers the map any more. This needs the accessibility service \"MiQu Car Launcher\" to be on. It only switches on the system split-screen mode and reads nothing. You can move the divider with your finger.", "Maps va a la izquierda y el launcher con dock y mosaicos a su derecha; nada cubre el mapa. Para ello debe estar activado el servicio de accesibilidad «MiQu Car Launcher». Solo activa la pantalla dividida del sistema y no lee nada. Puedes mover la línea divisoria con el dedo.")
+        e("Eingeschaltet", "Switched on", "Activado")
+        e("Bitte einschalten", "Please switch on", "Por favor, activar")
+        e("Split jetzt starten", "Start split now", "Iniciar división ahora")
+        e("Bitte die Bedienungshilfe „MiQu Car Launcher“ einschalten", "Please switch on the accessibility service \"MiQu Car Launcher\"", "Activa el servicio de accesibilidad «MiQu Car Launcher»")
     }
 }

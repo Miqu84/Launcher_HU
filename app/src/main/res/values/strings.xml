@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">MiQu Car Launcher</string>
     <string name="a11y_description">Schiebt das Navi-Fenster auf die Navi-Kachel und passt seine Größe an. Es werden keine Inhalte gelesen oder gespeichert.</string>
+    <string name="split_description">Teilt im Maps-Modus den Bildschirm: Maps links, der Launcher mit Dock und Kacheln rechts. Es werden keine Inhalte gelesen oder gespeichert.</string>
 </resources>
