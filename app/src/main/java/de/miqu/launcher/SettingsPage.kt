@@ -692,9 +692,28 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
                 override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
                 override fun onStopTrackingTouch(s: android.widget.SeekBar?) { refresh() }
             })
-            // Höher, damit der Regler auch im Fahrzeug gut zu treffen ist
-            bar.setPadding(a.dp(12), a.dp(14), a.dp(12), a.dp(14))
-            bottom.addView(bar, LinearLayout.LayoutParams(0, a.dp(60), 1f))
+            // Dicker Balken und großer Griff, damit der Regler im Fahrzeug gut zu treffen ist
+            fun bar(color: Int): android.graphics.drawable.GradientDrawable {
+                val g = android.graphics.drawable.GradientDrawable()
+                g.setColor(color)
+                g.cornerRadius = a.dp(7).toFloat()
+                g.setSize(a.dp(40), a.dp(14))
+                return g
+            }
+            val clip = android.graphics.drawable.ClipDrawable(bar(Colors.TEAL), Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL)
+            val track = android.graphics.drawable.LayerDrawable(arrayOf<android.graphics.drawable.Drawable>(bar(0x44FFFFFF), clip))
+            track.setId(0, android.R.id.background)
+            track.setId(1, android.R.id.progress)
+            bar.progressDrawable = track
+            val knob = android.graphics.drawable.GradientDrawable()
+            knob.shape = android.graphics.drawable.GradientDrawable.OVAL
+            knob.setColor(Colors.TEAL)
+            knob.setStroke(a.dp(3), 0xFFFFFFFF.toInt())
+            knob.setSize(a.dp(34), a.dp(34))
+            bar.thumb = knob
+            bar.splitTrack = false
+            bar.setPadding(a.dp(18), a.dp(8), a.dp(18), a.dp(8))
+            bottom.addView(bar, LinearLayout.LayoutParams(0, a.dp(48), 1f))
             bottom.addView(value)
             box.addView(bottom, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(8) })
             addCard(box)
