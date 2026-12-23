@@ -40,6 +40,21 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("hide_nav_notif", false)
         set(v) { sp.edit().putBoolean("hide_nav_notif", v).apply() }
 
+    /** Gespeicherte Ziele für den Pfeil im Dock: Name und Adresse */
+    class Destination(val name: String, val address: String)
+
+    fun destinations(): List<Destination> = try {
+        val a = org.json.JSONArray(sp.getString("destinations", "[]"))
+        (0 until a.length()).map { Destination(a.getJSONObject(it).optString("n"), a.getJSONObject(it).optString("a")) }
+            .filter { it.address.isNotBlank() }
+    } catch (e: Exception) { emptyList() }
+
+    fun setDestinations(list: List<Destination>) {
+        val a = org.json.JSONArray()
+        for (x in list) a.put(org.json.JSONObject().put("n", x.name).put("a", x.address))
+        sp.edit().putString("destinations", a.toString()).apply()
+    }
+
     var navPackage: String?
         get() = sp.getString("nav_pkg", null)
         set(v) {

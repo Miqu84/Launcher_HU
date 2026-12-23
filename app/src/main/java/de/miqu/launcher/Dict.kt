@@ -1001,6 +1001,12 @@ object Dict {
         e("Karte als Hintergrund, Dock links, drei Kacheln rechts", "Map as background, dock on the left, three tiles on the right", "Mapa de fondo, dock a la izquierda, tres mosaicos a la derecha")
         e("Ankunft", "Arrival", "Llegada")
         e("Obere Kachel", "Top tile", "Mosaico superior")
+        e("Ziele", "Destinations", "Destinos")
+        e("Ziel hinzufügen", "Add destination", "Añadir destino")
+        e("Ziel löschen", "Delete destination", "Eliminar destino")
+        e("Name (z. B. Zuhause)", "Name (e.g. Home)", "Nombre (p. ej. Casa)")
+        e("Adresse (z. B. Hauptstraße 1, Berlin)", "Address (e.g. Main Street 1, Berlin)", "Dirección (p. ej. Calle Mayor 1, Madrid)")
+        e("Navigation konnte nicht gestartet werden", "Navigation could not be started", "No se pudo iniciar la navegación")
         e("Symbole bearbeiten", "Edit icons", "Editar iconos")
         e("Transparenz der oberen Kacheln", "Transparency of the top tiles", "Transparencia de los mosaicos superiores")
     }

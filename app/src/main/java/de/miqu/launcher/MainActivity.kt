@@ -614,6 +614,14 @@ class MainActivity : Activity() {
             bar.addView(micBtn, g(if (leftN > 0) gap else 0))
             leftN++
         }
+        // Navigation: Tipp öffnet die Navi-App, langer Tipp die gespeicherten Ziele
+        val navBtnH = dockButton(R.drawable.ic_navigate, btn) { openNavFullscreen() }
+        navBtnH.setOnLongClickListener {
+            showDestinations()
+            true
+        }
+        bar.addView(navBtnH, g(if (leftN > 0) gap else 0))
+        leftN++
         if (!statusProvides("settings")) rightN++
 
         val scroll: android.view.ViewGroup = if (vert) {
@@ -726,7 +734,7 @@ class MainActivity : Activity() {
         }
         val navBtn = dockButton(R.drawable.ic_navigate, btn) { openNavFullscreen() }
         navBtn.setOnLongClickListener {
-            chooseNavApp()
+            showDestinations()
             true
         }
         add(navBtn)
@@ -1126,6 +1134,70 @@ class MainActivity : Activity() {
             return
         }
         launchApp(pkg)
+    }
+
+    /** Langer Tipp auf den Pfeil im Dock: gespeicherte Ziele, ein Tipp startet die Navigation sofort */
+    fun showDestinations() {
+        val list = prefs.destinations()
+        val items = ArrayList<MenuItemDef>()
+        for (x in list) items.add(MenuItemDef(if (x.name.isBlank()) x.address else x.name) { startNavigationTo(x) })
+        items.add(MenuItemDef("Ziel hinzufügen", true) { addDestination() })
+        if (list.isNotEmpty()) items.add(MenuItemDef("Ziel löschen") { deleteDestination() })
+        items.add(MenuItemDef("Navigations-App wählen") { chooseNavApp() })
+        showBigMenu(this, "Ziele", items)
+    }
+
+    private fun startNavigationTo(x: Prefs.Destination) {
+        val pkg = prefs.navPackage ?: NavApps.default(this)
+        val q = android.net.Uri.encode(x.address)
+        val uri = if (pkg == "com.waze") "waze://?q=$q&navigate=yes" else "google.navigation:q=$q&mode=d"
+        try {
+            val i = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (pkg != null) i.setPackage(pkg)
+            startActivity(i)
+            Logger.log(this, "Ziel gestartet: " + x.name)
+        } catch (e: Exception) {
+            Logger.log(this, "Ziel nicht gestartet (" + e.javaClass.simpleName + ")")
+            Toast.makeText(this, tr("Navigation konnte nicht gestartet werden"), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun addDestination() {
+        val name = android.widget.EditText(this).apply {
+            hint = tr("Name (z. B. Zuhause)")
+            setSingleLine()
+        }
+        val addr = android.widget.EditText(this).apply {
+            hint = tr("Adresse (z. B. Hauptstraße 1, Berlin)")
+            setSingleLine()
+        }
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(20), dp(8), dp(20), 0)
+        box.addView(name)
+        box.addView(addr)
+        android.app.AlertDialog.Builder(this)
+            .setTitle(tr("Ziel hinzufügen"))
+            .setView(box)
+            .setPositiveButton(tr("Speichern")) { _, _ ->
+                val a = addr.text.toString().trim()
+                if (a.isNotEmpty()) {
+                    val n = name.text.toString().trim().ifEmpty { a }
+                    prefs.setDestinations(prefs.destinations() + Prefs.Destination(n, a))
+                }
+            }
+            .setNegativeButton(tr("Abbrechen"), null)
+            .show()
+    }
+
+    private fun deleteDestination() {
+        val list = prefs.destinations()
+        val items = list.map { x ->
+            MenuItemDef(if (x.name.isBlank()) x.address else x.name) {
+                prefs.setDestinations(prefs.destinations().filterNot { it.name == x.name && it.address == x.address })
+            }
+        }
+        showBigMenu(this, "Ziel löschen", items)
     }
 
     fun chooseNavApp() {
