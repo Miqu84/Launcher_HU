@@ -998,5 +998,15 @@ object Dict {
         e("Genaues Warten ist aktiv.", "Exact waiting is active.", "La espera exacta está activa.")
         e("Genaues Warten erlauben", "Allow exact waiting", "Permitir espera exacta")
         e("Ohne Erlaubnis wartet der Launcher pro App feste 6 Sekunden. Mit „Nutzungszugriff“ erkennt er, wann die App wirklich vorn ist", "Without permission the launcher waits a fixed 6 seconds per app. With \"Usage access\" it detects when the app is really in front", "Sin permiso el launcher espera 6 segundos fijos por app. Con «Acceso de uso» detecta cuándo la app está realmente delante")
+        e("Anzeige-Modus", "Display mode", "Modo de pantalla")
+        e("Modus", "Mode", "Modo")
+        e("Kacheln frei wählbar", "Freely selectable tiles", "Mosaicos a elegir libremente")
+        e("Google Maps Modus", "Google Maps mode", "Modo Google Maps")
+        e("Google Maps läuft im Hintergrund, Dock und Kacheln liegen darüber. Dafür braucht der Launcher die Freigaben „Über anderen Apps einblenden“ und „Nutzungszugriff“.", "Google Maps runs in the background, the dock and tiles sit on top. The launcher needs the permissions \"Display over other apps\" and \"Usage access\".", "Google Maps se ejecuta en segundo plano, el dock y los mosaicos van encima. El launcher necesita los permisos «Mostrar sobre otras apps» y «Acceso de uso».")
+        e("Über anderen Apps einblenden", "Display over other apps", "Mostrar sobre otras apps")
+        e("Nutzungszugriff", "Usage access", "Acceso de uso")
+        e("Bitte erlauben", "Please allow", "Por favor, permitir")
+        e("Bitte „Über anderen Apps einblenden“ für den Launcher erlauben", "Please allow \"Display over other apps\" for the launcher", "Permite «Mostrar sobre otras apps» para el launcher")
+        e("Bitte den Nutzungszugriff für den Launcher erlauben", "Please allow usage access for the launcher", "Permite el acceso de uso para el launcher")
     }
 }

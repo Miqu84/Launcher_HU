@@ -274,6 +274,25 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
 
     private fun pageHome() {
         val mode = a.prefs.layoutMode.coerceIn(0, Layouts.COUNT - 1)
+        section("Anzeige-Modus")
+        val homeModes = listOf("1" to "Kacheln frei wählbar", "2" to "Google Maps Modus")
+        row("Modus", homeModes.first { it.first == a.prefs.homeMode.toString() }.second) {
+            choose("Modus", homeModes, a.prefs.homeMode.toString()) {
+                a.prefs.homeMode = it.toInt()
+                a.onHomeModeChanged()
+                refresh()
+            }
+        }
+        if (a.prefs.homeMode == 2) {
+            note("Google Maps läuft im Hintergrund, Dock und Kacheln liegen darüber. Dafür braucht der Launcher die Freigaben „Über anderen Apps einblenden“ und „Nutzungszugriff“.")
+            val overlayOk = android.provider.Settings.canDrawOverlays(a)
+            row("Über anderen Apps einblenden", if (overlayOk) "Erlaubt" else "Bitte erlauben") {
+                try { a.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + a.packageName))) } catch (e: Exception) { }
+            }
+            row("Nutzungszugriff", if (a.hasUsageAccess()) "Erlaubt" else "Bitte erlauben") {
+                try { a.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Exception) { }
+            }
+        }
         // Hinweis ganz oben: kleine Vorschau der Anordnung mit Finger auf einer Kachel
         val hint = cardBox()
         hint.isClickable = false

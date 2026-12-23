@@ -44,6 +44,8 @@ class MainActivity : Activity() {
     lateinit var prefs: Prefs
     var settings: SettingsPage? = null
     var wizard: SetupWizard? = null
+    var mapMode: MapMode? = null
+    private var pendingAction: String? = null
     private val handler = Handler(Looper.getMainLooper())
     private val holders = arrayOfNulls<FrameLayout>(Prefs.SLOT_COUNT)
     private val tiles = arrayOfNulls<Tile>(Prefs.SLOT_COUNT)
@@ -110,6 +112,70 @@ class MainActivity : Activity() {
             registerReceiver(wakeReceiver, wakeFilter)
         }
         lastSleepMs = sleepMs()
+        // Maps-Modus: nach dem Hochfahren Maps öffnen (mit Autostart-Liste übernimmt deren Ende das)
+        if (savedInstanceState == null && prefs.setupDone && mapModeReady() && prefs.autostart.isEmpty()) {
+            handler.postDelayed({ openMaps() }, 1200L)
+        }
+    }
+
+    /** Maps-Modus gewählt und alle nötigen Freigaben da */
+    fun mapModeReady(): Boolean =
+        prefs.homeMode == 2 && Settings.canDrawOverlays(this) && hasUsageAccess()
+
+    /** Navi-App (Standard Google Maps) nach vorn holen */
+    fun openMaps() {
+        val pkg = prefs.navPackage ?: NavApps.default(this)
+        if (pkg == null) {
+            chooseNavApp()
+            return
+        }
+        try {
+            packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        } catch (e: Exception) {
+            Logger.log(this, "Maps-Modus: Navi-App nicht gestartet (" + e.javaClass.simpleName + ")")
+        }
+    }
+
+    /** Dock-Taste der Überlagerung, die ein Fenster des Launchers braucht (Apps, Einstellungen) */
+    fun runFromMap(action: String) {
+        pendingAction = action
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+    }
+
+    /** Überlagerung ein- oder ausschalten, je nach Modus und Freigaben */
+    fun updateMapMode() {
+        if (mapModeReady()) {
+            val m = mapMode ?: MapMode(this).also { mapMode = it }
+            m.start()
+        } else {
+            mapMode?.stop()
+            mapMode = null
+        }
+    }
+
+    /** Nach dem Wechsel des Modus in den Einstellungen: fehlende Freigaben anfordern */
+    fun onHomeModeChanged() {
+        if (prefs.homeMode == 2) {
+            try {
+                if (!Settings.canDrawOverlays(this)) {
+                    Toast.makeText(this, tr("Bitte „Über anderen Apps einblenden“ für den Launcher erlauben"), Toast.LENGTH_LONG).show()
+                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                } else if (!hasUsageAccess()) {
+                    Toast.makeText(this, tr("Bitte den Nutzungszugriff für den Launcher erlauben"), Toast.LENGTH_LONG).show()
+                    startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                }
+            } catch (e: Exception) { }
+        }
+        updateMapMode()
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        // Home-Taste im Maps-Modus: zurück zur Karte
+        if (intent != null && intent.hasCategory(Intent.CATEGORY_HOME) && pendingAction == null && mapModeReady()) {
+            handler.postDelayed({ openMaps() }, 150L)
+        }
     }
 
     private val pkgReceiver = object : android.content.BroadcastReceiver() {
@@ -119,6 +185,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        mapMode?.stop()
+        mapMode = null
         try {
             unregisterReceiver(pkgReceiver)
         } catch (e: Exception) {
@@ -183,6 +251,16 @@ class MainActivity : Activity() {
         if (wizard == null && prefs.wizardStep >= 0) handler.post { if (wizard == null) showSetup() }
         wizard?.refresh()
         settings?.refresh()
+        updateMapMode()
+        pendingAction?.let { act ->
+            pendingAction = null
+            handler.post {
+                when (act) {
+                    "apps" -> showAllApps()
+                    "settings" -> showSettings()
+                }
+            }
+        }
     }
 
     override fun onStop() {
@@ -1243,7 +1321,8 @@ class MainActivity : Activity() {
             // Zum Schluss wieder den Launcher zeigen, die Apps laufen im Hintergrund weiter
             handler.postDelayed({
                 try {
-                    startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                    if (mapModeReady()) openMaps()
+                    else startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
                 } catch (e: Exception) {
                     // ignorieren
                 }
@@ -1359,7 +1438,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun launchApp(pkg: String) {
+    fun launchApp(pkg: String) {
         // Das FM-Radio meldet keine Wiedergabe: Media-Kachel zeigt dann das feste Radio-Logo
         if (pkg == MediaTile.RADIO_PKG) prefs.radioOpenedAt = System.currentTimeMillis()
         val intent = packageManager.getLaunchIntentForPackage(pkg)

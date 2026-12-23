@@ -53,6 +53,11 @@ class Prefs(ctx: Context) {
             sp.edit().putInt("layout_mode", v).apply()
         }
 
+    /** Anzeige-Modus: 1 = Kacheln frei wählbar, 2 = Google-Maps-Modus (Maps im Hintergrund, Dock und Kacheln darüber) */
+    var homeMode: Int
+        get() = sp.getInt("home_mode", 1)
+        set(v) { sp.edit().putInt("home_mode", v).apply() }
+
     /** Helligkeit: "auto" (nach Sonnenstand), "day" oder "night" */
     var dimMode: String
         get() = sp.getString("dim_mode", "auto") ?: "auto"
