@@ -20,7 +20,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
 
     private val names = listOf(
         "Einrichtung", "Startbildschirm und Darstellung", "Darstellung", "Hintergründe und Display",
-        "Uhr & Wetter", "Geschwindigkeit", "Status-Kachel", "Apps", "Karte", "Info und Hilfe"
+        "Uhr & Wetter", "Geschwindigkeit", "Status-Kachel", "Apps", "Karte", "Info und Hilfe", "Autostart"
     )
     private val navItems = ArrayList<TextView>()
     private val navPages = ArrayList<Int>()
@@ -42,6 +42,8 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
         const val PAGE_CLOCK = 4
         const val PAGE_SPEED = 5
         const val PAGE_STATUS = 6
+        const val PAGE_AUTOSTART = 10
+        const val AUTOSTART_LAST = "@last"
     }
 
     private val red = 0xFFFF6B6B.toInt()
@@ -75,7 +77,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
         navBox.orientation = LinearLayout.VERTICAL
         // Nach der ersten Einrichtung rutscht "Einrichtung" nach unten, direkt über "Info und Hilfe"
         // "Darstellung" (2) steckt jetzt in "Startbildschirm und Darstellung" (1)
-        val order = if (a.prefs.setupDone) listOf(1, 3, 4, 5, 6, 7, 8, 0, 9) else listOf(0, 1, 3, 4, 5, 6, 7, 8, 9)
+        val order = if (a.prefs.setupDone) listOf(1, 3, 10, 4, 5, 6, 7, 8, 0, 9) else listOf(0, 1, 3, 10, 4, 5, 6, 7, 8, 9)
         // Ohne Vorgabe beginnt die Liste immer ganz oben
         if (current < 0) current = order.first()
         order.forEach { i ->
@@ -153,6 +155,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
             6 -> pageStatus()
             7 -> pageApps()
             8 -> pageNavi()
+            10 -> pageAutostart()
             else -> pageHelp()
         }
     }
@@ -611,6 +614,107 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
         note("Fahrzeit zählt im Hintergrund, solange sich das Fahrzeug bewegt, und beginnt jeden Tag bei null. Dafür läuft ein kleiner Dienst mit einer Benachrichtigung.")
     }
 
+    /** Autostart: Apps mit Startzeit, Optionen und manueller Start auf einer Seite */
+    private fun pageAutostart() {
+        section("Autostart")
+        note("Diese Apps öffnen sich nach jedem Einschalten der HU, jede zu ihrer Startzeit. Läuft eine App mit Wiedergabe schon, wird sie übersprungen.")
+        val last = SettingsPage.AUTOSTART_LAST
+        val list = a.prefs.autostart.sortedBy { a.prefs.autostartDelay(it) }
+        val pm = a.packageManager
+        fun appName(pkg: String): String = try {
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        } catch (e: Exception) { pkg }
+        for (entry in list) {
+            val isLast = entry == last
+            val pkg = if (isLast) a.prefs.lastPlayed else entry
+            val name = if (isLast) {
+                tr("Zuletzt gespielte App") + (if (pkg.isNotEmpty()) " (" + appName(pkg) + ")" else "")
+            } else appName(pkg)
+            val box = cardBox()
+            box.orientation = LinearLayout.VERTICAL
+            box.isClickable = false
+            val top = LinearLayout(a)
+            top.orientation = LinearLayout.HORIZONTAL
+            top.gravity = Gravity.CENTER_VERTICAL
+            val icon = android.widget.ImageView(a)
+            try {
+                if (pkg.isNotEmpty()) icon.setImageDrawable(pm.getApplicationIcon(pkg))
+            } catch (e: Exception) { }
+            top.addView(icon, LinearLayout.LayoutParams(a.dp(48), a.dp(48)).apply { rightMargin = a.dp(16) })
+            top.addView(
+                texts(name, if (isLast) tr("Die App, die zuletzt Wiedergabe geliefert hat") else null),
+                LinearLayout.LayoutParams(0, WRAP, 1f)
+            )
+            val x = a.label("✕", 26f, Colors.WHITE_70)
+            x.setPadding(a.dp(16), a.dp(8), a.dp(8), a.dp(8))
+            x.setOnClickListener {
+                a.prefs.autostart = a.prefs.autostart - entry
+                refresh()
+            }
+            top.addView(x)
+            box.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
+            val bottom = LinearLayout(a)
+            bottom.orientation = LinearLayout.HORIZONTAL
+            bottom.gravity = Gravity.CENTER_VERTICAL
+            val bar = android.widget.SeekBar(a)
+            bar.max = 120
+            bar.progress = a.prefs.autostartDelay(entry).coerceIn(0, 120)
+            val value = a.label("", 18f, Colors.TEAL, true)
+            value.minWidth = a.dp(90)
+            value.gravity = Gravity.END
+            fun show(p: Int) { value.text = "$p " + tr("sek") }
+            show(bar.progress)
+            bar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
+                    show(p)
+                    if (fromUser) a.prefs.setAutostartDelay(entry, p)
+                }
+                override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
+                override fun onStopTrackingTouch(s: android.widget.SeekBar?) { refresh() }
+            })
+            bottom.addView(bar, LinearLayout.LayoutParams(0, WRAP, 1f))
+            bottom.addView(value)
+            box.addView(bottom, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(8) })
+            addCard(box)
+        }
+        if (list.isEmpty()) note("Noch keine App eingetragen.")
+        fun nextDelay(): Int {
+            val m = a.prefs.autostart.maxOfOrNull { a.prefs.autostartDelay(it) }
+            return if (m == null) 0 else m + 3
+        }
+        row("App hinzufügen", "Aus allen installierten Apps wählen") {
+            showAppPicker(a, "Autostart: App wählen") { app ->
+                if (app.pkg !in a.prefs.autostart) {
+                    a.prefs.setAutostartDelay(app.pkg, nextDelay())
+                    a.prefs.autostart = a.prefs.autostart + app.pkg
+                }
+                refresh()
+            }
+        }
+        if (last !in a.prefs.autostart) {
+            row("Zuletzt gespielte App hinzufügen", "Startet die App, die zuletzt Musik oder Radio abgespielt hat") {
+                a.prefs.setAutostartDelay(last, nextDelay())
+                a.prefs.autostart = a.prefs.autostart + last
+                refresh()
+            }
+        }
+        section("Optionen")
+        switchRow("Auch nach dem Schlafmodus starten", "Wenn die HU mindestens 30 Sekunden im Standby war", a.prefs.autostartWake) {
+            a.prefs.autostartWake = it
+        }
+        switchRow("Danach zurück zum Launcher", "Die Apps laufen im Hintergrund weiter. Aus: Die zuletzt gestartete App bleibt vorn", a.prefs.autostartReturn) {
+            a.prefs.autostartReturn = it
+        }
+        if (last in a.prefs.autostart) {
+            switchRow("Wiedergabe fortsetzen", "Schickt der zuletzt gespielten App nach dem Start „Play“", a.prefs.autostartResume) {
+                a.prefs.autostartResume = it
+            }
+        }
+        if (list.isNotEmpty()) row("Autostart jetzt ausführen", "Zum Testen, ohne die HU neu zu starten") {
+            a.runAutostart(list, true)
+        }
+    }
+
     private fun pageApps() {
         section("Apps")
         val nav = a.prefs.navPackage ?: NavApps.default(a)
@@ -619,7 +723,6 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
         row("Telefon", a.prefs.phonePackage?.let { a.appLabel(it) } ?: tr("Automatisch")) { a.choosePhoneApp() }
         row("Sprachsuche", a.voiceLabel()) { a.chooseVoice() }
         row("Handy für Nachrichten", if (a.prefs.phoneCode.isEmpty()) tr("Aus") else if (PhoneBridge.connected) tr("Verbunden") else PhoneBridge.lastStatus.ifEmpty { tr("Nicht verbunden") }) { a.choosePhone() }
-        row("Autostart", if (a.prefs.autostart.isEmpty()) tr("Keine Apps") else tr("%d App(s)").format(a.prefs.autostart.size)) { a.showAutostartApps() }
         val boosts = listOf(0, 15, 30, 45, 60).map { it.toString() to (if (it == 0) tr("Aus") else "+$it %") }
         row("Lautstärke beim Vorlesen anheben", boosts.firstOrNull { it.first == a.prefs.speechBoost.toString() }?.second ?: "+${a.prefs.speechBoost} %") {
             choose("Lautstärke beim Vorlesen anheben", boosts, a.prefs.speechBoost.toString()) {

@@ -1278,7 +1278,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private val LAST_PLAYED = "@last"
+    private val LAST_PLAYED = SettingsPage.AUTOSTART_LAST
     private var lastAutostart = 0L
     private var screenOffAt = 0L
     private var lastSleepMs = -1L
@@ -1491,87 +1491,9 @@ class MainActivity : Activity() {
         showBigMenu(this, app.label, items, showClose = false)
     }
 
-    /** Autostart-Fenster: Apps mit Startzeit, Optionen und manueller Start */
+    /** Autostart-Einstellungen öffnen */
     fun showAutostartApps() {
-        val labels = loadApps(this, true).associate { it.pkg to it.label }
-        val list = prefs.autostart.filter { it in labels || it == LAST_PLAYED }.sortedBy { prefs.autostartDelay(it) }
-        val items = mutableListOf<MenuItemDef>()
-        for (pkg in list) {
-            val name = if (pkg == LAST_PLAYED) {
-                tr("Zuletzt gespielte App") + (prefs.lastPlayed.takeIf { it.isNotEmpty() }?.let { " (" + (labels[it] ?: it) + ")" } ?: "")
-            } else labels[pkg] ?: pkg
-            items.add(MenuItemDef(name + "  ·  " + prefs.autostartDelay(pkg) + " " + tr("sek")) { editAutostartApp(pkg, name) })
-        }
-        val hasLast = LAST_PLAYED in prefs.autostart
-        items.add(MenuItemDef(if (hasLast) "Zuletzt gespielte App entfernen" else "Zuletzt gespielte App hinzufügen") {
-            if (hasLast) prefs.autostart = prefs.autostart - LAST_PLAYED
-            else {
-                val last = prefs.autostart.maxOfOrNull { prefs.autostartDelay(it) }
-                prefs.setAutostartDelay(LAST_PLAYED, if (last == null) 0 else last + 3)
-                prefs.autostart = prefs.autostart + LAST_PLAYED
-            }
-            settings?.refresh()
-            showAutostartApps()
-        })
-        if (hasLast) items.add(MenuItemDef((if (prefs.autostartResume) "✓ " else "☐ ") + tr("Wiedergabe fortsetzen")) {
-            prefs.autostartResume = !prefs.autostartResume
-            showAutostartApps()
-        })
-        items.add(MenuItemDef((if (prefs.autostartWake) "✓ " else "☐ ") + tr("Auch nach dem Schlafmodus starten")) {
-            prefs.autostartWake = !prefs.autostartWake
-            showAutostartApps()
-        })
-        items.add(MenuItemDef((if (prefs.autostartReturn) "✓ " else "☐ ") + tr("Danach zurück zum Launcher")) {
-            prefs.autostartReturn = !prefs.autostartReturn
-            showAutostartApps()
-        })
-        if (list.isNotEmpty()) items.add(MenuItemDef("Autostart jetzt ausführen", accent = true) { runAutostart(list, true) })
-        showBigMenu(
-            this, tr("Autostart"), items,
-            message = if (list.isEmpty()) tr("Es ist keine App eingetragen. In der App-Übersicht lange auf eine App tippen und \"Autostart App\" wählen.")
-            else tr("Tippen auf eine App ändert die Startzeit oder nimmt sie heraus.")
-        )
-    }
-
-    /** Startzeit einer Autostart-App per Schieberegler (0 bis 120 Sekunden) */
-    private fun editAutostartApp(pkg: String, appName: String) {
-        val box = LinearLayout(this)
-        box.orientation = LinearLayout.VERTICAL
-        box.setPadding(dp(16), dp(8), dp(16), dp(8))
-        val value = label("", 26f, Colors.TEAL, true)
-        value.gravity = Gravity.CENTER
-        box.addView(value, LinearLayout.LayoutParams(MATCH, WRAP))
-        val bar = android.widget.SeekBar(this)
-        bar.max = 120
-        bar.progress = prefs.autostartDelay(pkg).coerceIn(0, 120)
-        fun show(p: Int) { value.text = "$p " + tr("sek") }
-        show(bar.progress)
-        bar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
-                show(p)
-                if (fromUser) prefs.setAutostartDelay(pkg, p)
-            }
-            override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
-            override fun onStopTrackingTouch(s: android.widget.SeekBar?) {}
-        })
-        val lp = LinearLayout.LayoutParams(MATCH, WRAP)
-        lp.topMargin = dp(16)
-        lp.bottomMargin = dp(8)
-        box.addView(bar, lp)
-        box.addView(label(tr("Sekunden nach dem Einschalten, bis die App startet"), 14f, Colors.WHITE_70))
-        var d: Dialog? = null
-        box.addView(
-            bigButton(this, tr("Autostart entfernen"), false) {
-                prefs.autostart = prefs.autostart - pkg
-                settings?.refresh()
-                d?.dismiss()
-            },
-            LinearLayout.LayoutParams(MATCH, dp(64)).apply { topMargin = dp(16) }
-        )
-        val dlg = styledDialog(this, appName, box, 560)
-        d = dlg
-        // Beim Schließen zurück zur Liste
-        dlg.setOnDismissListener { showAutostartApps() }
+        showSettings(SettingsPage.PAGE_AUTOSTART)
     }
 
     /** Liste der versteckten Apps: Tippen blendet eine App wieder ein. */

@@ -982,5 +982,17 @@ object Dict {
         e("Zuletzt gespielte App hinzufügen", "Add last played app", "Añadir última app reproducida")
         e("Zuletzt gespielte App entfernen", "Remove last played app", "Quitar última app reproducida")
         e("Wiedergabe fortsetzen", "Resume playback", "Reanudar reproducción")
+        e("Diese Apps öffnen sich nach jedem Einschalten der HU, jede zu ihrer Startzeit. Läuft eine App mit Wiedergabe schon, wird sie übersprungen.", "These apps open after every switch-on of the head unit, each at its start time. An app that is already playing is skipped.", "Estas apps se abren cada vez que se enciende la unidad, cada una a su hora. Si una app ya está reproduciendo, se omite.")
+        e("Die App, die zuletzt Wiedergabe geliefert hat", "The app that played most recently", "La app que reprodujo por última vez")
+        e("Noch keine App eingetragen.", "No app added yet.", "Aún no hay apps.")
+        e("App hinzufügen", "Add app", "Añadir app")
+        e("Aus allen installierten Apps wählen", "Choose from all installed apps", "Elegir entre todas las apps instaladas")
+        e("Autostart: App wählen", "Autostart: choose app", "Inicio automático: elegir app")
+        e("Startet die App, die zuletzt Musik oder Radio abgespielt hat", "Starts the app that last played music or radio", "Inicia la app que reprodujo música o radio por última vez")
+        e("Optionen", "Options", "Opciones")
+        e("Wenn die HU mindestens 30 Sekunden im Standby war", "When the head unit was in standby for at least 30 seconds", "Si la unidad estuvo al menos 30 segundos en espera")
+        e("Die Apps laufen im Hintergrund weiter. Aus: Die zuletzt gestartete App bleibt vorn", "The apps keep running in the background. Off: the last started app stays in front", "Las apps siguen en segundo plano. Desactivado: la última app iniciada se queda delante")
+        e("Schickt der zuletzt gespielten App nach dem Start „Play“", "Sends \"Play\" to the last played app after it starts", "Envía \"Play\" a la última app reproducida tras iniciarla")
+        e("Zum Testen, ohne die HU neu zu starten", "For testing, without restarting the head unit", "Para probar sin reiniciar la unidad")
     }
 }
