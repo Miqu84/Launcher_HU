@@ -191,19 +191,66 @@ class MediaListener : NotificationListenerService() {
         if (NavInfo.current != null) startPolling()
     }
 
+    // ------------------------------------------------------------ Zuletzt gespielte App merken (für den Autostart)
+    private val watched = HashMap<android.media.session.MediaController, android.media.session.MediaController.Callback>()
+    private val sessionsListener = android.media.session.MediaSessionManager.OnActiveSessionsChangedListener { watch(it) }
+
+    private fun remember(pkg: String) {
+        if (pkg == packageName) return
+        val p = Prefs(this)
+        if (p.lastPlayed != pkg) p.lastPlayed = pkg
+    }
+
+    private fun watch(list: List<android.media.session.MediaController>?) {
+        for ((c, cb) in watched) { try { c.unregisterCallback(cb) } catch (e: Exception) { } }
+        watched.clear()
+        for (c in list.orEmpty()) {
+            if (c.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING) remember(c.packageName)
+            val cb = object : android.media.session.MediaController.Callback() {
+                override fun onPlaybackStateChanged(state: android.media.session.PlaybackState?) {
+                    if (state?.state == android.media.session.PlaybackState.STATE_PLAYING) remember(c.packageName)
+                }
+            }
+            try { c.registerCallback(cb); watched[c] = cb } catch (e: Exception) { }
+        }
+    }
+
+    private fun startWatching() {
+        try {
+            val msm = getSystemService(MEDIA_SESSION_SERVICE) as android.media.session.MediaSessionManager
+            val cn = android.content.ComponentName(this, MediaListener::class.java)
+            msm.addOnActiveSessionsChangedListener(sessionsListener, cn)
+            watch(msm.getActiveSessions(cn))
+        } catch (e: Exception) {
+            Logger.log(this, "Zuletzt gespielte App: nicht lesbar (" + e.javaClass.simpleName + ")")
+        }
+    }
+
+    private fun stopWatching() {
+        try {
+            (getSystemService(MEDIA_SESSION_SERVICE) as android.media.session.MediaSessionManager)
+                .removeOnActiveSessionsChangedListener(sessionsListener)
+        } catch (e: Exception) { }
+        for ((c, cb) in watched) { try { c.unregisterCallback(cb) } catch (e: Exception) { } }
+        watched.clear()
+    }
+
     override fun onListenerConnected() {
         instance = this
+        startWatching()
         NotifCenter.changed()
         refresh()
         hideNow()
     }
 
     override fun onListenerDisconnected() {
+        stopWatching()
         restoreNow()
         if (instance === this) instance = null
     }
 
     override fun onDestroy() {
+        stopWatching()
         restoreNow()
         if (instance === this) instance = null
         super.onDestroy()

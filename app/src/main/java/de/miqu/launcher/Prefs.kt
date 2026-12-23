@@ -145,6 +145,48 @@ class Prefs(ctx: Context) {
             sp.edit().putString("favs", v.joinToString(",")).apply()
         }
 
+    /** Apps, die nach dem Start des Fahrzeugs automatisch geöffnet werden (in dieser Reihenfolge) */
+    var autostart: List<String>
+        get() = (sp.getString("autostart_apps", "") ?: "").split(",").filter { it.isNotBlank() }
+        set(v) { sp.edit().putString("autostart_apps", v.distinct().joinToString(",")).apply() }
+
+    /** App, die zuletzt Wiedergabe geliefert hat (für den Autostart-Eintrag "Zuletzt gespielte App") */
+    var lastPlayed: String
+        get() = sp.getString("last_played", "") ?: ""
+        set(v) { sp.edit().putString("last_played", v).apply() }
+
+    /** Beim Autostart der zuletzt gespielten App die Wiedergabe fortsetzen */
+    var autostartResume: Boolean
+        get() = sp.getBoolean("autostart_resume", true)
+        set(v) { sp.edit().putBoolean("autostart_resume", v).apply() }
+
+    /** Startzeit je Autostart-App in Sekunden nach dem Einschalten */
+    fun autostartDelay(pkg: String): Int =
+        (sp.getString("autostart_delays", "") ?: "").split(",").mapNotNull {
+            val p = it.split("=")
+            if (p.size == 2 && p[0] == pkg) p[1].toIntOrNull() else null
+        }.firstOrNull() ?: 0
+
+    fun setAutostartDelay(pkg: String, sec: Int) {
+        val m = (sp.getString("autostart_delays", "") ?: "").split(",").filter { it.contains("=") && !it.startsWith("$pkg=") }
+        sp.edit().putString("autostart_delays", (m + "$pkg=$sec").joinToString(",")).apply()
+    }
+
+    /** Autostart auch nach dem Aufwachen aus dem Schlafmodus */
+    var autostartWake: Boolean
+        get() = sp.getBoolean("autostart_wake", false)
+        set(v) { sp.edit().putBoolean("autostart_wake", v).apply() }
+
+    /** Nach dem Autostart wieder den Launcher zeigen */
+    var autostartReturn: Boolean
+        get() = sp.getBoolean("autostart_return", true)
+        set(v) { sp.edit().putBoolean("autostart_return", v).apply() }
+
+    /** Startzähler des Geräts beim letzten Autostart, damit er je Neustart nur einmal läuft */
+    var autostartBoot: Int
+        get() = sp.getInt("autostart_boot", -1)
+        set(v) { sp.edit().putInt("autostart_boot", v).apply() }
+
     /** Apps, die in der App-Übersicht nicht erscheinen */
     var hidden: Set<String>
         get() = (sp.getString("hidden_apps", "") ?: "").split(",").filter { it.isNotBlank() }.toSet()

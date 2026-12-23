@@ -71,7 +71,10 @@ class MainActivity : Activity() {
         setContentView(buildUi())
         for (i in 0 until Prefs.SLOT_COUNT) bindSlot(i)
         refreshFavorites()
-        if (prefs.setupDone) requestLocationIfNeeded()
+        if (prefs.setupDone) {
+            requestLocationIfNeeded()
+            runAutostartIfNeeded()
+        }
         else if (!prefs.safetyHintShown) handler.post { showSafetyHint { showSetup() } }
         else handler.post { showSetup() }
         // App-Liste im Hintergrund vorbereiten, damit die Übersicht sofort öffnet
@@ -97,6 +100,16 @@ class MainActivity : Activity() {
         } else {
             registerReceiver(pkgReceiver, pkgFilter)
         }
+        val wakeFilter = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(wakeReceiver, wakeFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(wakeReceiver, wakeFilter)
+        }
+        lastSleepMs = sleepMs()
     }
 
     private val pkgReceiver = object : android.content.BroadcastReceiver() {
@@ -108,6 +121,11 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         try {
             unregisterReceiver(pkgReceiver)
+        } catch (e: Exception) {
+            // war nicht registriert
+        }
+        try {
+            unregisterReceiver(wakeReceiver)
         } catch (e: Exception) {
             // war nicht registriert
         }
@@ -147,6 +165,8 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         NavInfo.homeVisible = true
+        // Falls die Meldung "Bildschirm an" nicht ankam: Tiefschlaf an der Uhr erkennen
+        if (lastSleepMs >= 0 && sleepMs() - lastSleepMs > 60000L) onWake("Tiefschlaf")
         NotifCenter.onChange = {
             refreshBell()
             // Die Zeile "Handy für Nachrichten" in den Einstellungen zeigt den Verbindungsstand live
@@ -1158,6 +1178,137 @@ class MainActivity : Activity() {
         android.graphics.ColorMatrix().apply { setSaturation(0f) }
     )
 
+    /** Apps aus der Autostart-Liste öffnen, einmal je Neustart des Geräts (ohne Root) */
+    private fun runAutostartIfNeeded() {
+        val list = prefs.autostart
+        if (list.isEmpty()) return
+        val boot = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
+        // Ohne Startzähler: nur kurz nach dem Hochfahren (erste 3 Minuten) starten
+        val fresh = if (boot >= 0) boot != prefs.autostartBoot else android.os.SystemClock.elapsedRealtime() < 3 * 60 * 1000
+        if (!fresh) return
+        if (boot >= 0) prefs.autostartBoot = boot
+        runAutostart(list, false)
+    }
+
+    /** Autostart-Apps zu ihrer jeweiligen Startzeit öffnen und danach (wenn gewählt) zum Launcher zurückkehren */
+    fun runAutostart(list: List<String>, manual: Boolean) {
+        lastAutostart = android.os.SystemClock.elapsedRealtime()
+        Logger.log(this, "Autostart: " + list.size + " App(s)" + (if (manual) " (manuell)" else ""))
+        val base = if (manual) 300L else 3000L
+        var last = base
+        for (entry in list.sortedBy { prefs.autostartDelay(it) }) {
+            val at = base + prefs.autostartDelay(entry) * 1000L
+            if (at > last) last = at
+            handler.postDelayed({
+                try {
+                    val isLast = entry == LAST_PLAYED
+                    val pkg = if (isLast) prefs.lastPlayed else entry
+                    if (pkg.isEmpty()) {
+                        Logger.log(this, "Autostart: noch keine zuletzt gespielte App bekannt")
+                        return@postDelayed
+                    }
+                    if (isPlayingNow(pkg)) {
+                        Logger.log(this, "Autostart: $pkg übersprungen, Wiedergabe läuft schon")
+                        return@postDelayed
+                    }
+                    val intent = packageManager.getLaunchIntentForPackage(pkg)
+                    if (intent != null) {
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(intent)
+                        Logger.log(this, "Autostart: $pkg geöffnet" + (if (isLast) " (zuletzt gespielt)" else ""))
+                        if (isLast && prefs.autostartResume) resumePlayback(pkg)
+                    } else {
+                        Logger.log(this, "Autostart: $pkg nicht installiert")
+                    }
+                } catch (e: Exception) {
+                    Logger.log(this, "Autostart: $pkg nicht gestartet (" + e.javaClass.simpleName + ")")
+                }
+            }, at)
+        }
+        if (prefs.autostartReturn) {
+            // Zum Schluss wieder den Launcher zeigen, die Apps laufen im Hintergrund weiter
+            handler.postDelayed({
+                try {
+                    startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                } catch (e: Exception) {
+                    // ignorieren
+                }
+            }, last + 4000L)
+        }
+    }
+
+    /** Wiedergabe der gestarteten App fortsetzen: wartet bis zu 20 Sekunden auf ihre Medien-Sitzung, dann "Play" */
+    private fun resumePlayback(pkg: String) {
+        var tries = 0
+        val step = object : Runnable {
+            override fun run() {
+                tries++
+                try {
+                    val msm = getSystemService(Context.MEDIA_SESSION_SERVICE) as android.media.session.MediaSessionManager
+                    val c = msm.getActiveSessions(ComponentName(this@MainActivity, MediaListener::class.java))
+                        .firstOrNull { it.packageName == pkg }
+                    if (c != null) {
+                        if (c.playbackState?.state != android.media.session.PlaybackState.STATE_PLAYING) {
+                            c.transportControls.play()
+                            Logger.log(this@MainActivity, "Autostart: Wiedergabe fortgesetzt ($pkg)")
+                        }
+                        return
+                    }
+                } catch (e: Exception) {
+                    Logger.log(this@MainActivity, "Autostart: Wiedergabe nicht fortsetzbar (" + e.javaClass.simpleName + ")")
+                    return
+                }
+                if (tries < 13) handler.postDelayed(this, 1500L)
+                else Logger.log(this@MainActivity, "Autostart: $pkg meldet keine Medien-Sitzung, Wiedergabe nicht fortgesetzt")
+            }
+        }
+        handler.postDelayed(step, 2500L)
+    }
+
+    /** Spielt die App gerade Musik oder Radio? (über die Medien-Sitzungen, braucht den Benachrichtigungszugriff) */
+    private fun isPlayingNow(pkg: String): Boolean {
+        return try {
+            val msm = getSystemService(Context.MEDIA_SESSION_SERVICE) as android.media.session.MediaSessionManager
+            msm.getActiveSessions(ComponentName(this, MediaListener::class.java)).any {
+                it.packageName == pkg && (it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING ||
+                    it.playbackState?.state == android.media.session.PlaybackState.STATE_BUFFERING)
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private val LAST_PLAYED = "@last"
+    private var lastAutostart = 0L
+    private var screenOffAt = 0L
+    private var lastSleepMs = -1L
+
+    /** Zeit, die das Gerät im Tiefschlaf verbracht hat (Laufzeit ohne und mit Schlaf) */
+    private fun sleepMs() = android.os.SystemClock.elapsedRealtime() - android.os.SystemClock.uptimeMillis()
+
+    /** Aufwachen aus dem Schlafmodus: Autostart erneut ausführen, wenn gewünscht */
+    private fun onWake(why: String) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        lastSleepMs = sleepMs()
+        screenOffAt = 0L
+        if (!prefs.autostartWake || prefs.autostart.isEmpty() || !prefs.setupDone) return
+        if (now - lastAutostart < 30000L) return
+        Logger.log(this, "Autostart nach Schlafmodus ($why)")
+        runAutostart(prefs.autostart, false)
+    }
+
+    private val wakeReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context?, i: Intent?) {
+            when (i?.action) {
+                Intent.ACTION_SCREEN_OFF -> screenOffAt = android.os.SystemClock.elapsedRealtime()
+                Intent.ACTION_SCREEN_ON -> {
+                    val off = screenOffAt
+                    if (off > 0 && android.os.SystemClock.elapsedRealtime() - off > 60000L) onWake("Bildschirm an")
+                }
+            }
+        }
+    }
+
     private fun launchApp(pkg: String) {
         // Das FM-Radio meldet keine Wiedergabe: Media-Kachel zeigt dann das feste Radio-Logo
         if (pkg == MediaTile.RADIO_PKG) prefs.radioOpenedAt = System.currentTimeMillis()
@@ -1317,11 +1468,110 @@ class MainActivity : Activity() {
                 },
                 MenuItemDef("Zurück zur Übersicht") { showAllApps() }
         )
+        val auto = app.pkg in prefs.autostart
+        items.add(1, MenuItemDef(if (auto) "Autostart entfernen" else "Autostart App") {
+            if (!auto) {
+                // Neue App startet 3 Sekunden nach der zuletzt eingetragenen
+                val last = prefs.autostart.maxOfOrNull { prefs.autostartDelay(it) }
+                prefs.setAutostartDelay(app.pkg, if (last == null) 0 else last + 3)
+            }
+            prefs.autostart = if (auto) prefs.autostart - app.pkg else prefs.autostart + app.pkg
+            settings?.refresh()
+            Toast.makeText(
+                this,
+                tr(if (auto) "%s startet nicht mehr automatisch" else "%s startet jetzt automatisch nach dem Einschalten").format(app.label),
+                Toast.LENGTH_LONG
+            ).show()
+            showAllApps()
+        })
         if (canUninstall(app.pkg)) {
             // Vor "Zurück zur Übersicht" einfügen
             items.add(items.size - 1, MenuItemDef("App deinstallieren") { uninstallApp(app) })
         }
         showBigMenu(this, app.label, items, showClose = false)
+    }
+
+    /** Autostart-Fenster: Apps mit Startzeit, Optionen und manueller Start */
+    fun showAutostartApps() {
+        val labels = loadApps(this, true).associate { it.pkg to it.label }
+        val list = prefs.autostart.filter { it in labels || it == LAST_PLAYED }.sortedBy { prefs.autostartDelay(it) }
+        val items = mutableListOf<MenuItemDef>()
+        for (pkg in list) {
+            val name = if (pkg == LAST_PLAYED) {
+                tr("Zuletzt gespielte App") + (prefs.lastPlayed.takeIf { it.isNotEmpty() }?.let { " (" + (labels[it] ?: it) + ")" } ?: "")
+            } else labels[pkg] ?: pkg
+            items.add(MenuItemDef(name + "  ·  " + prefs.autostartDelay(pkg) + " " + tr("sek")) { editAutostartApp(pkg, name) })
+        }
+        val hasLast = LAST_PLAYED in prefs.autostart
+        items.add(MenuItemDef(if (hasLast) "Zuletzt gespielte App entfernen" else "Zuletzt gespielte App hinzufügen") {
+            if (hasLast) prefs.autostart = prefs.autostart - LAST_PLAYED
+            else {
+                val last = prefs.autostart.maxOfOrNull { prefs.autostartDelay(it) }
+                prefs.setAutostartDelay(LAST_PLAYED, if (last == null) 0 else last + 3)
+                prefs.autostart = prefs.autostart + LAST_PLAYED
+            }
+            settings?.refresh()
+            showAutostartApps()
+        })
+        if (hasLast) items.add(MenuItemDef((if (prefs.autostartResume) "✓ " else "☐ ") + tr("Wiedergabe fortsetzen")) {
+            prefs.autostartResume = !prefs.autostartResume
+            showAutostartApps()
+        })
+        items.add(MenuItemDef((if (prefs.autostartWake) "✓ " else "☐ ") + tr("Auch nach dem Schlafmodus starten")) {
+            prefs.autostartWake = !prefs.autostartWake
+            showAutostartApps()
+        })
+        items.add(MenuItemDef((if (prefs.autostartReturn) "✓ " else "☐ ") + tr("Danach zurück zum Launcher")) {
+            prefs.autostartReturn = !prefs.autostartReturn
+            showAutostartApps()
+        })
+        if (list.isNotEmpty()) items.add(MenuItemDef("Autostart jetzt ausführen", accent = true) { runAutostart(list, true) })
+        showBigMenu(
+            this, tr("Autostart"), items,
+            message = if (list.isEmpty()) tr("Es ist keine App eingetragen. In der App-Übersicht lange auf eine App tippen und \"Autostart App\" wählen.")
+            else tr("Tippen auf eine App ändert die Startzeit oder nimmt sie heraus.")
+        )
+    }
+
+    /** Startzeit einer Autostart-App per Schieberegler (0 bis 120 Sekunden) */
+    private fun editAutostartApp(pkg: String, appName: String) {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(16), dp(8), dp(16), dp(8))
+        val value = label("", 26f, Colors.TEAL, true)
+        value.gravity = Gravity.CENTER
+        box.addView(value, LinearLayout.LayoutParams(MATCH, WRAP))
+        val bar = android.widget.SeekBar(this)
+        bar.max = 120
+        bar.progress = prefs.autostartDelay(pkg).coerceIn(0, 120)
+        fun show(p: Int) { value.text = "$p " + tr("sek") }
+        show(bar.progress)
+        bar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
+                show(p)
+                if (fromUser) prefs.setAutostartDelay(pkg, p)
+            }
+            override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(s: android.widget.SeekBar?) {}
+        })
+        val lp = LinearLayout.LayoutParams(MATCH, WRAP)
+        lp.topMargin = dp(16)
+        lp.bottomMargin = dp(8)
+        box.addView(bar, lp)
+        box.addView(label(tr("Sekunden nach dem Einschalten, bis die App startet"), 14f, Colors.WHITE_70))
+        var d: Dialog? = null
+        box.addView(
+            bigButton(this, tr("Autostart entfernen"), false) {
+                prefs.autostart = prefs.autostart - pkg
+                settings?.refresh()
+                d?.dismiss()
+            },
+            LinearLayout.LayoutParams(MATCH, dp(64)).apply { topMargin = dp(16) }
+        )
+        val dlg = styledDialog(this, appName, box, 560)
+        d = dlg
+        // Beim Schließen zurück zur Liste
+        dlg.setOnDismissListener { showAutostartApps() }
     }
 
     /** Liste der versteckten Apps: Tippen blendet eine App wieder ein. */

@@ -619,6 +619,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
         row("Telefon", a.prefs.phonePackage?.let { a.appLabel(it) } ?: tr("Automatisch")) { a.choosePhoneApp() }
         row("Sprachsuche", a.voiceLabel()) { a.chooseVoice() }
         row("Handy für Nachrichten", if (a.prefs.phoneCode.isEmpty()) tr("Aus") else if (PhoneBridge.connected) tr("Verbunden") else PhoneBridge.lastStatus.ifEmpty { tr("Nicht verbunden") }) { a.choosePhone() }
+        row("Autostart", if (a.prefs.autostart.isEmpty()) tr("Keine Apps") else tr("%d App(s)").format(a.prefs.autostart.size)) { a.showAutostartApps() }
         val boosts = listOf(0, 15, 30, 45, 60).map { it.toString() to (if (it == 0) tr("Aus") else "+$it %") }
         row("Lautstärke beim Vorlesen anheben", boosts.firstOrNull { it.first == a.prefs.speechBoost.toString() }?.second ?: "+${a.prefs.speechBoost} %") {
             choose("Lautstärke beim Vorlesen anheben", boosts, a.prefs.speechBoost.toString()) {
