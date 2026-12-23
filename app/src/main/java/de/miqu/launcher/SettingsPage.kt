@@ -199,13 +199,26 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
         return box
     }
 
-    private fun texts(title: String, sub: String?): LinearLayout {
+    private fun texts(title: String, sub: String?, boldWords: List<String> = emptyList()): LinearLayout {
         val t = LinearLayout(a)
         t.orientation = LinearLayout.VERTICAL
         t.addView(a.label(title, 20f))
         if (sub != null) {
             val s = a.label(sub, 15f, Colors.WHITE_70)
             s.setPadding(0, a.dp(2), 0, 0)
+            if (boldWords.isNotEmpty()) {
+                // Schlagworte wie "Ein:" und "Aus:" fett hervorheben (im bereits übersetzten Text)
+                val shown = s.text.toString()
+                val sp = android.text.SpannableString(shown)
+                for (w in boldWords) {
+                    var i = shown.indexOf(w)
+                    while (i >= 0) {
+                        sp.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), i, i + w.length, 0)
+                        i = shown.indexOf(w, i + w.length)
+                    }
+                }
+                s.text = sp
+            }
             t.addView(s)
         }
         return t
@@ -225,13 +238,13 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
         addCard(box)
     }
 
-    private fun switchRow(title: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    private fun switchRow(title: String, sub: String, checked: Boolean, boldWords: List<String> = emptyList(), onChange: (Boolean) -> Unit) {
         val sw = Switch(a)
         sw.isChecked = checked
         sw.setOnCheckedChangeListener { _, v -> onChange(v) }
         val box = cardBox()
         box.setOnClickListener { sw.toggle() }
-        box.addView(texts(title, sub), LinearLayout.LayoutParams(0, WRAP, 1f))
+        box.addView(texts(title, sub, boldWords), LinearLayout.LayoutParams(0, WRAP, 1f))
         box.addView(sw)
         addCard(box)
     }
@@ -657,8 +670,8 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
             bottom.orientation = LinearLayout.HORIZONTAL
             bottom.gravity = Gravity.CENTER_VERTICAL
             val bar = android.widget.SeekBar(a)
-            bar.max = 120
-            bar.progress = a.prefs.autostartDelay(entry).coerceIn(0, 120)
+            bar.max = 30
+            bar.progress = a.prefs.autostartDelay(entry).coerceIn(0, 30)
             val value = a.label("", 18f, Colors.TEAL, true)
             value.minWidth = a.dp(90)
             value.gravity = Gravity.END
@@ -672,7 +685,9 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
                 override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
                 override fun onStopTrackingTouch(s: android.widget.SeekBar?) { refresh() }
             })
-            bottom.addView(bar, LinearLayout.LayoutParams(0, WRAP, 1f))
+            // Höher, damit der Regler auch im Fahrzeug gut zu treffen ist
+            bar.setPadding(a.dp(12), a.dp(14), a.dp(12), a.dp(14))
+            bottom.addView(bar, LinearLayout.LayoutParams(0, a.dp(60), 1f))
             bottom.addView(value)
             box.addView(bottom, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(8) })
             addCard(box)
@@ -680,7 +695,7 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
         if (list.isEmpty()) note("Noch keine App eingetragen.")
         fun nextDelay(): Int {
             val m = a.prefs.autostart.maxOfOrNull { a.prefs.autostartDelay(it) }
-            return if (m == null) 0 else m + 3
+            return if (m == null) 0 else minOf(30, m + 3)
         }
         row("App hinzufügen", "Aus allen installierten Apps wählen") {
             showAppPicker(a, "Autostart: App wählen") { app ->
@@ -702,7 +717,11 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
         switchRow("Auch nach dem Schlafmodus starten", "Wenn die HU mindestens 30 Sekunden im Standby war", a.prefs.autostartWake) {
             a.prefs.autostartWake = it
         }
-        switchRow("Danach zurück zum Launcher", "Die Apps laufen im Hintergrund weiter. Aus: Die zuletzt gestartete App bleibt vorn", a.prefs.autostartReturn) {
+        switchRow(
+            "Danach zurück zum Launcher",
+            "Ein: Die Apps laufen im Hintergrund weiter. Aus: Die zuletzt gestartete App bleibt vorn",
+            a.prefs.autostartReturn, listOf("Ein:", "Aus:", "On:", "Off:", "Activado:", "Desactivado:")
+        ) {
             a.prefs.autostartReturn = it
         }
         if (last in a.prefs.autostart) {

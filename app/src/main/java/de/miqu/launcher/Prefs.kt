@@ -165,7 +165,7 @@ class Prefs(ctx: Context) {
         (sp.getString("autostart_delays", "") ?: "").split(",").mapNotNull {
             val p = it.split("=")
             if (p.size == 2 && p[0] == pkg) p[1].toIntOrNull() else null
-        }.firstOrNull() ?: 0
+        }.firstOrNull()?.coerceIn(0, 30) ?: 0
 
     fun setAutostartDelay(pkg: String, sec: Int) {
         val m = (sp.getString("autostart_delays", "") ?: "").split(",").filter { it.contains("=") && !it.startsWith("$pkg=") }
