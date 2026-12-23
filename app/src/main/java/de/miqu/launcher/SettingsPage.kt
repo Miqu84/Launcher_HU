@@ -274,56 +274,6 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
 
     private fun pageHome() {
         val mode = a.prefs.layoutMode.coerceIn(0, Layouts.COUNT - 1)
-        section("Anzeige-Modus")
-        val homeModes = listOf("1" to "Kacheln frei wählbar", "2" to "Google Maps Modus", "3" to "Maps geteilter Bildschirm (Test)")
-        row("Modus", homeModes.first { it.first == a.prefs.homeMode.toString() }.second) {
-            choose("Modus", homeModes, a.prefs.homeMode.toString()) {
-                a.prefs.homeMode = it.toInt()
-                a.onHomeModeChanged()
-                refresh()
-            }
-        }
-        if (a.prefs.homeMode == 3) {
-            note("Maps läuft links, der Launcher mit Dock und Kacheln rechts daneben, nichts liegt mehr über der Karte. Dafür muss die Bedienungshilfe „MiQu Car Launcher“ eingeschaltet sein. Sie schaltet nur den Split-Modus des Systems ein und liest nichts mit. Die Trennlinie kannst du mit dem Finger verschieben.")
-            row("Bedienungshilfe", if (SplitService.instance != null) "Eingeschaltet" else "Bitte einschalten") {
-                try { a.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e: Exception) { }
-            }
-            row("Split jetzt starten", "Zum Testen, ohne die HU neu zu starten") { a.startSplit() }
-        }
-        if (a.prefs.homeMode == 2) {
-            note("Google Maps läuft im Hintergrund, Dock und Kacheln liegen darüber. Dafür braucht der Launcher die Freigaben „Über anderen Apps einblenden“ und „Nutzungszugriff“.")
-            val overlayOk = android.provider.Settings.canDrawOverlays(a)
-            row("Über anderen Apps einblenden", if (overlayOk) "Erlaubt" else "Bitte erlauben") {
-                try { a.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + a.packageName))) } catch (e: Exception) { }
-            }
-            row("Nutzungszugriff", if (a.hasUsageAccess()) "Erlaubt" else "Bitte erlauben") {
-                try { a.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Exception) { }
-            }
-            val mapSides = listOf("left" to "Links", "right" to "Rechts")
-            row("Dock-Seite im Maps-Modus", mapSides.first { it.first == a.prefs.mapDockSide }.second) {
-                choose("Dock-Seite im Maps-Modus", mapSides, a.prefs.mapDockSide) {
-                    a.prefs.mapDockSide = it
-                    a.mapMode?.refresh()
-                    refresh()
-                }
-            }
-            val widths = listOf(30, 36, 40, 44, 50).map { it.toString() to "$it %" }
-            row("Breite der Kachel-Spalte", "${a.prefs.mapColWidth} %") {
-                choose("Breite der Kachel-Spalte", widths, a.prefs.mapColWidth.toString()) {
-                    a.prefs.mapColWidth = it.toInt()
-                    a.mapMode?.refresh()
-                    refresh()
-                }
-            }
-            val gaps = listOf(0, 8, 12, 16, 20, 25).map { it.toString() to "$it %" }
-            row("Freier Streifen oben", "${a.prefs.mapTopGap} %") {
-                choose("Freier Streifen oben", gaps, a.prefs.mapTopGap.toString()) {
-                    a.prefs.mapTopGap = it.toInt()
-                    a.mapMode?.refresh()
-                    refresh()
-                }
-            }
-        }
         // Hinweis ganz oben: kleine Vorschau der Anordnung mit Finger auf einer Kachel
         val hint = cardBox()
         hint.isClickable = false

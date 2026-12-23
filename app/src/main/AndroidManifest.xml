@@ -57,29 +57,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Maps-Modus "Geteilter Bildschirm": schaltet den Split-Modus des Systems ein, liest keine Inhalte -->
-        <service
-            android:name=".SplitService"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_service_config" />
-        </service>
-
-        <!-- Rechte Hälfte im Split: Dock und Kacheln, normale (keine Home-) Aktivität -->
-        <activity
-            android:name=".SplitActivity"
-            android:exported="false"
-            android:resizeableActivity="true"
-            android:taskAffinity="de.miqu.launcher.split"
-            android:screenOrientation="sensorLandscape"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density|uiMode|locale|layoutDirection|fontScale|navigation" />
-
         <service
             android:name=".MediaListener"
             android:exported="true"

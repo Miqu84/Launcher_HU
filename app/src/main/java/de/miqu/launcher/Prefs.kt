@@ -53,22 +53,6 @@ class Prefs(ctx: Context) {
             sp.edit().putInt("layout_mode", v).apply()
         }
 
-    /** Anzeige-Modus: 1 = Kacheln frei wählbar, 2 = Google-Maps-Modus (Maps im Hintergrund, Dock und Kacheln darüber) */
-    var homeMode: Int
-        get() = sp.getInt("home_mode", 1)
-        set(v) { sp.edit().putInt("home_mode", v).apply() }
-
-    /** Maps-Modus: Dock links oder rechts, Breite der Kachel-Spalte (% der Breite), freier Streifen oben (% der Höhe) */
-    var mapDockSide: String
-        get() = sp.getString("map_dock_side", "left") ?: "left"
-        set(v) { sp.edit().putString("map_dock_side", v).apply() }
-    var mapColWidth: Int
-        get() = sp.getInt("map_col_width", 36).coerceIn(25, 55)
-        set(v) { sp.edit().putInt("map_col_width", v).apply() }
-    var mapTopGap: Int
-        get() = sp.getInt("map_top_gap", 12).coerceIn(0, 30)
-        set(v) { sp.edit().putInt("map_top_gap", v).apply() }
-
     /** Helligkeit: "auto" (nach Sonnenstand), "day" oder "night" */
     var dimMode: String
         get() = sp.getString("dim_mode", "auto") ?: "auto"

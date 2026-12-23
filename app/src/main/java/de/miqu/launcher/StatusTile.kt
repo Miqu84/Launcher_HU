@@ -319,13 +319,6 @@ object Dimmer {
         return ((100 - level) * 255 / 100).coerceIn(0, 235)
     }
 
-    /** Dimm-Überlagerung neu anlegen, damit sie über später eingeblendeten Fenstern (Maps-Modus) liegt. */
-    fun raise(ctx: Context) {
-        val c = ctx.applicationContext
-        removeOverlay(c)
-        apply(c)
-    }
-
     /** Wendet den gewählten Modus an (beim Start, beim Tippen und im Auto-Modus jede Minute). */
     fun apply(ctx: Context) {
         val c = ctx.applicationContext
