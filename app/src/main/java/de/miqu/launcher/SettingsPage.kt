@@ -653,6 +653,8 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
             val box = cardBox()
             box.orientation = LinearLayout.VERTICAL
             box.isClickable = false
+            box.minimumHeight = 0
+            box.setPadding(a.dp(24), a.dp(8), a.dp(20), a.dp(6))
             val top = LinearLayout(a)
             top.orientation = LinearLayout.HORIZONTAL
             top.gravity = Gravity.CENTER_VERTICAL
@@ -660,13 +662,13 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
             try {
                 if (pkg.isNotEmpty()) icon.setImageDrawable(pm.getApplicationIcon(pkg))
             } catch (e: Exception) { }
-            top.addView(icon, LinearLayout.LayoutParams(a.dp(48), a.dp(48)).apply { rightMargin = a.dp(16) })
+            top.addView(icon, LinearLayout.LayoutParams(a.dp(40), a.dp(40)).apply { rightMargin = a.dp(16) })
             top.addView(
                 texts(name, if (isLast) tr("Die App, die zuletzt Wiedergabe geliefert hat") else null),
                 LinearLayout.LayoutParams(0, WRAP, 1f)
             )
             val x = a.label("✕", 26f, Colors.WHITE_70)
-            x.setPadding(a.dp(16), a.dp(8), a.dp(8), a.dp(8))
+            x.setPadding(a.dp(16), a.dp(2), a.dp(8), a.dp(2))
             x.setOnClickListener {
                 a.prefs.autostart = a.prefs.autostart - entry
                 refresh()
@@ -696,26 +698,25 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
             fun bar(color: Int): android.graphics.drawable.GradientDrawable {
                 val g = android.graphics.drawable.GradientDrawable()
                 g.setColor(color)
-                g.cornerRadius = a.dp(7).toFloat()
-                g.setSize(a.dp(40), a.dp(14))
+                g.cornerRadius = a.dp(10).toFloat()
+                g.setSize(a.dp(40), a.dp(20))
                 return g
             }
-            val clip = android.graphics.drawable.ClipDrawable(bar(Colors.TEAL), Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL)
-            val track = android.graphics.drawable.LayerDrawable(arrayOf<android.graphics.drawable.Drawable>(bar(0x44FFFFFF), clip))
+            val clip = android.graphics.drawable.ClipDrawable(bar((Colors.TEAL and 0x00FFFFFF) or 0x99000000.toInt()), Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL)
+            val track = android.graphics.drawable.LayerDrawable(arrayOf<android.graphics.drawable.Drawable>(bar((Colors.TEAL and 0x00FFFFFF) or 0x55000000), clip))
             track.setId(0, android.R.id.background)
             track.setId(1, android.R.id.progress)
             bar.progressDrawable = track
             val knob = android.graphics.drawable.GradientDrawable()
             knob.shape = android.graphics.drawable.GradientDrawable.OVAL
             knob.setColor(Colors.TEAL)
-            knob.setStroke(a.dp(3), 0xFFFFFFFF.toInt())
-            knob.setSize(a.dp(34), a.dp(34))
+            knob.setSize(a.dp(32), a.dp(32))
             bar.thumb = knob
             bar.splitTrack = false
-            bar.setPadding(a.dp(18), a.dp(8), a.dp(18), a.dp(8))
-            bottom.addView(bar, LinearLayout.LayoutParams(0, a.dp(48), 1f))
+            bar.setPadding(a.dp(18), a.dp(2), a.dp(18), a.dp(2))
+            bottom.addView(bar, LinearLayout.LayoutParams(0, a.dp(40), 1f))
             bottom.addView(value)
-            box.addView(bottom, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(8) })
+            box.addView(bottom, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(2) })
             addCard(box)
         }
         if (list.isEmpty()) note("Noch keine App eingetragen.")
