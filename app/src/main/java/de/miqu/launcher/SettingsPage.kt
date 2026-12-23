@@ -630,7 +630,14 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
     /** Autostart: Apps mit Startzeit, Optionen und manueller Start auf einer Seite */
     private fun pageAutostart() {
         section("Autostart")
-        note("Diese Apps öffnen sich nach jedem Einschalten der HU, jede zu ihrer Startzeit. Läuft eine App mit Wiedergabe schon, wird sie übersprungen.")
+        note("Diese Apps öffnen sich nach jedem Einschalten der HU nacheinander. Die nächste App startet erst, wenn die vorige vollständig vorn ist, frühestens zu ihrer eingestellten Zeit. Läuft eine App mit Wiedergabe schon, wird sie übersprungen.")
+        if (a.hasUsageAccess()) {
+            note("Genaues Warten ist aktiv.")
+        } else {
+            row("Genaues Warten erlauben", "Ohne Erlaubnis wartet der Launcher pro App feste 6 Sekunden. Mit „Nutzungszugriff“ erkennt er, wann die App wirklich vorn ist") {
+                try { a.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Exception) { }
+            }
+        }
         val last = SettingsPage.AUTOSTART_LAST
         val list = a.prefs.autostart.sortedBy { a.prefs.autostartDelay(it) }
         val pm = a.packageManager

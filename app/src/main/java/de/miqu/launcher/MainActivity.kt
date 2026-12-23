@@ -1190,42 +1190,56 @@ class MainActivity : Activity() {
         runAutostart(list, false)
     }
 
-    /** Autostart-Apps zu ihrer jeweiligen Startzeit öffnen und danach (wenn gewählt) zum Launcher zurückkehren */
+    /** Nutzungszugriff erlaubt? Dann erkennt der Launcher genau, wann eine App vorn ist */
+    fun hasUsageAccess(): Boolean = try {
+        val ops = getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+        ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), packageName) == android.app.AppOpsManager.MODE_ALLOWED
+    } catch (e: Exception) { false }
+
+    @Suppress("DEPRECATION")
+    private fun isInFront(pkg: String, since: Long): Boolean {
+        return try {
+            val usm = getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+            val ev = usm.queryEvents(since, System.currentTimeMillis())
+            val e = android.app.usage.UsageEvents.Event()
+            var front = false
+            while (ev.hasNextEvent()) {
+                ev.getNextEvent(e)
+                if (e.packageName == pkg) {
+                    if (e.eventType == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND) front = true
+                    else if (e.eventType == android.app.usage.UsageEvents.Event.MOVE_TO_BACKGROUND) front = false
+                }
+            }
+            front
+        } catch (e: Exception) { false }
+    }
+
+    /** Wartet, bis die App vorn ist (mit Nutzungszugriff genau, sonst feste Zeit), dann weiter */
+    private fun waitUntilFront(pkg: String, since: Long, done: () -> Unit) {
+        val exact = hasUsageAccess()
+        val limit = since + (if (exact) 15000L else 6000L)
+        fun poll() {
+            val now = System.currentTimeMillis()
+            if (exact && isInFront(pkg, since - 1000L)) {
+                Logger.log(this, "Autostart: $pkg ist vorn")
+                handler.postDelayed({ done() }, 1500L)
+            } else if (now >= limit) {
+                Logger.log(this, "Autostart: $pkg weiter nach " + (if (exact) "Zeitgrenze" else "fester Wartezeit"))
+                done()
+            } else handler.postDelayed({ poll() }, 400L)
+        }
+        handler.postDelayed({ poll() }, 600L)
+    }
+
+    /** Autostart-Apps nacheinander öffnen: jede erst, wenn ihre Startzeit erreicht und die vorige vollständig gestartet ist */
     fun runAutostart(list: List<String>, manual: Boolean) {
         lastAutostart = android.os.SystemClock.elapsedRealtime()
-        Logger.log(this, "Autostart: " + list.size + " App(s)" + (if (manual) " (manuell)" else ""))
+        Logger.log(this, "Autostart: " + list.size + " App(s)" + (if (manual) " (manuell)" else "") + (if (hasUsageAccess()) ", genaues Warten" else ", feste Wartezeit"))
+        val t0 = android.os.SystemClock.elapsedRealtime()
         val base = if (manual) 300L else 3000L
-        var last = base
-        for (entry in list.sortedBy { prefs.autostartDelay(it) }) {
-            val at = base + prefs.autostartDelay(entry) * 1000L
-            if (at > last) last = at
-            handler.postDelayed({
-                try {
-                    val isLast = entry == LAST_PLAYED
-                    val pkg = if (isLast) prefs.lastPlayed else entry
-                    if (pkg.isEmpty()) {
-                        Logger.log(this, "Autostart: noch keine zuletzt gespielte App bekannt")
-                        return@postDelayed
-                    }
-                    if (isPlayingNow(pkg)) {
-                        Logger.log(this, "Autostart: $pkg übersprungen, Wiedergabe läuft schon")
-                        return@postDelayed
-                    }
-                    val intent = packageManager.getLaunchIntentForPackage(pkg)
-                    if (intent != null) {
-                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        startActivity(intent)
-                        Logger.log(this, "Autostart: $pkg geöffnet" + (if (isLast) " (zuletzt gespielt)" else ""))
-                        if (isLast && prefs.autostartResume) resumePlayback(pkg)
-                    } else {
-                        Logger.log(this, "Autostart: $pkg nicht installiert")
-                    }
-                } catch (e: Exception) {
-                    Logger.log(this, "Autostart: $entry nicht gestartet (" + e.javaClass.simpleName + ")")
-                }
-            }, at)
-        }
-        if (prefs.autostartReturn) {
+        val queue = java.util.ArrayDeque(list.sortedBy { prefs.autostartDelay(it) })
+        fun finish() {
+            if (!prefs.autostartReturn) return
             // Zum Schluss wieder den Launcher zeigen, die Apps laufen im Hintergrund weiter
             handler.postDelayed({
                 try {
@@ -1233,8 +1247,44 @@ class MainActivity : Activity() {
                 } catch (e: Exception) {
                     // ignorieren
                 }
-            }, last + 4000L)
+            }, 3000L)
         }
+        fun next() {
+            val entry = queue.pollFirst()
+            if (entry == null) { finish(); return }
+            val at = t0 + base + prefs.autostartDelay(entry) * 1000L
+            val wait = maxOf(0L, at - android.os.SystemClock.elapsedRealtime())
+            handler.postDelayed({
+                try {
+                    val isLast = entry == LAST_PLAYED
+                    val pkg = if (isLast) prefs.lastPlayed else entry
+                    if (pkg.isEmpty()) {
+                        Logger.log(this, "Autostart: noch keine zuletzt gespielte App bekannt")
+                        next(); return@postDelayed
+                    }
+                    if (isPlayingNow(pkg)) {
+                        Logger.log(this, "Autostart: $pkg übersprungen, Wiedergabe läuft schon")
+                        next(); return@postDelayed
+                    }
+                    val intent = packageManager.getLaunchIntentForPackage(pkg)
+                    if (intent != null) {
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        val since = System.currentTimeMillis()
+                        startActivity(intent)
+                        Logger.log(this, "Autostart: $pkg geöffnet" + (if (isLast) " (zuletzt gespielt)" else ""))
+                        if (isLast && prefs.autostartResume) resumePlayback(pkg)
+                        waitUntilFront(pkg, since) { next() }
+                    } else {
+                        Logger.log(this, "Autostart: $pkg nicht installiert")
+                        next()
+                    }
+                } catch (e: Exception) {
+                    Logger.log(this, "Autostart: $entry nicht gestartet (" + e.javaClass.simpleName + ")")
+                    next()
+                }
+            }, wait)
+        }
+        next()
     }
 
     /** Wiedergabe der gestarteten App fortsetzen: wartet bis zu 20 Sekunden auf ihre Medien-Sitzung, dann "Play" */

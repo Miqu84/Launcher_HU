@@ -994,5 +994,9 @@ object Dict {
         e("Ein: Die Apps laufen im Hintergrund weiter. Aus: Die zuletzt gestartete App bleibt vorn", "On: The apps keep running in the background. Off: The last started app stays in front", "Activado: Las apps siguen en segundo plano. Desactivado: La última app iniciada se queda delante")
         e("Schickt der zuletzt gespielten App nach dem Start „Play“", "Sends \"Play\" to the last played app after it starts", "Envía \"Play\" a la última app reproducida tras iniciarla")
         e("Zum Testen, ohne die HU neu zu starten", "For testing, without restarting the head unit", "Para probar sin reiniciar la unidad")
+        e("Diese Apps öffnen sich nach jedem Einschalten der HU nacheinander. Die nächste App startet erst, wenn die vorige vollständig vorn ist, frühestens zu ihrer eingestellten Zeit. Läuft eine App mit Wiedergabe schon, wird sie übersprungen.", "These apps open one after another each time the head unit is switched on. The next app starts only once the previous one is fully in front, at the earliest at its set time. An app that is already playing is skipped.", "Estas apps se abren una tras otra cada vez que se enciende la unidad. La siguiente app arranca cuando la anterior está totalmente delante, como pronto a su hora ajustada. Si una app ya está reproduciendo, se omite.")
+        e("Genaues Warten ist aktiv.", "Exact waiting is active.", "La espera exacta está activa.")
+        e("Genaues Warten erlauben", "Allow exact waiting", "Permitir espera exacta")
+        e("Ohne Erlaubnis wartet der Launcher pro App feste 6 Sekunden. Mit „Nutzungszugriff“ erkennt er, wann die App wirklich vorn ist", "Without permission the launcher waits a fixed 6 seconds per app. With \"Usage access\" it detects when the app is really in front", "Sin permiso el launcher espera 6 segundos fijos por app. Con «Acceso de uso» detecta cuándo la app está realmente delante")
     }
 }
