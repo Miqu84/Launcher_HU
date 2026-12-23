@@ -1000,5 +1000,8 @@ object Dict {
         e("Ohne Erlaubnis wartet der Launcher pro App feste 6 Sekunden. Mit „Nutzungszugriff“ erkennt er, wann die App wirklich vorn ist", "Without permission the launcher waits a fixed 6 seconds per app. With \"Usage access\" it detects when the app is really in front", "Sin permiso el launcher espera 6 segundos fijos por app. Con «Acceso de uso» detecta cuándo la app está realmente delante")
         e("Karte als Hintergrund, Dock links, drei Kacheln rechts", "Map as background, dock on the left, three tiles on the right", "Mapa de fondo, dock a la izquierda, tres mosaicos a la derecha")
         e("Ankunft", "Arrival", "Llegada")
+        e("Obere Kachel", "Top tile", "Mosaico superior")
+        e("Symbole bearbeiten", "Edit icons", "Editar iconos")
+        e("Transparenz der oberen Kacheln", "Transparency of the top tiles", "Transparencia de los mosaicos superiores")
     }
 }

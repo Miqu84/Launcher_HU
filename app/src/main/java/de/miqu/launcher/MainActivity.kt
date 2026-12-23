@@ -428,10 +428,59 @@ class MainActivity : Activity() {
             tiles[i]?.onTap()
         }
         h.setOnLongClickListener {
-            chooseTile(i)
+            longPressTile(i)
             true
         }
         return h
+    }
+
+    /** Langer Tipp auf eine Kachel. Die beiden oberen Kacheln der Anordnung "Karte als Hintergrund" haben ein eigenes Menü. */
+    fun longPressTile(i: Int) {
+        if (prefs.layoutMode == 9 && (i == 1 || i == 2)) topTileMenu(i) else chooseTile(i)
+    }
+
+    private fun topTileMenu(i: Int) {
+        val page = when (prefs.slot(i)) {
+            TileType.STATUS -> SettingsPage.PAGE_STATUS
+            TileType.SPEED -> SettingsPage.PAGE_SPEED
+            TileType.CLOCK, TileType.WEATHER, TileType.CLOCKWEATHER -> SettingsPage.PAGE_CLOCK
+            else -> -1
+        }
+        val items = ArrayList<MenuItemDef>()
+        if (page >= 0) items.add(MenuItemDef("Symbole bearbeiten") { showSettings(page) })
+        items.add(MenuItemDef("Transparenz der oberen Kacheln") { chooseTopTransp() })
+        items.add(MenuItemDef("Kachel wählen") { chooseTile(i) })
+        showBigMenu(this, "Obere Kachel", items)
+    }
+
+    /** Durchsichtigkeit der beiden oberen Kacheln in der Anordnung "Karte als Hintergrund" */
+    fun chooseTopTransp() {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(16), dp(8), dp(16), dp(8))
+        val value = label("", 20f, Colors.TEAL, true)
+        value.gravity = Gravity.CENTER
+        box.addView(value, LinearLayout.LayoutParams(MATCH, WRAP))
+        val bar = android.widget.SeekBar(this)
+        bar.max = 18
+        bar.progress = prefs.topTransp / 5
+        fun show(p: Int) { value.text = tr("Transparenz") + ": " + p + " %" }
+        show(prefs.topTransp)
+        bar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
+                show(p * 5)
+                if (fromUser) prefs.topTransp = p * 5
+            }
+            override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(s: android.widget.SeekBar?) {
+                if (prefs.layoutMode == 9) { bindSlot(1); bindSlot(2) }
+            }
+        })
+        val lp = LinearLayout.LayoutParams(MATCH, WRAP)
+        lp.topMargin = dp(16)
+        lp.bottomMargin = dp(8)
+        box.addView(bar, lp)
+        styledDialog(this, "Transparenz der oberen Kacheln", box, 560)
     }
 
     /** Transparenz der Kacheln (ohne Karte) per Schieberegler, 5-%-Schritte bis 50 %. */
@@ -1021,7 +1070,7 @@ class MainActivity : Activity() {
         TileType.CLOCKWEATHER -> ClockWeatherTile(this)
         TileType.MEDIA -> MediaTile(this)
         TileType.SPEED -> SpeedTile(this)
-        TileType.STATUS -> StatusTile(this) { chooseTile(slot) }
+        TileType.STATUS -> StatusTile(this) { longPressTile(slot) }
         TileType.EMPTY -> EmptyTile(this)
     }
 
@@ -1035,9 +1084,9 @@ class MainActivity : Activity() {
             return
         }
         // Anordnung 9: die beiden oberen Kacheln sind besonders durchsichtig
-        TileFade.extra = if (prefs.layoutMode == 9 && (i == 1 || i == 2)) 55 else 0
+        TileFade.fixed = if (prefs.layoutMode == 9 && (i == 1 || i == 2)) prefs.topTransp else -1
         val tile = createTile(prefs.slot(i), i)
-        TileFade.extra = 0
+        TileFade.fixed = -1
         // Anordnung 9: die Karte liegt hinten, der Pfeil sitzt links von der Kachel-Spalte
         if (prefs.layoutMode == 9 && i == 0) (tile as? MapTile)?.setBackdrop(Layouts.COL9_W + 0.02f)
         tiles[i] = tile

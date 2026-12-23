@@ -120,14 +120,14 @@ fun Context.label(
 }
 
 /** Macht einen Kachel-Hintergrund entsprechend der eingestellten Transparenz durchsichtig. */
-/** Zusätzliche Durchsichtigkeit für die Kacheln, die gerade gebaut werden (Anordnung "Karte als Hintergrund") */
+/** Eigene Durchsichtigkeit für die Kacheln, die gerade gebaut werden (Anordnung "Karte als Hintergrund"); -1 = normale Einstellung */
 object TileFade {
     @JvmField
-    var extra = 0
+    var fixed = -1
 }
 
 fun <T : android.graphics.drawable.Drawable> T.tileFade(ctx: android.content.Context): T {
-    alpha = 255 - 255 * (Prefs(ctx).tileTransp + TileFade.extra).coerceIn(0, 90) / 100
+    alpha = 255 - 255 * (if (TileFade.fixed >= 0) TileFade.fixed else Prefs(ctx).tileTransp).coerceIn(0, 90) / 100
     return this
 }
 
