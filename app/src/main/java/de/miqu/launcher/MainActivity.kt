@@ -166,7 +166,7 @@ class MainActivity : Activity() {
         super.onResume()
         NavInfo.homeVisible = true
         // Falls die Meldung "Bildschirm an" nicht ankam: Tiefschlaf an der Uhr erkennen
-        if (lastSleepMs >= 0 && sleepMs() - lastSleepMs > 60000L) onWake("Tiefschlaf")
+        if (lastSleepMs >= 0 && sleepMs() - lastSleepMs > 30000L) onWake("Tiefschlaf")
         NotifCenter.onChange = {
             refreshBell()
             // Die Zeile "Handy für Nachrichten" in den Einstellungen zeigt den Verbindungsstand live
@@ -1221,7 +1221,7 @@ class MainActivity : Activity() {
                         Logger.log(this, "Autostart: $pkg nicht installiert")
                     }
                 } catch (e: Exception) {
-                    Logger.log(this, "Autostart: $pkg nicht gestartet (" + e.javaClass.simpleName + ")")
+                    Logger.log(this, "Autostart: $entry nicht gestartet (" + e.javaClass.simpleName + ")")
                 }
             }, at)
         }
@@ -1292,7 +1292,7 @@ class MainActivity : Activity() {
         lastSleepMs = sleepMs()
         screenOffAt = 0L
         if (!prefs.autostartWake || prefs.autostart.isEmpty() || !prefs.setupDone) return
-        if (now - lastAutostart < 30000L) return
+        if (now - lastAutostart < 15000L) return
         Logger.log(this, "Autostart nach Schlafmodus ($why)")
         runAutostart(prefs.autostart, false)
     }
@@ -1303,7 +1303,7 @@ class MainActivity : Activity() {
                 Intent.ACTION_SCREEN_OFF -> screenOffAt = android.os.SystemClock.elapsedRealtime()
                 Intent.ACTION_SCREEN_ON -> {
                     val off = screenOffAt
-                    if (off > 0 && android.os.SystemClock.elapsedRealtime() - off > 60000L) onWake("Bildschirm an")
+                    if (off > 0 && android.os.SystemClock.elapsedRealtime() - off > 30000L) onWake("Bildschirm an")
                 }
             }
         }
