@@ -175,7 +175,11 @@ class MainActivity : Activity() {
         super.onResume()
         NavInfo.homeVisible = true
         // Falls die Meldung "Bildschirm an" nicht ankam: Tiefschlaf an der Uhr erkennen
-        if (lastSleepMs >= 0 && sleepMs() - lastSleepMs > 30000L) onWake("Tiefschlaf")
+        if (lastSleepMs >= 0) {
+            val slept = sleepMs() - lastSleepMs
+            if (slept > WAKE_MIN_MS) onWake("Tiefschlaf, " + slept / 1000 + " s")
+            else if (slept > 3000L) Logger.log(this, "Schlaf " + slept / 1000 + " s gemessen, zu kurz für den Autostart (ab " + WAKE_MIN_MS / 1000 + " s)")
+        } else Logger.log(this, "Schlaf-Stand unbekannt (erster Start nach dem Update oder Neustart)")
         NotifCenter.onChange = {
             refreshBell()
             // Die Zeile "Handy für Nachrichten" in den Einstellungen zeigt den Verbindungsstand live
@@ -1477,6 +1481,9 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Mindestdauer des Schlafs, ab der nach dem Aufwachen der Autostart läuft */
+    private val WAKE_MIN_MS = 15000L
+
     private val LAST_PLAYED = SettingsPage.AUTOSTART_LAST
     private var lastAutostart = 0L
     private var screenOffAt = 0L
@@ -1491,7 +1498,10 @@ class MainActivity : Activity() {
         lastSleepMs = sleepMs()
         saveSleepMark()
         screenOffAt = 0L
-        if (!prefs.autostartWake || prefs.autostart.isEmpty() || !prefs.setupDone) return
+        if (!prefs.autostartWake || prefs.autostart.isEmpty() || !prefs.setupDone) {
+            Logger.log(this, "Aufgewacht ($why), Autostart nach Schlaf ist aus oder die Liste leer")
+            return
+        }
         if (now - lastAutostart < 15000L) return
         Logger.log(this, "Autostart nach Schlafmodus ($why)")
         runAutostart(prefs.autostart, false)
@@ -1503,7 +1513,7 @@ class MainActivity : Activity() {
                 Intent.ACTION_SCREEN_OFF -> screenOffAt = android.os.SystemClock.elapsedRealtime()
                 Intent.ACTION_SCREEN_ON -> {
                     val off = screenOffAt
-                    if (off > 0 && android.os.SystemClock.elapsedRealtime() - off > 30000L) onWake("Bildschirm an")
+                    if (off > 0 && android.os.SystemClock.elapsedRealtime() - off > WAKE_MIN_MS) onWake("Bildschirm an")
                 }
             }
         }
