@@ -205,6 +205,17 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("sleep_mark_boot", -1)
         set(v) { sp.edit().putInt("sleep_mark_boot", v).apply() }
 
+    /** Laufender automatischer Autostart (Zeit seit Gerätestart, -1 = keiner), damit er einen Neustart der App übersteht */
+    var pendingAt: Long
+        get() = sp.getLong("autostart_pending_at", -1L)
+        set(v) { sp.edit().putLong("autostart_pending_at", v).apply() }
+    var pendingBoot: Int
+        get() = sp.getInt("autostart_pending_boot", -1)
+        set(v) { sp.edit().putInt("autostart_pending_boot", v).apply() }
+    var pendingTries: Int
+        get() = sp.getInt("autostart_pending_tries", 0)
+        set(v) { sp.edit().putInt("autostart_pending_tries", v).apply() }
+
     /** Startzähler des Geräts beim letzten Autostart, damit er je Neustart nur einmal läuft */
     var autostartBoot: Int
         get() = sp.getInt("autostart_boot", -1)

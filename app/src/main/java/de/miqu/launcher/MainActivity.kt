@@ -74,6 +74,7 @@ class MainActivity : Activity() {
         if (prefs.setupDone) {
             requestLocationIfNeeded()
             runAutostartIfNeeded()
+            resumeAutostartIfKilled()
         }
         else if (!prefs.safetyHintShown) handler.post { showSafetyHint { showSetup() } }
         else handler.post { showSetup() }
@@ -1329,7 +1330,16 @@ class MainActivity : Activity() {
         val fresh = if (boot >= 0) boot != prefs.autostartBoot else android.os.SystemClock.elapsedRealtime() < 3 * 60 * 1000
         if (!fresh) return
         if (boot >= 0) prefs.autostartBoot = boot
+        prefs.pendingTries = 0
         runAutostart(list, false)
+    }
+
+    /** Wurde die App mitten im Autostart beendet, wird er nach dem Neustart nachgeholt */
+    private fun resumeAutostartIfKilled() {
+        if (prefs.autostart.isEmpty() || !AutostartState.interrupted(this)) return
+        prefs.pendingTries = prefs.pendingTries + 1
+        Logger.log(this, "Autostart: nach Neustart der App fortgesetzt (Versuch " + prefs.pendingTries + ")")
+        runAutostart(prefs.autostart, false)
     }
 
     /** Nutzungszugriff erlaubt? Dann erkennt der Launcher genau, wann eine App vorn ist */
@@ -1376,11 +1386,13 @@ class MainActivity : Activity() {
     /** Autostart-Apps nacheinander öffnen: jede erst, wenn ihre Startzeit erreicht und die vorige vollständig gestartet ist */
     fun runAutostart(list: List<String>, manual: Boolean) {
         lastAutostart = android.os.SystemClock.elapsedRealtime()
+        if (!manual) AutostartState.begin(this)
         Logger.log(this, "Autostart: " + list.size + " App(s)" + (if (manual) " (manuell)" else "") + (if (hasUsageAccess()) ", genaues Warten" else ", feste Wartezeit"))
         val t0 = android.os.SystemClock.elapsedRealtime()
         val base = if (manual) 300L else 3000L
         val queue = java.util.ArrayDeque(list.sortedBy { prefs.autostartDelay(it) })
         fun finish() {
+            if (!manual) AutostartState.end(this)
             if (!prefs.autostartReturn) return
             // Zum Schluss wieder den Launcher zeigen, die Apps laufen im Hintergrund weiter
             handler.postDelayed({
@@ -1505,6 +1517,7 @@ class MainActivity : Activity() {
         }
         if (now - lastAutostart < 15000L) return
         Logger.log(this, "Autostart nach Schlafmodus ($why)")
+        prefs.pendingTries = 0
         runAutostart(prefs.autostart, false)
     }
 

@@ -69,7 +69,10 @@ class WakeService : Service() {
     private fun wake(slept: Long) {
         Logger.log(this, "Aufwach-Dienst: Schlaf " + slept / 1000 + " s erkannt")
         // Ist der Launcher schon vorn, erledigt er den Autostart selbst
-        if (NavInfo.homeVisible) return
+        if (NavInfo.homeVisible) {
+            Logger.log(this, "Aufwach-Dienst: Launcher ist schon vorn")
+            return
+        }
         try {
             startActivity(
                 Intent(this, MainActivity::class.java)
@@ -106,6 +109,17 @@ class WakeService : Service() {
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOn, f, Context.RECEIVER_NOT_EXPORTED)
             else registerReceiver(screenOn, f)
             handler.postDelayed(tick, TICK_MS)
+            // Dienst nach einem Abbruch neu gestartet: Launcher holen, damit er den Autostart nachholt
+            handler.postDelayed({
+                if (AutostartState.interrupted(this) && !NavInfo.homeVisible) {
+                    Logger.log(this, "Aufwach-Dienst: Autostart war abgebrochen, hole Launcher nach vorn")
+                    try {
+                        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (e: Exception) {
+                        Logger.log(this, "Aufwach-Dienst: Launcher nicht nach vorn (" + e.javaClass.simpleName + ")")
+                    }
+                }
+            }, 2000L)
         }
         return START_STICKY
     }
