@@ -741,8 +741,9 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
             }
         }
         section("Optionen")
-        switchRow("Auch nach dem Schlafmodus starten", "Wenn die HU mindestens 30 Sekunden im Standby war", a.prefs.autostartWake) {
+        switchRow("Auch nach dem Schlafmodus starten", "Wenn die HU mindestens 15 Sekunden im Standby war", a.prefs.autostartWake) {
             a.prefs.autostartWake = it
+            WakeService.sync(a)
         }
         switchRow(
             "Danach zurück zum Launcher",

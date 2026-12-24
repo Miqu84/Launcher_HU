@@ -1,0 +1,119 @@
+package de.miqu.launcher
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.SystemClock
+
+/**
+ * Erkennt das Aufwachen der HU aus dem Schlaf und holt dann den Launcher nach vorn, damit der Autostart läuft,
+ * auch wenn gerade eine andere App (z. B. die Systemeinstellungen) vorne ist.
+ * Läuft nur, solange "Autostart nach dem Schlafmodus" an ist und Apps in der Autostart-Liste stehen.
+ */
+class WakeService : Service() {
+    companion object {
+        private const val CHANNEL = "wake_watch"
+        private const val ID = 8
+        private const val TICK_MS = 3000L
+        private const val MIN_SLEEP_MS = 15000L
+
+        /** Dienst starten oder beenden, je nachdem ob der Autostart nach dem Schlaf gewünscht ist. */
+        fun sync(ctx: Context) {
+            val p = Prefs(ctx)
+            val want = p.autostartWake && p.autostart.isNotEmpty() && p.setupDone
+            val i = Intent(ctx, WakeService::class.java)
+            try {
+                if (want) ctx.startForegroundService(i) else ctx.stopService(i)
+            } catch (e: Exception) {
+                Logger.log(ctx, "Aufwach-Dienst: " + e.javaClass.simpleName)
+            }
+        }
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var lastSleep = 0L
+    private var running = false
+
+    private fun sleepMs() = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis()
+
+    private val tick = object : Runnable {
+        override fun run() {
+            check()
+            handler.postDelayed(this, TICK_MS)
+        }
+    }
+
+    private val screenOn = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            handler.postDelayed({ check() }, 1500L)
+        }
+    }
+
+    private fun check() {
+        val s = sleepMs()
+        val slept = s - lastSleep
+        lastSleep = s
+        if (slept > MIN_SLEEP_MS) wake(slept)
+    }
+
+    private fun wake(slept: Long) {
+        Logger.log(this, "Aufwach-Dienst: Schlaf " + slept / 1000 + " s erkannt")
+        // Ist der Launcher schon vorn, erledigt er den Autostart selbst
+        if (NavInfo.homeVisible) return
+        try {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            )
+            Logger.log(this, "Aufwach-Dienst: Launcher nach vorn geholt")
+        } catch (e: Exception) {
+            Logger.log(this, "Aufwach-Dienst: Launcher nicht nach vorn (" + e.javaClass.simpleName + ")")
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL, tr("Autostart nach Schlaf"), NotificationManager.IMPORTANCE_LOW)
+        )
+        val n = Notification.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_menu_recent_history)
+            .setContentTitle(tr("MiQu Car Launcher"))
+            .setContentText(tr("Wartet auf das Aufwachen der HU"))
+            .setOngoing(true)
+            .build()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(ID, n)
+        }
+        if (!running) {
+            running = true
+            lastSleep = sleepMs()
+            val f = IntentFilter(Intent.ACTION_SCREEN_ON)
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOn, f, Context.RECEIVER_NOT_EXPORTED)
+            else registerReceiver(screenOn, f)
+            handler.postDelayed(tick, TICK_MS)
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        running = false
+        handler.removeCallbacksAndMessages(null)
+        try { unregisterReceiver(screenOn) } catch (e: Exception) { }
+        super.onDestroy()
+    }
+}

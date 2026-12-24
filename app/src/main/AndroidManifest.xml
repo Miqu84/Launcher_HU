@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
@@ -74,6 +75,16 @@
             android:name=".DriveService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- Erkennt das Aufwachen der HU, damit der Autostart auch bei offenen Einstellungen läuft -->
+        <service
+            android:name=".WakeService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Erkennt das Aufwachen der Head Unit für den Autostart" />
+        </service>
 
         <!-- Gibt nur die Dimm-Stufe als Zahl heraus, für die Lautstärkeleiste -->
         <provider

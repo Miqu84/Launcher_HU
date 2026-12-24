@@ -187,6 +187,7 @@ class MainActivity : Activity() {
         }
         refreshBell()
         DriveService.sync(this)
+        WakeService.sync(this)
         MediaListener.instance?.refreshNow()
         MediaListener.instance?.hideNow()
         checkTheme()
