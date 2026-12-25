@@ -75,6 +75,7 @@ class MainActivity : Activity() {
             requestLocationIfNeeded()
             runAutostartIfNeeded()
             resumeAutostartIfKilled()
+            handleWakeIntent(intent)
         }
         else if (!prefs.safetyHintShown) handler.post { showSafetyHint { showSetup() } }
         else handler.post { showSetup() }
@@ -113,6 +114,18 @@ class MainActivity : Activity() {
         // Wurde der Launcher im Schlaf beendet, gilt der gemerkte Stand von vor dem Schlaf (nur innerhalb desselben Starts)
         val bootNow = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
         lastSleepMs = if (prefs.sleepMark >= 0 && bootNow == prefs.sleepMarkBoot) prefs.sleepMark else sleepMs()
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        handleWakeIntent(intent)
+    }
+
+    /** Der Aufwach-Dienst meldet, dass die HU aus war (auch nach kurzer Pause ohne Tiefschlaf) */
+    private fun handleWakeIntent(i: Intent?) {
+        if (i?.getBooleanExtra(WakeService.EXTRA_WAKE, false) != true) return
+        i.removeExtra(WakeService.EXTRA_WAKE)
+        onWake("Aufwach-Dienst")
     }
 
     private val pkgReceiver = object : android.content.BroadcastReceiver() {
@@ -1389,15 +1402,19 @@ class MainActivity : Activity() {
     fun runAutostart(list: List<String>, manual: Boolean) {
         lastAutostart = android.os.SystemClock.elapsedRealtime()
         if (!manual) AutostartState.begin(this)
+        // Ein neuer Lauf löst den alten ab, sonst öffnen nach erneutem Schlaf beide die Apps
+        val run = ++autostartRun
         Logger.log(this, "Autostart: " + list.size + " App(s)" + (if (manual) " (manuell)" else "") + (if (hasUsageAccess()) ", genaues Warten" else ", feste Wartezeit"))
         val t0 = android.os.SystemClock.elapsedRealtime()
         val base = if (manual) 300L else 3000L
         val queue = java.util.ArrayDeque(list.sortedBy { prefs.autostartDelay(it) })
         fun finish() {
+            if (run != autostartRun) return
             if (!manual) AutostartState.end(this)
             if (!prefs.autostartReturn) return
             // Zum Schluss wieder den Launcher zeigen, die Apps laufen im Hintergrund weiter
             handler.postDelayed({
+                if (run != autostartRun) return@postDelayed
                 Logger.log(this, "Autostart: zurück zum Launcher")
                 try {
                     startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
@@ -1423,6 +1440,7 @@ class MainActivity : Activity() {
             val at = t0 + base + prefs.autostartDelay(entry) * 1000L
             val wait = maxOf(0L, at - android.os.SystemClock.elapsedRealtime())
             handler.postDelayed({
+                if (run != autostartRun) return@postDelayed
                 try {
                     val isLast = entry == LAST_PLAYED
                     val pkg = if (isLast) prefs.lastPlayed else entry
@@ -1501,6 +1519,7 @@ class MainActivity : Activity() {
 
     private val LAST_PLAYED = SettingsPage.AUTOSTART_LAST
     private var lastAutostart = 0L
+    private var autostartRun = 0
     private var screenOffAt = 0L
     private var lastSleepMs = -1L
 

@@ -26,6 +26,10 @@ class WakeService : Service() {
         private const val ID = 8
         private const val TICK_MS = 3000L
         private const val MIN_SLEEP_MS = 15000L
+        private const val MIN_OFF_MS = 5000L
+
+        /** Extra am Start des Launchers: die HU war aus, der Autostart soll laufen */
+        const val EXTRA_WAKE = "de.miqu.launcher.WAKE"
 
         /** Dienst starten oder beenden, je nachdem ob der Autostart nach dem Schlaf gewünscht ist. */
         fun sync(ctx: Context) {
@@ -43,6 +47,9 @@ class WakeService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var lastSleep = 0L
     private var running = false
+    // Seit wann der Bildschirm aus ist. Ohne Meldung "Bildschirm aus" zählt der Start des Dienstes,
+    // denn die HU beendet den Launcher beim Ausschalten und der Dienst startet dann neu
+    private var offSince = 0L
 
     private fun sleepMs() = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis()
 
@@ -56,33 +63,38 @@ class WakeService : Service() {
     private val screenOn = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             if (i.action == Intent.ACTION_SCREEN_OFF) {
+                offSince = SystemClock.elapsedRealtime()
                 Logger.log(c, "Aufwach-Dienst: Bildschirm aus")
                 return
             }
-            Logger.log(c, "Aufwach-Dienst: Bildschirm an")
-            handler.postDelayed({ check() }, 1500L)
+            val off = SystemClock.elapsedRealtime() - offSince
+            Logger.log(c, "Aufwach-Dienst: Bildschirm an nach höchstens " + off / 1000 + " s")
+            handler.postDelayed({
+                // Langer Schlaf wird wie bisher erkannt, sonst zählt die kurze Pause
+                if (!check() && off >= MIN_OFF_MS) wake()
+            }, 1500L)
         }
     }
 
-    private fun check() {
+    private fun check(): Boolean {
         val s = sleepMs()
         val slept = s - lastSleep
         lastSleep = s
-        if (slept > MIN_SLEEP_MS) wake(slept)
-        else if (slept > 3000L) Logger.log(this, "Aufwach-Dienst: Schlaf " + slept / 1000 + " s, zu kurz für den Autostart")
+        if (slept > MIN_SLEEP_MS) {
+            Logger.log(this, "Aufwach-Dienst: Schlaf " + slept / 1000 + " s erkannt")
+            wake()
+            return true
+        }
+        if (slept > 3000L) Logger.log(this, "Aufwach-Dienst: Schlaf " + slept / 1000 + " s gemessen")
+        return false
     }
 
-    private fun wake(slept: Long) {
-        Logger.log(this, "Aufwach-Dienst: Schlaf " + slept / 1000 + " s erkannt")
-        // Ist der Launcher schon vorn, erledigt er den Autostart selbst
-        if (NavInfo.homeVisible) {
-            Logger.log(this, "Aufwach-Dienst: Launcher ist schon vorn")
-            return
-        }
+    private fun wake() {
         try {
             startActivity(
                 Intent(this, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    .putExtra(EXTRA_WAKE, true)
             )
             Logger.log(this, "Aufwach-Dienst: Launcher nach vorn geholt")
         } catch (e: Exception) {
@@ -111,6 +123,7 @@ class WakeService : Service() {
         if (!running) {
             running = true
             lastSleep = sleepMs()
+            offSince = SystemClock.elapsedRealtime()
             val f = IntentFilter(Intent.ACTION_SCREEN_ON)
             f.addAction(Intent.ACTION_SCREEN_OFF)
             Logger.log(this, "Aufwach-Dienst: gestartet")
