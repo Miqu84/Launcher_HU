@@ -175,6 +175,8 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         NavInfo.homeVisible = true
+        Logger.log(this, "Launcher vorn, Schlaf seit letzter Prüfung " +
+            (if (lastSleepMs >= 0) "" + (sleepMs() - lastSleepMs) / 1000 + " s" else "unbekannt"))
         // Falls die Meldung "Bildschirm an" nicht ankam: Tiefschlaf an der Uhr erkennen
         if (lastSleepMs >= 0) {
             val slept = sleepMs() - lastSleepMs

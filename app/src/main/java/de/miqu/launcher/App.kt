@@ -14,6 +14,8 @@ class App : Application() {
         I18n.lang = I18n.resolve(Prefs(this).language)
         Logger.log(this, "App-Prozess gestartet")
         logLastExit()
+        // Den Aufwach-Dienst schon hier starten: nach einem Zwangsbeenden ist der Launcher oft noch nicht sichtbar
+        WakeService.sync(this)
         val next = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             val at = e.stackTrace.firstOrNull { it.className.startsWith("de.miqu") }

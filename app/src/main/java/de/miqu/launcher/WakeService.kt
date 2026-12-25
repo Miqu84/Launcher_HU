@@ -55,6 +55,11 @@ class WakeService : Service() {
 
     private val screenOn = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
+            if (i.action == Intent.ACTION_SCREEN_OFF) {
+                Logger.log(c, "Aufwach-Dienst: Bildschirm aus")
+                return
+            }
+            Logger.log(c, "Aufwach-Dienst: Bildschirm an")
             handler.postDelayed({ check() }, 1500L)
         }
     }
@@ -64,6 +69,7 @@ class WakeService : Service() {
         val slept = s - lastSleep
         lastSleep = s
         if (slept > MIN_SLEEP_MS) wake(slept)
+        else if (slept > 3000L) Logger.log(this, "Aufwach-Dienst: Schlaf " + slept / 1000 + " s, zu kurz für den Autostart")
     }
 
     private fun wake(slept: Long) {
@@ -106,6 +112,8 @@ class WakeService : Service() {
             running = true
             lastSleep = sleepMs()
             val f = IntentFilter(Intent.ACTION_SCREEN_ON)
+            f.addAction(Intent.ACTION_SCREEN_OFF)
+            Logger.log(this, "Aufwach-Dienst: gestartet")
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOn, f, Context.RECEIVER_NOT_EXPORTED)
             else registerReceiver(screenOn, f)
             handler.postDelayed(tick, TICK_MS)
