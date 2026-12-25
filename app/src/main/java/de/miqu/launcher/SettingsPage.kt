@@ -741,10 +741,11 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
             }
         }
         section("Optionen")
-        switchRow("Auch nach dem Schlafmodus starten", "Wenn die HU mindestens 15 Sekunden im Standby war", a.prefs.autostartWake) {
+        switchRow("Auch nach dem Schlafmodus starten", "Auch nach kurzen Pausen, sobald der Bildschirm wieder angeht", a.prefs.autostartWake) {
             a.prefs.autostartWake = it
             WakeService.sync(a)
         }
+        note("Dafür meldet der Launcher eine leere Tastatur an, die nie benutzt wird. Sie soll verhindern, dass die HU ihn beim Ausschalten beendet.")
         switchRow(
             "Danach zurück zum Launcher",
             "Ein: Die Apps laufen im Hintergrund weiter. Aus: Die zuletzt gestartete App bleibt vorn",

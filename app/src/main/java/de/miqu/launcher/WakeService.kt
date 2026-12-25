@@ -35,6 +35,7 @@ class WakeService : Service() {
         fun sync(ctx: Context) {
             val p = Prefs(ctx)
             val want = p.autostartWake && p.autostart.isNotEmpty() && p.setupDone
+            HuInputMethodService.setEnabled(ctx, want)
             val i = Intent(ctx, WakeService::class.java)
             try {
                 if (want) ctx.startForegroundService(i) else ctx.stopService(i)

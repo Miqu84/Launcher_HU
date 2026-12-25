@@ -87,6 +87,21 @@
                 android:value="Erkennt das Aufwachen der Head Unit für den Autostart" />
         </service>
 
+        <!-- Leere, ruhende Tastatur gegen das Zwangsbeenden durch die Head Unit, wird erst zur Laufzeit angemeldet -->
+        <service
+            android:name=".HuInputMethodService"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/method" />
+        </service>
+
         <!-- Gibt nur die Dimm-Stufe als Zahl heraus, für die Lautstärkeleiste -->
         <provider
             android:name=".DimProvider"
