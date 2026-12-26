@@ -1,0 +1,19 @@
+# Änderungen
+
+## 1.74
+
+### Neu
+- Autostart nach dem Schlafmodus: Der Launcher kommt nach vorn, auch wenn eine andere App offen war (z. B. die Systemeinstellungen). Es reicht, wenn die HU 5 Sekunden aus war.
+- Wird der Launcher mitten im Autostart beendet, holt er ihn nach.
+- Schutz gegen das Beenden durch die HU: Der Launcher meldet dafür eine leere Tastatur an, die nie benutzt wird und nicht aktiviert werden muss.
+- Anordnung "Karte als Hintergrund": Die Transparenz gilt jetzt für Status, Uhr/Wetter und Media. Einstellbar per langem Tipp auf eine Kachel oder unter "Kachel-Transparenz".
+- Hohe Uhr-Kachel: Uhrzeit, Wochentag und Datum stehen untereinander.
+
+### Behoben
+- Kein Autostart mehr während der Fahrt, wenn die HU fälschlich "Bildschirm an" meldet.
+- Die Autostart-Apps werden nicht mehr doppelt geöffnet.
+- Der Hinweis "Handy nicht verbunden" erscheint beim Antworten erst, wenn die Antwort nach 10 Sekunden noch wartet.
+
+### Sonstiges
+- Mehr Einträge im Protokoll zur Fehlersuche.
+- Die Nachrichten-App ist unverändert.

@@ -1,3 +1,4 @@
+// Änderungen je Version: siehe CHANGELOG.md im Hauptordner
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
