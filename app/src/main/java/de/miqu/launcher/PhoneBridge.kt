@@ -365,12 +365,26 @@ object PhoneBridge {
         }
     }
 
+    private val noticeDue = mutableSetOf<String>()
+
+    /** Hinweis erst, wenn die Antwort nach 10 s noch wartet. Kurze Aussetzer bleiben so unsichtbar */
+    private fun noteIfStillQueued(id: String) {
+        if (!synchronized(noticeDue) { noticeDue.add(id) }) return
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            synchronized(noticeDue) { noticeDue.remove(id) }
+            if (synchronized(queue) { queue.any { it.id == id } }) {
+                appCtx?.let { Logger.log(it, "Handy: Antwort wartet seit 10 s, Hinweis angezeigt") }
+                toast(tr("Handy nicht verbunden. Die Antwort wird gesendet, sobald die Verbindung steht."))
+            }
+        }, 10_000L)
+    }
+
     fun sendReply(id: String, text: String): Boolean {
         if (!connected || out == null) {
             // Keine Verbindung: nicht verwerfen, sondern senden, sobald das Handy wieder da ist
             synchronized(queue) { queue.add(Queued(id, text, System.currentTimeMillis())) }
             appCtx?.let { Logger.log(it, "Handy: Antwort vorgemerkt, keine Verbindung") }
-            toast(tr("Handy nicht verbunden. Die Antwort wird gesendet, sobald die Verbindung steht."))
+            noteIfStillQueued(id)
             return true
         }
         val r = synchronized(msgs) { msgs[id] }
@@ -383,7 +397,7 @@ object PhoneBridge {
             synchronized(queue) { queue.add(Queued(id, text, System.currentTimeMillis())) }
             appCtx?.let { Logger.log(it, "Handy: Senden fehlgeschlagen, Antwort vorgemerkt, Verbindung wird erneuert") }
             try { socket?.close() } catch (e: Exception) { }
-            toast(tr("Handy nicht verbunden. Die Antwort wird gesendet, sobald die Verbindung steht."))
+            noteIfStillQueued(id)
             return true
         }
         if (sent) {

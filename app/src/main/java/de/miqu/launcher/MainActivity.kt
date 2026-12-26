@@ -39,6 +39,11 @@ class MainActivity : Activity() {
     companion object {
         private const val REQ_SPEECH = 4711
         private const val REQ_REPLY = 4712
+
+        // Für den ganzen Prozess: es kann zwei Launcher-Fenster geben (Home und normal geöffnet),
+        // sonst starten beide den Autostart gleichzeitig
+        private var lastAutostart = 0L
+        private var autostartRun = 0
     }
 
     lateinit var prefs: Prefs
@@ -464,9 +469,9 @@ class MainActivity : Activity() {
         return h
     }
 
-    /** Langer Tipp auf eine Kachel. Die beiden oberen Kacheln der Anordnung "Karte als Hintergrund" haben ein eigenes Menü. */
+    /** Langer Tipp auf eine Kachel. Die Kacheln auf der Karte (Anordnung "Karte als Hintergrund") haben ein eigenes Menü. */
     fun longPressTile(i: Int) {
-        if (prefs.layoutMode == 9 && (i == 1 || i == 2)) topTileMenu(i) else chooseTile(i)
+        if (prefs.layoutMode == 9 && i in 1..3) topTileMenu(i) else chooseTile(i)
     }
 
     private fun topTileMenu(i: Int) {
@@ -478,12 +483,12 @@ class MainActivity : Activity() {
         }
         val items = ArrayList<MenuItemDef>()
         if (page >= 0) items.add(MenuItemDef("Symbole bearbeiten") { showSettings(page) })
-        items.add(MenuItemDef("Transparenz der oberen Kacheln") { chooseTopTransp() })
+        items.add(MenuItemDef("Transparenz der Kacheln auf der Karte") { chooseTopTransp() })
         items.add(MenuItemDef("Kachel wählen") { chooseTile(i) })
-        showBigMenu(this, "Obere Kachel", items)
+        showBigMenu(this, "Kachel", items)
     }
 
-    /** Durchsichtigkeit der beiden oberen Kacheln in der Anordnung "Karte als Hintergrund" */
+    /** Durchsichtigkeit der Kacheln auf der Karte in der Anordnung "Karte als Hintergrund" */
     fun chooseTopTransp() {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
@@ -503,14 +508,15 @@ class MainActivity : Activity() {
             }
             override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
             override fun onStopTrackingTouch(s: android.widget.SeekBar?) {
-                if (prefs.layoutMode == 9) { bindSlot(1); bindSlot(2) }
+                if (prefs.layoutMode == 9) { bindSlot(1); bindSlot(2); bindSlot(3) }
+                settings?.refresh()
             }
         })
         val lp = LinearLayout.LayoutParams(MATCH, WRAP)
         lp.topMargin = dp(16)
         lp.bottomMargin = dp(8)
         box.addView(bar, lp)
-        styledDialog(this, "Transparenz der oberen Kacheln", box, 560)
+        styledDialog(this, "Transparenz der Kacheln auf der Karte", box, 560)
     }
 
     /** Transparenz der Kacheln (ohne Karte) per Schieberegler, 5-%-Schritte bis 50 %. */
@@ -1121,8 +1127,8 @@ class MainActivity : Activity() {
             tiles[i] = null
             return
         }
-        // Anordnung 9: die beiden oberen Kacheln sind besonders durchsichtig
-        TileFade.fixed = if (prefs.layoutMode == 9 && (i == 1 || i == 2)) prefs.topTransp else -1
+        // Anordnung 9: die Kacheln auf der Karte haben ihre eigene Transparenz
+        TileFade.fixed = if (prefs.layoutMode == 9 && i in 1..3) prefs.topTransp else -1
         val tile = createTile(prefs.slot(i), i)
         TileFade.fixed = -1
         // Anordnung 9: die Karte liegt hinten, der Pfeil sitzt links von der Kachel-Spalte
@@ -1515,11 +1521,9 @@ class MainActivity : Activity() {
     }
 
     /** Mindestdauer des Schlafs, ab der nach dem Aufwachen der Autostart läuft */
-    private val WAKE_MIN_MS = 15000L
+    private val WAKE_MIN_MS = 5000L
 
     private val LAST_PLAYED = SettingsPage.AUTOSTART_LAST
-    private var lastAutostart = 0L
-    private var autostartRun = 0
     private var screenOffAt = 0L
     private var lastSleepMs = -1L
 
@@ -1548,6 +1552,7 @@ class MainActivity : Activity() {
                 Intent.ACTION_SCREEN_OFF -> screenOffAt = android.os.SystemClock.elapsedRealtime()
                 Intent.ACTION_SCREEN_ON -> {
                     val off = screenOffAt
+                    screenOffAt = 0L
                     if (off > 0 && android.os.SystemClock.elapsedRealtime() - off > WAKE_MIN_MS) onWake("Bildschirm an")
                 }
             }

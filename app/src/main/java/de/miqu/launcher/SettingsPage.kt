@@ -305,7 +305,9 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
             }
         }
         if (a.prefs.dockVertical) note("Beim senkrechten Dock liegen die Favoriten hinter dem Herz-Symbol, dort kannst du sie auch hinzufügen. Das Navi-Symbol öffnet die Navi-App, langer Tipp wählt eine andere.")
-        row("Kachel-Transparenz", "${a.prefs.tileTransp} %") { a.chooseTileTransp() }
+        // Bei der Karte als Hintergrund gilt für alle Kacheln der eigene Wert
+        if (a.prefs.layoutMode == 9) row("Kachel-Transparenz", "${a.prefs.topTransp} %") { a.chooseTopTransp() }
+        else row("Kachel-Transparenz", "${a.prefs.tileTransp} %") { a.chooseTileTransp() }
         row("Dock-Transparenz", "${a.prefs.dockOpacity} %") { a.chooseDockOpacity() }
         val styles = listOf("color" to "Bunt", "gray" to "Graustufen")
         row("Dock-Symbolstil", styles.first { it.first == a.prefs.dockStyle }.second) {

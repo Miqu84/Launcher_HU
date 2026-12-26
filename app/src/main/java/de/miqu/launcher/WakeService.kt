@@ -25,7 +25,9 @@ class WakeService : Service() {
         private const val CHANNEL = "wake_watch"
         private const val ID = 8
         private const val TICK_MS = 3000L
-        private const val MIN_SLEEP_MS = 15000L
+        // So lange muss die HU aus gewesen sein, damit der Autostart läuft
+        private const val MIN_SLEEP_MS = 5000L
+        private const val MIN_OFF_MS = 5000L
 
         /** Extra am Start des Launchers: die HU war aus, der Autostart soll laufen */
         const val EXTRA_WAKE = "de.miqu.launcher.WAKE"
@@ -47,7 +49,7 @@ class WakeService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var lastSleep = 0L
     private var running = false
-    // Seit wann der Bildschirm aus ist. Ohne Meldung "Bildschirm aus" zählt der Start des Dienstes,
+    // Seit wann der Bildschirm aus ist, 0 = er ist an. Startet der Dienst bei dunklem Bildschirm, zählt ab dem Start,
     // denn die HU beendet den Launcher beim Ausschalten und der Dienst startet dann neu
     private var offSince = 0L
 
@@ -67,11 +69,15 @@ class WakeService : Service() {
                 Logger.log(c, "Aufwach-Dienst: Bildschirm aus")
                 return
             }
-            val off = SystemClock.elapsedRealtime() - offSince
-            Logger.log(c, "Aufwach-Dienst: Bildschirm an nach höchstens " + off / 1000 + " s")
+            // Die HU meldet "Bildschirm an" auch mitten in der Fahrt, ohne dass er aus war
+            val since = offSince
+            offSince = 0L
+            val off = if (since > 0L) SystemClock.elapsedRealtime() - since else 0L
+            Logger.log(c, "Aufwach-Dienst: Bildschirm an" +
+                (if (since > 0L) " nach höchstens " + off / 1000 + " s" else ", war nicht aus"))
             handler.postDelayed({
-                // Langer Schlaf wird wie bisher erkannt. Sonst zählt jedes Wiedereinschalten, auch nach ganz kurzer Pause
-                if (!check()) wake()
+                // Tiefschlaf wird wie bisher erkannt, sonst zählt die Zeit mit dunklem Bildschirm
+                if (!check() && off >= MIN_OFF_MS) wake()
             }, 1500L)
         }
     }
@@ -123,7 +129,8 @@ class WakeService : Service() {
         if (!running) {
             running = true
             lastSleep = sleepMs()
-            offSince = SystemClock.elapsedRealtime()
+            val power = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            offSince = if (power.isInteractive) 0L else SystemClock.elapsedRealtime()
             val f = IntentFilter(Intent.ACTION_SCREEN_ON)
             f.addAction(Intent.ACTION_SCREEN_OFF)
             Logger.log(this, "Aufwach-Dienst: gestartet")

@@ -407,6 +407,11 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             )
         }
     }
+    init {
+        // Karte als Hintergrund: auch das unscharfe Bild hinter dem Cover wird durchsichtig
+        if (TileFade.fixed >= 0) artBack.alpha = 0.55f * (100 - TileFade.fixed) / 100f
+    }
+
     // Lange Titel und Interpreten laufen als Lauftext durch
     private val title = ctx.label("Keine Wiedergabe", 20f, Color.WHITE, true).apply {
         isSingleLine = true

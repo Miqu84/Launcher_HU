@@ -1001,7 +1001,7 @@ object Dict {
         e("Ohne Erlaubnis wartet der Launcher pro App feste 6 Sekunden. Mit „Nutzungszugriff“ erkennt er, wann die App wirklich vorn ist", "Without permission the launcher waits a fixed 6 seconds per app. With \"Usage access\" it detects when the app is really in front", "Sin permiso el launcher espera 6 segundos fijos por app. Con «Acceso de uso» detecta cuándo la app está realmente delante")
         e("Karte als Hintergrund, Dock links, drei Kacheln rechts", "Map as background, dock on the left, three tiles on the right", "Mapa de fondo, dock a la izquierda, tres mosaicos a la derecha")
         e("Ankunft", "Arrival", "Llegada")
-        e("Obere Kachel", "Top tile", "Mosaico superior")
+        e("Kachel", "Tile", "Mosaico")
         e("Ziele", "Destinations", "Destinos")
         e("Autostart nach Schlaf", "Autostart after sleep", "Inicio automático tras suspensión")
         e("Wartet auf das Aufwachen der HU", "Waiting for the head unit to wake up", "Esperando a que la unidad despierte")
@@ -1011,6 +1011,6 @@ object Dict {
         e("Adresse (z. B. Hauptstraße 1, Berlin)", "Address (e.g. Main Street 1, Berlin)", "Dirección (p. ej. Calle Mayor 1, Madrid)")
         e("Navigation konnte nicht gestartet werden", "Navigation could not be started", "No se pudo iniciar la navegación")
         e("Symbole bearbeiten", "Edit icons", "Editar iconos")
-        e("Transparenz der oberen Kacheln", "Transparency of the top tiles", "Transparencia de los mosaicos superiores")
+        e("Transparenz der Kacheln auf der Karte", "Transparency of the tiles on the map", "Transparencia de los mosaicos sobre el mapa")
     }
 }

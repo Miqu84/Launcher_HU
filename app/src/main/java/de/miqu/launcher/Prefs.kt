@@ -361,7 +361,7 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("tile_transp", 0).coerceIn(0, 100)
         set(v) { sp.edit().putInt("tile_transp", v.coerceIn(0, 100)).apply() }
 
-    /** Durchsichtigkeit der beiden oberen Kacheln in der Anordnung "Karte als Hintergrund" (0 bis 90 %) */
+    /** Durchsichtigkeit der Kacheln auf der Karte in der Anordnung "Karte als Hintergrund" (0 bis 90 %) */
     var topTransp: Int
         get() = sp.getInt("top_transp", 65).coerceIn(0, 90)
         set(v) { sp.edit().putInt("top_transp", v.coerceIn(0, 90)).apply() }
