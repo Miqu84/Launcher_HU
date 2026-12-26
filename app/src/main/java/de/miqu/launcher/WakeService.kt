@@ -26,7 +26,6 @@ class WakeService : Service() {
         private const val ID = 8
         private const val TICK_MS = 3000L
         private const val MIN_SLEEP_MS = 15000L
-        private const val MIN_OFF_MS = 5000L
 
         /** Extra am Start des Launchers: die HU war aus, der Autostart soll laufen */
         const val EXTRA_WAKE = "de.miqu.launcher.WAKE"
@@ -71,8 +70,8 @@ class WakeService : Service() {
             val off = SystemClock.elapsedRealtime() - offSince
             Logger.log(c, "Aufwach-Dienst: Bildschirm an nach höchstens " + off / 1000 + " s")
             handler.postDelayed({
-                // Langer Schlaf wird wie bisher erkannt, sonst zählt die kurze Pause
-                if (!check() && off >= MIN_OFF_MS) wake()
+                // Langer Schlaf wird wie bisher erkannt. Sonst zählt jedes Wiedereinschalten, auch nach ganz kurzer Pause
+                if (!check()) wake()
             }, 1500L)
         }
     }
