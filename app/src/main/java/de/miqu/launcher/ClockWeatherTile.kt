@@ -51,10 +51,13 @@ class ClockWeatherTile(ctx: Context) : Tile(ctx) {
         val horizontal = w >= h * 1.25f && w / 2 >= ctx.dp(150)
         // Datum über die ganze Breite unter Uhrzeit und Wetter, solange die Kachel hoch genug dafür ist
         val wideDate = horizontal && !clock.isAnalog && prefs.dateFormat != "off" && h >= ctx.dp(80)
+        // Hohe Kachel (große Navi-Karte): Uhrzeit, Wochentag, Datum untereinander, die Uhr bekommt dafür mehr Platz
+        val stacked = !horizontal && !clock.isAnalog && prefs.dateFormat != "off" && h >= ctx.dp(150)
+        clock.stacked = stacked
         pair.orientation = if (horizontal) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         for (v in listOf(clock.view, weather.view)) {
             v.layoutParams = if (horizontal) LinearLayout.LayoutParams(0, MATCH, 1f)
-            else LinearLayout.LayoutParams(MATCH, 0, 1f)
+            else LinearLayout.LayoutParams(MATCH, 0, if (stacked && v === clock.view) 1.6f else 1f)
         }
         pair.layoutParams = LinearLayout.LayoutParams(MATCH, 0, if (wideDate) 3f else 1f)
         dateHolder.layoutParams = LinearLayout.LayoutParams(MATCH, 0, if (wideDate) 1f else 0f)
@@ -71,10 +74,11 @@ class ClockWeatherTile(ctx: Context) : Tile(ctx) {
         val ch = when {
             wideDate -> h * 3 / 4
             horizontal -> h
+            stacked -> h * 8 / 13
             else -> h / 2
         }
         clock.onResized(cw, ch)
-        weather.onResized(cw, ch)
+        weather.onResized(cw, if (stacked) h - ch else ch)
     }
 
     override fun onTap() {

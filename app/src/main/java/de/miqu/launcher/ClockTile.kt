@@ -211,6 +211,9 @@ class ClockTile(ctx: Context, private val embedded: Boolean = false) : Tile(ctx)
 
     private var dateOut = false
 
+    /** Uhr steht über dem Wetter in einer hohen Kachel: Wochentag und Datum in eigene Zeilen */
+    var stacked = false
+
     /**
      * Nimmt das Datum aus der Uhr heraus (die kombinierte Kachel zeigt es dann über die ganze Breite)
      * und gibt es zurück. Es ist dann auch größer als in der Uhr allein.
@@ -278,8 +281,13 @@ class ClockTile(ctx: Context, private val embedded: Boolean = false) : Tile(ctx)
         val txt = if (sk == "off") "" else DateFormats.example(sk, locale)
         // Uhr und Wetter in kleiner Kachel: nur wenn das Datum einzeilig verkleinert werden müsste,
         // steht der Wochentag oben und Zahl mit Monat darunter
-        val twoLines = embedded && flatMode && !dateOut && txt.contains(", ") && !fitsOneLine(txt)
-        dateView.text = if (twoLines) txt.replaceFirst(", ", ",\n") else txt
+        val splitDay = stacked && !dateOut && txt.contains(", ")
+        val twoLines = splitDay || (embedded && flatMode && !dateOut && txt.contains(", ") && !fitsOneLine(txt))
+        dateView.text = when {
+            splitDay -> txt.replaceFirst(", ", "\n")
+            twoLines -> txt.replaceFirst(", ", ",\n")
+            else -> txt
+        }
         val lines = if (twoLines) 2 else 1
         if (dateView.maxLines != lines) dateView.maxLines = lines
         alignDate(twoLines)
@@ -315,7 +323,9 @@ class ClockTile(ctx: Context, private val embedded: Boolean = false) : Tile(ctx)
     override fun onResized(w: Int, h: Int) {
         val compact = h < ctx.dp(110)
         val box = view as LinearLayout
-        if (compact) box.setPadding(ctx.dp(10), ctx.dp(5), ctx.dp(10), ctx.dp(5))
+        // Gestapelt: oben mehr Luft, damit die Uhrzeit nicht am oberen Rand klebt
+        if (stacked) box.setPadding(ctx.dp(10), ctx.dp(18), ctx.dp(10), ctx.dp(2))
+        else if (compact) box.setPadding(ctx.dp(10), ctx.dp(5), ctx.dp(10), ctx.dp(5))
         else box.setPadding(ctx.dp(14), ctx.dp(12), ctx.dp(14), ctx.dp(12))
         if (analog) dateView.visibility = if (compact) View.GONE else View.VISIBLE
         if (!analog) {
@@ -333,6 +343,11 @@ class ClockTile(ctx: Context, private val embedded: Boolean = false) : Tile(ctx)
                 }
                 dateView.gravity = Gravity.CENTER
                 box.requestLayout()
+            }
+            // Mit zwei Datumszeilen bekommt das Datum mehr Höhe
+            if (!flatMode) {
+                (timeView.layoutParams as LinearLayout.LayoutParams).weight = if (stacked) 1.25f else 2f
+                timeView.requestLayout()
             }
             tileW = w
             if (embedded) update()
