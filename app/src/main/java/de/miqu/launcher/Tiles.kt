@@ -659,6 +659,30 @@ class MediaTile(ctx: Context) : Tile(ctx) {
 
     private var lastSessionLog = ""
 
+    // Die übrigen Sitzungen: startet dort die Wiedergabe, wechselt die Kachel dorthin
+    private val others = mutableListOf<Pair<MediaController, MediaController.Callback>>()
+
+    private fun unwatchOthers() {
+        for ((c, cb) in others) c.unregisterCallback(cb)
+        others.clear()
+    }
+
+    private fun watchOthers(list: List<MediaController>?) {
+        unwatchOthers()
+        for (c in list.orEmpty()) {
+            if (c.sessionToken == controller?.sessionToken) continue
+            val cb = object : MediaController.Callback() {
+                override fun onPlaybackStateChanged(state: PlaybackState?) {
+                    if (state?.state == PlaybackState.STATE_PLAYING &&
+                        controller?.playbackState?.state != PlaybackState.STATE_PLAYING
+                    ) pick(list)
+                }
+            }
+            c.registerCallback(cb)
+            others.add(c to cb)
+        }
+    }
+
     private fun pick(list: List<MediaController>?) {
         // Protokoll: welche Medien-Sitzungen sind aktiv? (leer = die App meldet sich nicht beim System)
         val summary = if (list.isNullOrEmpty()) "keine" else list.joinToString("; ") {
@@ -670,10 +694,16 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             Logger.log(ctx, "Medien-Sitzungen: $summary")
         }
         controller?.unregisterCallback(callback)
-        controller = list?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-            ?: list?.firstOrNull()
+        // Nur eine spielende App darf die gewählte Musik-App ablösen. Ruhende Sitzungen
+        // (z. B. Android Auto, das auf eine Verbindung wartet) zählen nicht
+        val playing = list?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        val saved = prefs.mediaPackage
+        controller = playing
+            ?: list?.firstOrNull { it.packageName == saved }
+            ?: if (saved == null) list?.firstOrNull() else null
         controller?.registerCallback(callback)
-        controller?.packageName?.let { prefs.mediaPackage = it }
+        playing?.packageName?.let { prefs.mediaPackage = it }
+        watchOthers(list)
         render()
     }
 
@@ -818,6 +848,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             // ignorieren
         }
         handler.removeCallbacks(ticker)
+        unwatchOthers()
         controller?.unregisterCallback(callback)
         controller = null
     }

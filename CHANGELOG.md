@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.75
+
+### Behoben
+- Die Musik-Kachel wechselt nicht mehr von selbst auf eine App, die nichts abspielt (z. B. Android Auto, das auf eine Verbindung wartet). Steht noch die falsche App drin, einmal die gewünschte Musik-App wählen.
+
 ## 1.74
 
 ### Neu
@@ -8,6 +13,7 @@
 - Schutz gegen das Beenden durch die HU: Der Launcher meldet dafür eine leere Tastatur an, die nie benutzt wird und nicht aktiviert werden muss.
 - Anordnung "Karte als Hintergrund": Die Transparenz gilt jetzt für Status, Uhr/Wetter und Media. Einstellbar per langem Tipp auf eine Kachel oder unter "Kachel-Transparenz".
 - Hohe Uhr-Kachel: Uhrzeit, Wochentag und Datum stehen untereinander.
+- Antworten auf Nachrichten per Spracheingabe funktioniert jetzt.
 
 ### Behoben
 - Kein Autostart mehr während der Fahrt, wenn die HU fälschlich "Bildschirm an" meldet.
