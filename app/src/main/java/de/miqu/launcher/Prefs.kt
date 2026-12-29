@@ -41,17 +41,18 @@ class Prefs(ctx: Context) {
         set(v) { sp.edit().putBoolean("hide_nav_notif", v).apply() }
 
     /** Gespeicherte Ziele für den Pfeil im Dock: Name und Adresse */
-    class Destination(val name: String, val address: String)
+    /** contact = true: aus dem Telefonbuch des Handys geladen, wird beim nächsten Laden ersetzt */
+    class Destination(val name: String, val address: String, val contact: Boolean = false)
 
     fun destinations(): List<Destination> = try {
         val a = org.json.JSONArray(sp.getString("destinations", "[]"))
-        (0 until a.length()).map { Destination(a.getJSONObject(it).optString("n"), a.getJSONObject(it).optString("a")) }
+        (0 until a.length()).map { val o = a.getJSONObject(it); Destination(o.optString("n"), o.optString("a"), o.optBoolean("c")) }
             .filter { it.address.isNotBlank() }
     } catch (e: Exception) { emptyList() }
 
     fun setDestinations(list: List<Destination>) {
         val a = org.json.JSONArray()
-        for (x in list) a.put(org.json.JSONObject().put("n", x.name).put("a", x.address))
+        for (x in list) a.put(org.json.JSONObject().put("n", x.name).put("a", x.address).put("c", x.contact))
         sp.edit().putString("destinations", a.toString()).apply()
     }
 
@@ -239,6 +240,13 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("safety_hint_shown", false)
         set(v) {
             sp.edit().putBoolean("safety_hint_shown", v).apply()
+        }
+
+    /** Hinweis "Nachrichten-App aktualisieren" (ab 1.76) wurde bestätigt */
+    var companionNoteSeen: Boolean
+        get() = sp.getBoolean("companion_note_176", false)
+        set(v) {
+            sp.edit().putBoolean("companion_note_176", v).apply()
         }
 
     var setupDone: Boolean

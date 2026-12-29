@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.76
+
+**Wichtig: Bitte auch die Nachrichten-App auf dem Handy auf 1.7 aktualisieren.** Danach dort den Benachrichtigungszugriff einmal aus- und wieder einschalten.
+
+### Neu
+- Langer Druck auf den Navi-Pfeil: "Adressen aus Telefonbuch laden" holt die Kontakt-Adressen vom Handy zu den Zielen. Dafür die Nachrichten-App aktualisieren und dort den Zugriff auf die Kontakte erlauben.
+
 ## 1.75
 
 ### Behoben

@@ -81,6 +81,7 @@ class MainActivity : Activity() {
             runAutostartIfNeeded()
             resumeAutostartIfKilled()
             handleWakeIntent(intent)
+            handler.post { showCompanionNote() }
         }
         else if (!prefs.safetyHintShown) handler.post { showSafetyHint { showSetup() } }
         else handler.post { showSetup() }
@@ -1169,9 +1170,43 @@ class MainActivity : Activity() {
         val items = ArrayList<MenuItemDef>()
         for (x in list) items.add(MenuItemDef(if (x.name.isBlank()) x.address else x.name) { startNavigationTo(x) })
         items.add(MenuItemDef("Ziel hinzufügen", true) { addDestination() })
+        items.add(MenuItemDef("Adressen aus Telefonbuch laden") { loadContactAddresses() })
         if (list.isNotEmpty()) items.add(MenuItemDef("Ziel löschen") { deleteDestination() })
         items.add(MenuItemDef("Navigations-App wählen") { chooseNavApp() })
         showBigMenu(this, "Ziele", items)
+    }
+
+    /** Einmal nach dem Update, nur wenn ein Handy gekoppelt ist. Neu eingerichtete bekommen gleich die neue App */
+    private fun showCompanionNote() {
+        if (prefs.companionNoteSeen || isFinishing) return
+        if (prefs.phoneCode.isEmpty()) {
+            prefs.companionNoteSeen = true
+            return
+        }
+        showBigMenu(
+            this, "Nachrichten-App aktualisieren",
+            listOf(MenuItemDef("OK", accent = true) { prefs.companionNoteSeen = true }),
+            message = tr("Bitte MiQu Nachrichten auf dem Handy aktualisieren. Nur mit der neuen Version lassen sich Adressen aus dem Telefonbuch laden. Danach am Handy den Benachrichtigungszugriff einmal aus- und wieder einschalten."),
+            showClose = false
+        )
+    }
+
+    /** Holt die Adressen vom Handy und speichert sie bei den Zielen. Eigene Ziele bleiben unverändert */
+    private fun loadContactAddresses() {
+        Toast.makeText(this, tr("Adressen werden geladen …"), Toast.LENGTH_SHORT).show()
+        PhoneBridge.requestAddresses { list, error ->
+            if (list == null) {
+                Toast.makeText(this, error, Toast.LENGTH_LONG).show()
+            } else if (list.isEmpty()) {
+                Toast.makeText(this, tr("Keine Kontakte mit Adresse gefunden"), Toast.LENGTH_LONG).show()
+            } else {
+                val own = prefs.destinations().filterNot { it.contact }
+                val loaded = list.map { Prefs.Destination(it.first, it.second, true) }
+                    .sortedBy { it.name.lowercase() }
+                prefs.setDestinations(own + loaded)
+                if (!isFinishing) showDestinations()
+            }
+        }
     }
 
     private fun startNavigationTo(x: Prefs.Destination) {
@@ -1182,7 +1217,8 @@ class MainActivity : Activity() {
             val i = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (pkg != null) i.setPackage(pkg)
             startActivity(i)
-            Logger.log(this, "Ziel gestartet: " + x.name)
+            // Kontaktnamen gehören nicht ins Protokoll
+            Logger.log(this, "Ziel gestartet: " + if (x.contact) "(aus Telefonbuch)" else x.name)
         } catch (e: Exception) {
             Logger.log(this, "Ziel nicht gestartet (" + e.javaClass.simpleName + ")")
             Toast.makeText(this, tr("Navigation konnte nicht gestartet werden"), Toast.LENGTH_LONG).show()

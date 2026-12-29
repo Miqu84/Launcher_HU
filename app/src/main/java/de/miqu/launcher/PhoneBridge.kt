@@ -317,6 +317,19 @@ object PhoneBridge {
                         else tr("Senden nicht möglich, bitte in der App antworten") + (if (why.isEmpty()) "" else " ($why)")
                     )
                 }
+                "addr" -> {
+                    val a = o.optJSONArray("list")
+                    val list = (0 until (a?.length() ?: 0)).map {
+                        val x = a!!.getJSONObject(it)
+                        x.optString("n") to x.optString("a")
+                    }.filter { it.second.isNotBlank() }
+                    val ok = o.optBoolean("ok")
+                    appCtx?.let { Logger.log(it, "Handy: " + if (ok) "${list.size} Adressen empfangen" else "Adressen nicht gelesen (${o.optString("why")})") }
+                    finishAddresses(
+                        if (ok) list else null,
+                        if (ok) "" else tr("Bitte in MiQu Nachrichten am Handy den Zugriff auf die Kontakte erlauben.")
+                    )
+                }
                 "removed" -> {
                     // Der Eintrag in "dismissed" bleibt bewusst stehen: manche Apps stellen die Meldung gleich neu ein
                     synchronized(msgs) { msgs.remove(o.optString("id")) }
@@ -363,6 +376,35 @@ object PhoneBridge {
             appCtx?.let { Logger.log(it, "Handy: vorgemerkte Antwort wird jetzt gesendet") }
             sendReply(q.id, q.text)
         }
+    }
+
+    private var addressDone: ((List<Pair<String, String>>?, String) -> Unit)? = null
+
+    private fun finishAddresses(list: List<Pair<String, String>>?, error: String) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            val done = addressDone
+            addressDone = null
+            done?.invoke(list, error)
+        }
+    }
+
+    /** Alle Kontakte mit Adresse vom Handy holen (Name und Anschrift). Antwort kommt auf dem Haupt-Thread */
+    fun requestAddresses(done: (List<Pair<String, String>>?, String) -> Unit) {
+        if (!connected || out == null) {
+            done(null, tr("Handy nicht verbunden."))
+            return
+        }
+        addressDone = done
+        appCtx?.let { Logger.log(it, "Handy: Adressen angefordert") }
+        // Senden nicht auf dem Haupt-Thread
+        kotlin.concurrent.thread { send(JSONObject().put("t", "getaddr")) }
+        // Eine ältere Nachrichten-App kennt die Anfrage nicht und antwortet nie
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (addressDone === done) {
+                appCtx?.let { Logger.log(it, "Handy: keine Antwort auf die Adress-Anfrage") }
+                finishAddresses(null, tr("Keine Antwort vom Handy. Bitte MiQu Nachrichten am Handy aktualisieren."))
+            }
+        }, 15_000L)
     }
 
     private val noticeDue = mutableSetOf<String>()

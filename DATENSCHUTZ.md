@@ -20,7 +20,7 @@ Die Dienste verarbeiten die Daten nach ihren eigenen Datenschutzerklärungen. Re
 Wenn du ihn erlaubst, liest der Launcher Benachrichtigungen von Musik- und Navigations-Apps, um sie anzuzeigen. Die Inhalte werden nur auf dem Gerät verarbeitet und nicht an den Entwickler übertragen.
 
 ## 5. Nachrichten vom Handy
-Mit der Begleit-App MiQu Nachrichten werden Nachrichten-Benachrichtigungen (Absender, Text) direkt zwischen Handy und Auto übertragen, über das WLAN, verschlüsselt mit deinem Koppelcode. Es gibt keinen Server des Entwicklers. Die Nachrichten werden nicht dauerhaft gespeichert. Antworten werden über das Handy gesendet.
+Mit der Begleit-App MiQu Nachrichten werden Nachrichten-Benachrichtigungen (Absender, Text) direkt zwischen Handy und Auto übertragen, über das WLAN, verschlüsselt mit deinem Koppelcode. Es gibt keinen Server des Entwicklers. Die Nachrichten werden nicht dauerhaft gespeichert. Antworten werden über das Handy gesendet. Nur wenn du im Launcher "Adressen aus Telefonbuch laden" wählst und der Begleit-App den Zugriff auf die Kontakte erlaubt hast, werden Namen und Anschriften deiner Kontakte auf demselben Weg übertragen und auf der Head Unit bei den Zielen gespeichert. Telefonnummern werden dabei nicht übertragen. Du kannst die Einträge im Launcher wieder löschen.
 
 ## 6. Sprachfunktionen
 Vorlesen und Spracheingabe laufen über die Sprachdienste deines Geräts (zum Beispiel von Google). Der Entwickler hat darauf keinen Zugriff.

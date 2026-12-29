@@ -132,6 +132,13 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 8) render()
+        if (requestCode == 9) {
+            // Fragt Android nicht mehr nach, hilft nur noch die App-Info
+            if (grantResults.firstOrNull() != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                !shouldShowRequestPermissionRationale(android.Manifest.permission.READ_CONTACTS)
+            ) openAppInfo()
+            render()
+        }
         if (requestCode == 7 && grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) sendTest()
     }
 
@@ -180,6 +187,14 @@ class MainActivity : Activity() {
         add(label("5. Testen", 17f, Color.WHITE, true), 24)
         add(button("Testnachricht ans Auto schicken") { sendTest() })
         add(label("Schickt eine Meldung an dieses Handy. Im Auto sollte die Glocke einen roten Punkt zeigen, und du kannst per Sprache darauf antworten.", 13f, dim), 6)
+
+        val contactsOk = checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        add(label("6. Adressen für die Navigation (freiwillig)", 17f, Color.WHITE, true), 24)
+        add(label("Kontakte: " + if (contactsOk) "erlaubt" else "nicht erlaubt", 16f, if (contactsOk) good else dim, true), 8)
+        if (!contactsOk) add(button("Zugriff auf Kontakte erlauben") {
+            requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 9)
+        })
+        add(label("Nur dann kann der Launcher im Auto Namen und Anschriften aus dem Telefonbuch laden. Telefonnummern werden nicht übertragen.", 13f, dim), 6)
 
         add(label("Status: " + PhoneListener.status, 16f, Color.WHITE), 28)
         if (PhoneListener.btStatus.isNotEmpty()) add(label(PhoneListener.btStatus, 13f, dim), 4)

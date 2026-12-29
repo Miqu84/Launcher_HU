@@ -2,6 +2,7 @@ package de.miqu.launcher.phone
 
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.provider.ContactsContract.CommonDataKinds.StructuredPostal
 import org.json.JSONObject
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -240,9 +241,44 @@ class PhoneListener : NotificationListenerService() {
                     )
                 }
                 "dismiss" -> cancelNotification(id)
+                "getaddr" -> send(addresses())
             }
         } catch (e: Exception) {
             // ungültige Zeile ignorieren
+        }
+    }
+
+    /** Kontakte mit Anschrift für die Navigation im Auto. Nur auf Anfrage und nur mit Kontakt-Recht */
+    private fun addresses(): JSONObject {
+        val answer = JSONObject().put("t", "addr")
+        if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return answer.put("ok", false).put("why", "perm")
+        }
+        return try {
+            val found = LinkedHashSet<Pair<String, String>>()
+            contentResolver.query(
+                StructuredPostal.CONTENT_URI,
+                arrayOf(StructuredPostal.DISPLAY_NAME, StructuredPostal.FORMATTED_ADDRESS, StructuredPostal.TYPE),
+                null, null, null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val name = c.getString(0).orEmpty()
+                    val address = c.getString(1).orEmpty().lines().map { it.trim() }
+                        .filter { it.isNotEmpty() }.joinToString(", ")
+                    if (address.isEmpty()) continue
+                    val kind = when (c.getInt(2)) {
+                        StructuredPostal.TYPE_HOME -> "privat"
+                        StructuredPostal.TYPE_WORK -> "Arbeit"
+                        else -> ""
+                    }
+                    found.add((if (kind.isEmpty() || name.isEmpty()) name else "$name ($kind)") to address)
+                }
+            }
+            val list = org.json.JSONArray()
+            for ((n, a) in found) list.put(JSONObject().put("n", n).put("a", a))
+            answer.put("ok", true).put("list", list)
+        } catch (e: Exception) {
+            answer.put("ok", false).put("why", e.javaClass.simpleName)
         }
     }
 
