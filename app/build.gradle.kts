@@ -1,4 +1,4 @@
-// Änderungen je Version: siehe CHANGELOG.md im Hauptordner
+// Änderungen je Version: siehe CHANGELOG.md im Hauptordner (Release 1.81)
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
