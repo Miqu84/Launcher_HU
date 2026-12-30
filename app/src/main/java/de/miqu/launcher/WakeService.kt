@@ -28,6 +28,10 @@ class WakeService : Service() {
         // So lange muss die HU aus gewesen sein, damit der Autostart läuft
         private const val MIN_SLEEP_MS = 5000L
         private const val MIN_OFF_MS = 5000L
+        // Systemwert der HCT/Microntek-Firmware: 0 = per Taste ausgeschaltet, 1 = wieder an
+        private const val HU_KEY = "hasStartApp"
+        // Beim Einschalten holt die Firmware die zuletzt offene App zurück; erst danach den Launcher holen
+        private const val HU_WAKE_DELAY_MS = 2500L
 
         /** Extra am Start des Launchers: die HU war aus, der Autostart soll laufen */
         const val EXTRA_WAKE = "de.miqu.launcher.WAKE"
@@ -79,6 +83,31 @@ class WakeService : Service() {
         }
     }
 
+    // Seit wann die Firmware "aus" meldet, 0 = an. Android selbst merkt bei der Taste der HU nichts davon
+    private var huOffSince = 0L
+
+    private fun huState(): String? = try {
+        android.provider.Settings.System.getString(contentResolver, HU_KEY)
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun onHuState() {
+        val now = SystemClock.elapsedRealtime()
+        when (huState()) {
+            "0" -> if (huOffSince == 0L) {
+                huOffSince = now
+                Logger.log(this, "Aufwach-Dienst: HU ausgeschaltet (Firmware)")
+            }
+            "1" -> if (huOffSince > 0L) {
+                val off = now - huOffSince
+                huOffSince = 0L
+                Logger.log(this, "Aufwach-Dienst: HU eingeschaltet (Firmware) nach " + off / 1000 + " s")
+                if (off >= MIN_OFF_MS) handler.postDelayed({ wake() }, HU_WAKE_DELAY_MS)
+            }
+        }
+    }
+
     // Geänderte Systemwerte: Vielleicht setzt die Firmware beim Ausschalten einen davon
     private val lastChange = HashMap<String, Long>()
 
@@ -86,6 +115,10 @@ class WakeService : Service() {
         override fun onChange(selfChange: Boolean, uri: android.net.Uri?) {
             val key = uri?.lastPathSegment ?: return
             val table = uri.pathSegments.firstOrNull() ?: return
+            if (table == "system" && key == HU_KEY) {
+                onHuState()
+                return
+            }
             val now = SystemClock.elapsedRealtime()
             // Werte, die sich ständig ändern, höchstens alle 10 s
             if (now - (lastChange[key] ?: -10000L) < 10000L) return
@@ -196,6 +229,7 @@ class WakeService : Service() {
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOn, f, Context.RECEIVER_NOT_EXPORTED)
             else registerReceiver(screenOn, f)
             lastTick = 0L
+            huOffSince = if (huState() == "0") SystemClock.elapsedRealtime() else 0L
             (getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager)
                 .registerDisplayListener(displayListener, handler)
             contentResolver.registerContentObserver(android.provider.Settings.System.CONTENT_URI, true, settingsObserver)

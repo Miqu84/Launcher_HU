@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.77
+
+### Neu
+- Die Home-Taste schließt jetzt die Einstellungen des Launchers.
+- Das Protokoll hält mehr zum Aus- und Einschalten der HU fest (Anzeige, Lautstärke, Namen geänderter Systemwerte).
+
+### Behoben
+- Autostart nach Ausschalten per Taste an der HU: Der Launcher erkennt das jetzt über die Firmware (HCT/Microntek) und holt sich nach dem Einschalten wieder nach vorn, auch wenn vorher z. B. die Systemeinstellungen offen waren. Neu, bitte Rückmeldung geben.
+- Der Pfeil auf der Karte folgt Kurven besser.
+- Anordnung "Karte als Hintergrund": Status- und Media-Kachel haben dieselbe Farbe und Transparenz wie die Uhr-Kachel.
+
 ## 1.76
 
 **Wichtig: Bitte auch die Nachrichten-App auf dem Handy auf 1.7 aktualisieren.** Danach dort den Benachrichtigungszugriff einmal aus- und wieder einschalten.
