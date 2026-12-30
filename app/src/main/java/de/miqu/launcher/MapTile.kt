@@ -36,6 +36,18 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
 
+/** Ob die Karte gerade dunkel gezeichnet wird; die Kacheln darüber richten sich danach. */
+object MapNight {
+    var on = false
+        private set
+    var listener: (() -> Unit)? = null
+
+    fun set(night: Boolean) {
+        on = night
+        listener?.invoke()
+    }
+}
+
 /**
  * Eingebaute Vektorkarte (OpenFreeMap / OpenStreetMap, MapLibre): dunkel, gekippt, mit 3D-Gebäuden
  * und der Fahrtrichtung nach oben. Braucht kein Root und kein Freeform-Fenster.
@@ -512,6 +524,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
             raw
         }
         nightApplied = night
+        MapNight.set(night)
         styleReady = false
         m.setStyle(Style.Builder().fromJson(json)) { style ->
             styleReady = true

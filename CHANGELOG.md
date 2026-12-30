@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.79
+
+### Neu
+- Anordnung "Karte als Hintergrund": Schaltet die Karte auf Nacht, werden die Hintergründe von Status, Uhr/Wetter und Media etwas heller, damit sie sich von der Karte abheben.
+
 ## 1.78
 
 ### Sonstiges

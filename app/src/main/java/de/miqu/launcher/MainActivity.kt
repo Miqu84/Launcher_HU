@@ -162,6 +162,8 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         started = true
+        MapNight.listener = { tintMapTiles() }
+        tintMapTiles()
         tiles.forEach { it?.onStart() }
         handler.removeCallbacks(themeTicker)
         handler.postDelayed(themeTicker, 60000L)
@@ -1144,6 +1146,23 @@ class MainActivity : Activity() {
         holder.addView(tile.view, FrameLayout.LayoutParams(MATCH, MATCH))
         holder.post { tile.onResized(holder.width, holder.height) }
         if (started) tile.onStart()
+        tintMapTiles()
+    }
+
+    /** Anordnung 9: Über der dunklen Karte werden die Kachel-Hintergründe etwas heller, damit sie sich abheben. */
+    private fun tintMapTiles() {
+        val lighten = prefs.layoutMode == 9 && prefs.slot(0) == TileType.MAP && MapNight.on
+        // Jede Farbe um denselben Betrag anheben, die Durchsichtigkeit bleibt
+        val add = 38f
+        val filter = if (lighten) android.graphics.ColorMatrixColorFilter(
+            floatArrayOf(
+                1f, 0f, 0f, 0f, add,
+                0f, 1f, 0f, 0f, add,
+                0f, 0f, 1f, 0f, add,
+                0f, 0f, 0f, 1f, 0f
+            )
+        ) else null
+        for (i in 1..3) tiles[i]?.view?.background?.mutate()?.colorFilter = filter
     }
 
     fun chooseTile(i: Int) {
