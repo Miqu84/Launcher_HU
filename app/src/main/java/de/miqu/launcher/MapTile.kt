@@ -668,19 +668,29 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         }
     }
 
-    // Weiche Bewegung: Zwischen zwei GPS-Meldungen (etwa jede Sekunde) wird die Kamera
-    // mit rund 30 Bildern pro Sekunde mitgeführt und danach in Fahrtrichtung weitergeschätzt.
+    // Weiche Bewegung: Zwischen zwei GPS-Meldungen (etwa jede Sekunde) wird die Kamera mit rund
+    // 30 Bildern pro Sekunde geführt. In Kurven folgt sie einem Bogen, dessen Krümmung sich aus der
+    // Änderung der Fahrtrichtung ergibt; Position und Kartendrehung gehören dabei zum selben Zeitpunkt.
     private var curLat = 0.0
     private var curLon = 0.0
     private var curBear = 0.0
     private var curZoom = 17.0
-    private var fromLat = 0.0
-    private var fromLon = 0.0
-    private var toLat = 0.0
-    private var toLon = 0.0
-    private var velLat = 0.0
-    private var velLon = 0.0
-    private var targetBear = 0.0
+    // Stand der letzten GPS-Meldung
+    private var fixLat = 0.0
+    private var fixLon = 0.0
+    private var fixSpeed = 0.0
+    private var fixBear = 0.0
+    /** Drehrate in Grad pro Sekunde, rechts herum positiv */
+    private var turnRate = 0.0
+    private var lastBear: Double? = null
+    private var lastBearNanos = 0L
+    // Sprung zwischen alter Schätzung und neuer Meldung, wird weich ausgeglichen
+    private var errLat = 0.0
+    private var errLon = 0.0
+    private var errBear = 0.0
+    private var errSum = 0.0
+    private var errMax = 0.0
+    private var errCount = 0
     private var targetZoom = 17.0
     private var targetTilt = 60.0
     private var fixStart = 0L
@@ -700,33 +710,68 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         }
     }
 
+    private fun angleDiff(a: Double, b: Double): Double {
+        var d = (a - b) % 360.0
+        if (d > 180) d -= 360.0
+        if (d < -180) d += 360.0
+        return d
+    }
+
+    /** Geschätzte Position und Fahrtrichtung zum Zeitpunkt [now]: Breite, Länge, Richtung */
+    private fun estimate(now: Long): Triple<Double, Double, Double> {
+        // Höchstens 2,5 s über die erwartete nächste Meldung hinaus schätzen
+        val el = (now - fixStart).coerceIn(0L, fixDur + 2500L)
+        // Sekunden ab der letzten Meldung; negativ heißt: noch auf dem Weg dorthin
+        val t = (el - fixDur + prefs.mapLead) / 1000.0
+        // Höchstens 1,5 s weit in die Zukunft abbiegen, danach geradeaus
+        val turning = t.coerceAtMost(1.5)
+        val b0 = Math.toRadians(fixBear)
+        val w = Math.toRadians(turnRate)
+        val b1 = b0 + w * turning
+        var north: Double
+        var east: Double
+        if (Math.abs(w) < 0.001) {
+            north = fixSpeed * turning * Math.cos(b0)
+            east = fixSpeed * turning * Math.sin(b0)
+        } else {
+            north = fixSpeed / w * (Math.sin(b1) - Math.sin(b0))
+            east = fixSpeed / w * (Math.cos(b0) - Math.cos(b1))
+        }
+        north += fixSpeed * (t - turning) * Math.cos(b1)
+        east += fixSpeed * (t - turning) * Math.sin(b1)
+        val lat = fixLat + north / 111320.0
+        val lon = fixLon + east / (111320.0 * Math.cos(Math.toRadians(fixLat)).coerceAtLeast(0.1))
+        return Triple(lat, lon, (Math.toDegrees(b1) + 360.0) % 360.0)
+    }
+
     private fun stepCamera(now: Long) {
         val m = map ?: return
-        val el = now - fixStart
-        val lat: Double
-        val lon: Double
-        if (el <= fixDur) {
-            val t = el / fixDur.toDouble()
-            lat = fromLat + (toLat - fromLat) * t
-            lon = fromLon + (toLon - fromLon) * t
-        } else {
-            // Weiter in Fahrtrichtung schätzen, bis die nächste Meldung kommt (höchstens 2,5 s)
-            val extra = ((el - fixDur) / 1000.0).coerceAtMost(2.5)
-            lat = toLat + velLat * extra
-            lon = toLon + velLon * extra
-        }
-        curLat = lat
-        curLon = lon
-        var diff = targetBear - curBear
-        while (diff > 180) diff -= 360
-        while (diff < -180) diff += 360
-        curBear = (curBear + diff * 0.15 + 360.0) % 360.0
+        val (lat, lon, bear) = estimate(now)
+        val rest = Math.exp(-(now - fixStart).coerceAtLeast(0L) / 400.0)
+        curLat = lat + errLat * rest
+        curLon = lon + errLon * rest
+        curBear = (bear + errBear * rest + 360.0) % 360.0
         curZoom += (targetZoom - curZoom) * 0.08
         val cp = CameraPosition.Builder()
             .target(LatLng(curLat, curLon))
             .zoom(curZoom).tilt(targetTilt).bearing(if (targetTilt > 0) curBear else 0.0)
             .build()
         m.moveCamera(CameraUpdateFactory.newCameraPosition(cp))
+    }
+
+    /** Etwa einmal pro Minute Fahrt ins Protokoll, ohne Positionsdaten */
+    private fun logDeviation(meters: Double) {
+        errSum += meters
+        errMax = Math.max(errMax, meters)
+        if (++errCount < 60) return
+        Logger.log(
+            mapView.context,
+            "Karte: Pfeil-Korrektur je GPS-Meldung im Mittel %.1f m, höchstens %.1f m, Vorlauf %d ms"
+                .format(errSum / errCount, errMax, prefs.mapLead)
+        )
+        errSum = 0.0
+        errMax = 0.0
+        errCount = 0
     }
 
     private fun startAnimation() {
@@ -770,7 +815,6 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         if (!styleReady) return
         val now = android.os.SystemClock.elapsedRealtime()
         if (loc.hasBearing() && loc.speed > 1.5f) bearing = loc.bearing.toDouble()
-        targetBear = bearing
         targetTilt = prefs.mapTilt.toDouble()
         // Je schneller, desto weiter heraus: langsam in der Stadt nah, auf der Autobahn weit
         val kmh = if (loc.hasSpeed()) loc.speed * 3.6 else 0.0
@@ -779,45 +823,60 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
             "light" -> (17.6 - (kmh / 100.0) * 1.3).coerceIn(16.0, 17.6)
             else -> (17.8 - (kmh - 20.0).coerceAtLeast(0.0) / 100.0 * 3.0).coerceIn(14.6, 17.8)
         }
+        val fresh = !gotFix || first || !running
         if (!gotFix) {
             gotFix = true
             gpsHint.visibility = View.GONE
             puck.visibility = View.VISIBLE
-            curLat = loc.latitude
-            curLon = loc.longitude
-            curBear = bearing
             curZoom = targetZoom
-            fromLat = curLat
-            fromLon = curLon
-        } else {
-            fromLat = curLat
-            fromLon = curLon
         }
-        // Geschwindigkeit in Grad pro Sekunde, nur bei echter Fahrt
-        if (loc.hasSpeed() && loc.speed > 1.5f && loc.hasBearing()) {
-            val b = Math.toRadians(loc.bearing.toDouble())
-            velLat = loc.speed * Math.cos(b) / 111320.0
-            velLon = loc.speed * Math.sin(b) / (111320.0 * Math.cos(Math.toRadians(loc.latitude)).coerceAtLeast(0.1))
-        } else {
-            velLat = 0.0
-            velLon = 0.0
+        val moving = loc.hasSpeed() && loc.speed > 1.5f && loc.hasBearing()
+        // Drehrate aus zwei aufeinanderfolgenden Meldungen, nur bei echter Fahrt
+        var rate = 0.0
+        val prev = lastBear
+        val dt = (loc.elapsedRealtimeNanos - lastBearNanos) / 1e9
+        if (!fresh && moving && loc.speed > 3f && prev != null && dt > 0.5 && dt < 3.0) {
+            rate = (angleDiff(loc.bearing.toDouble(), prev) / dt).coerceIn(-35.0, 35.0)
+            // GPS-Zittern auf gerader Strecke nicht als Kurve werten
+            if (Math.abs(rate) < 1.5) rate = 0.0
         }
-        // Die Karte zeigt die Position etwas voraus: Die Meldung ist schon alt, wenn sie ankommt,
-        // und die Kamera fährt erst innerhalb einer Sekunde dorthin
-        val lead = prefs.mapLead / 1000.0
-        toLat = loc.latitude + velLat * lead
-        toLon = loc.longitude + velLon * lead
+        lastBear = if (moving) loc.bearing.toDouble() else null
+        lastBearNanos = loc.elapsedRealtimeNanos
+
+        // Wo stünde die Karte jetzt ohne die neue Meldung?
+        val old = if (fresh) null else estimate(now)
+        val rest = Math.exp(-(now - fixStart).coerceAtLeast(0L) / 400.0)
+        val oldLat = if (old == null) 0.0 else old.first + errLat * rest
+        val oldLon = if (old == null) 0.0 else old.second + errLon * rest
+        val oldBear = curBear
+
+        fixLat = loc.latitude
+        fixLon = loc.longitude
+        fixSpeed = if (moving) loc.speed.toDouble() else 0.0
+        fixBear = bearing
+        turnRate = rate
         fixDur = if (lastFixAt == 0L || first) 1000L else (now - lastFixAt).coerceIn(400L, 3000L)
         lastFixAt = now
         fixStart = now
-        applyPadding()
-        if (first || !running) {
-            curLat = toLat
-            curLon = toLon
-            fromLat = toLat
-            fromLon = toLon
-            stepCamera(now)
+
+        errLat = 0.0
+        errLon = 0.0
+        errBear = 0.0
+        if (old != null) {
+            val next = estimate(now)
+            val north = (oldLat - next.first) * 111320.0
+            val east = (oldLon - next.second) * 111320.0 * Math.cos(Math.toRadians(fixLat))
+            val off = Math.hypot(north, east)
+            // Große Sprünge (GPS war weg) nicht nachziehen, sondern direkt übernehmen
+            if (off < 80.0) {
+                errLat = oldLat - next.first
+                errLon = oldLon - next.second
+                errBear = angleDiff(oldBear, next.third)
+                if (moving) logDeviation(off)
+            }
         }
+        applyPadding()
+        if (fresh) stepCamera(now)
         if (running) startAnimation()
     }
 

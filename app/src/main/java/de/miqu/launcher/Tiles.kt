@@ -331,7 +331,7 @@ class SpeedTile(ctx: Context, compactOnly: Boolean = false, hideUnit: Boolean = 
     }
 
     override val view: View = FrameLayout(ctx).apply {
-        background = roundedBg(Colors.TILE, ctx.tileRadius()).tileFade(ctx)
+        background = mapTileBackground(ctx, ctx.tileRadius(), Colors.TILE).tileFade(ctx)
         addView(
             gauge,
             FrameLayout.LayoutParams(MATCH, MATCH).apply {
@@ -495,7 +495,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         MediaSessionManager.OnActiveSessionsChangedListener { list -> pick(list) }
 
     private val root = FrameLayout(ctx).apply {
-        background = roundedBg(0xFF18222B.toInt(), ctx.tileRadius()).tileFade(ctx)
+        background = mapTileBackground(ctx, ctx.tileRadius(), 0xFF18222B.toInt()).tileFade(ctx)
         clipToOutline = true
 
         // Bild mit Titel füllt die Kachel; die Tastenleiste liegt halbtransparent davor

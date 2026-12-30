@@ -170,6 +170,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         saveSleepMark()
+        Logger.log(this, "Launcher nicht mehr vorn")
         NavInfo.homeVisible = false
         MediaListener.instance?.restoreNow()
         super.onPause()

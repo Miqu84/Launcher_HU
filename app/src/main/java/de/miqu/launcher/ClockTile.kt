@@ -371,6 +371,18 @@ class ClockTile(ctx: Context, private val embedded: Boolean = false) : Tile(ctx)
     }
 }
 
+/**
+ * Kachel neben der Uhr. Auf der Karte (Anordnung "Karte als Hintergrund") bekommt sie dieselbe Farbe wie die Uhr
+ * und keinen eigenen Alpha-Anteil, damit die eingestellte Transparenz bei allen gleich wirkt.
+ */
+fun mapTileBackground(ctx: Context, radius: Float, normal: Int): android.graphics.drawable.GradientDrawable {
+    if (TileFade.fixed < 0) return roundedBg(normal, radius)
+    // Im hellen Design bleibt die Kachel hell, sonst wäre die dunkle Schrift nicht lesbar
+    val dark = Color.red(Colors.TILE) < 128
+    return if (dark && Prefs(ctx).clockBg != 0) clockBackground(ctx, radius)
+    else roundedBg(normal or 0xFF000000.toInt(), radius)
+}
+
 /** Hintergrund der Uhr nach den Einstellungen (auch für die kombinierte Kachel). */
 fun clockBackground(ctx: Context, radius: Float): android.graphics.drawable.GradientDrawable {
     val bg = Prefs(ctx).clockBg

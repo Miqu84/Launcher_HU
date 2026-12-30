@@ -55,8 +55,38 @@ class WakeService : Service() {
 
     private fun sleepMs() = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis()
 
+    // Nur fürs Protokoll: Was macht die HU beim Ausschalten, wenn "Bildschirm aus" nicht ankommt?
+    private var lastState = ""
+
+    private fun logState(reason: String) {
+        val power = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        val displays = getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager
+        val display = displays.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.state ?: 0
+        val state = "Anzeige=" + display + ", aktiv=" + (if (power.isInteractive) "ja" else "nein")
+        if (state == lastState) return
+        lastState = state
+        Logger.log(this, "Aufwach-Dienst: " + reason + " " + state)
+    }
+
+    private val displayListener = object : android.hardware.display.DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) {}
+        override fun onDisplayRemoved(displayId: Int) {}
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId == android.view.Display.DEFAULT_DISPLAY) logState("Anzeige geändert:")
+        }
+    }
+
+    private var lastTick = 0L
+
     private val tick = object : Runnable {
         override fun run() {
+            // Lücke im Takt: die HU hat den Dienst angehalten, ohne Tiefschlaf zu melden
+            val now = SystemClock.elapsedRealtime()
+            if (lastTick > 0L && now - lastTick > TICK_MS + 4000L) {
+                Logger.log(this@WakeService, "Aufwach-Dienst: angehalten für " + (now - lastTick) / 1000 + " s")
+            }
+            lastTick = now
+            logState("Zustand")
             check()
             handler.postDelayed(this, TICK_MS)
         }
@@ -136,6 +166,9 @@ class WakeService : Service() {
             Logger.log(this, "Aufwach-Dienst: gestartet")
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOn, f, Context.RECEIVER_NOT_EXPORTED)
             else registerReceiver(screenOn, f)
+            lastTick = 0L
+            (getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager)
+                .registerDisplayListener(displayListener, handler)
             handler.postDelayed(tick, TICK_MS)
             // Dienst nach einem Abbruch neu gestartet: Launcher holen, damit er den Autostart nachholt
             handler.postDelayed({
@@ -156,6 +189,8 @@ class WakeService : Service() {
         running = false
         handler.removeCallbacksAndMessages(null)
         try { unregisterReceiver(screenOn) } catch (e: Exception) { }
+        (getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager)
+            .unregisterDisplayListener(displayListener)
         super.onDestroy()
     }
 }
