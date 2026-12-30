@@ -11,6 +11,9 @@
 - Der Pfeil auf der Karte folgt Kurven besser.
 - Anordnung "Karte als Hintergrund": Status- und Media-Kachel haben dieselbe Farbe und Transparenz wie die Uhr-Kachel.
 
+### Nachrichten-App 1.8
+- Neu (Test): "Hotspot automatisch". Der Hotspot geht an, sobald sich das gewählte Bluetooth-Gerät im Auto verbindet, und auf Wunsch nach dem Trennen wieder aus. Freiwillig, braucht eine Bedienungshilfe und die Hotspot-Kachel in den Schnelleinstellungen.
+
 ## 1.76
 
 **Wichtig: Bitte auch die Nachrichten-App auf dem Handy auf 1.7 aktualisieren.** Danach dort den Benachrichtigungszugriff einmal aus- und wieder einschalten.
