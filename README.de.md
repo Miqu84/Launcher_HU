@@ -7,7 +7,7 @@ Android-Auto-ähnlicher Launcher für Head Units. Paketname `de.miqu.launcher`. 
 ## Funktionen
 
 - Frei tauschbare Kacheln: Karte, Uhr (digital/analog), Wetter, Musik, km/h, Status; acht Anordnungen des Startbildschirms (Kachel lange drücken zum Tauschen)
-- Dock unten, links oder rechts: Favoriten, App-Übersicht, Telefon, Sprachsuche, Navigation, Einstellungen
+- Dock unten, links oder rechts: Favoriten, App-Übersicht, Telefon, Spracheingabe (Ziel oder Anruf), Navigation, Einstellungen
 - Eigene Navi-Karte (MapLibre + OpenFreeMap, © OpenStreetMap): 3D-Gebäude, gekippte Ansicht, wählbares Standort-Symbol (Pfeil, Auto, …), Tempolimit-Schild, das bei zu schneller Fahrt blinkt, Gefahrenschilder (Bahnübergänge, Gefahrenstellen)
 - Abbiege-Hinweise aus Google Maps und OsmAnd in der Karte, dazu ein Warnsymbol für einmalige Hinweise (Baustelle, Stau)
 - Musik-Kachel mit Cover, Titel und Tasten
@@ -23,22 +23,46 @@ Die Karte braucht Internet (Kacheln nur teilweise zwischengespeichert, keine Off
 
 > **Google Play Protect:** Die APKs sind selbst signiert und nicht im Play Store. Play Protect kann die Installation bei manchen Android-Versionen warnen oder blockieren. Dann „Trotzdem installieren“ wählen oder Play Protect kurz ausschalten: Play Store > Profilbild > Play Protect > Zahnrad > „Apps mit Play Protect scannen“. Danach wieder einschalten. Die App ist nicht gefährlich.
 
-1. APK installieren, Launcher öffnen, als Standard-Launcher wählen.
-2. Standort-Recht erlauben (Karte, km/h, Wetter).
-3. Benachrichtigungszugriff für „MiQu Car Launcher“ erlauben (Musik-Kachel, Navi-Hinweise). Falls nötig, vorher in der App-Info (drei Punkte oben rechts) „Eingeschränkte Einstellungen zulassen“ wählen.
-4. Navi-App wählen (Einstellungen > Karte).
-5. Nach einem App-Update den Benachrichtigungszugriff bei Bedarf einmal aus- und wieder einschalten.
+### 1. Launcher auf der Head Unit
 
-Probleme? Einstellungen > Hilfe > Protokoll teilen (erzeugt eine TXT-Datei).
+1. `MiQu-Car-Launcher-….apk` aus dem [neuesten Release](https://github.com/Miqu84/Launcher_HU/releases/latest) installieren und öffnen. Der Einrichtungs-Assistent führt durch die Schritte, jeden kann man überspringen. Später erneut starten: Einstellungen > Einrichtung.
+2. **Standard-Startbildschirm:** MiQu Car Launcher wählen und „Immer“ antippen.
+3. **Standort** erlauben (Karte, km/h, Wetter).
+4. **Benachrichtigungszugriff** einschalten (Musik-Kachel, Navi-Hinweise). Ist der Schalter grau: App-Info, drei Punkte oben rechts, „Eingeschränkte Einstellungen zulassen“.
+5. **Navigations-App und Musik-App** wählen.
+6. Nach einem Update den Benachrichtigungszugriff bei Bedarf einmal aus- und wieder einschalten.
 
-## Nachrichten vom Handy (MiQu Nachrichten)
+**Freiwillig:**
 
-Die Begleit-App läuft auf dem Handy und gibt Nachrichten (WhatsApp, SMS, Telegram, …) verschlüsselt über den Hotspot des Handys an den Launcher weiter. Alles bleibt zwischen Handy und Auto, nichts läuft über das Internet.
+- **Autostart** (Einstellungen > Autostart): Apps, die sich nach dem Einschalten nacheinander öffnen.
+- **Nutzungszugriff** (Einstellungen > Autostart > „Genaues Warten erlauben“): Der Autostart wartet, bis eine App wirklich vorn ist, und die Media-Kachel erkennt das FM-Radio auch, wenn es nicht über den Launcher geöffnet wurde.
+- **Anordnung, Kacheln, Dock:** Kachel lange drücken zum Tauschen, alles Weitere unter Einstellungen > Startbildschirm.
 
-1. „MiQu Nachrichten“ auf dem Handy installieren (im Release des Launchers und im eigenen Release `phone-v…`).
-2. Benachrichtigungszugriff erlauben. **Nach jedem Update der Handy-App den Zugriff einmal aus- und wieder einschalten.**
-3. 8-stelligen Koppelcode im Launcher eingeben: Einstellungen > Apps > „Handy für Nachrichten“ (oder im Einrichtungs-Assistenten).
-4. Mit „Testnachricht ans Auto schicken“ in der Handy-App prüfen.
+### 2. Handy-App „MiQu Nachrichten“ (freiwillig)
+
+Nötig für Nachrichten, Antworten, Anrufe und Kontakt-Adressen. Alles läuft verschlüsselt direkt zwischen Handy und Auto, nichts über das Internet. Die Punkte in der App sind nummeriert:
+
+1. `MiQu-Nachrichten-….apk` aus demselben Release auf dem Handy installieren.
+2. **Benachrichtigungszugriff** erlauben (grauer Schalter: siehe oben). **Nach jedem Update der Handy-App einmal aus- und wieder einschalten.**
+3. **Koppelcode** im Launcher eingeben: Einstellungen > Apps > „Handy für Nachrichten“.
+4. **Verbindung:** per Bluetooth (HU mit dem Handy gekoppelt, Bluetooth-Recht erlauben) oder über den WLAN-Hotspot des Handys. Karte und Verkehr brauchen den Hotspot.
+5. **Akku** auf „Keine Einschränkungen“ stellen und Autostart erlauben, sonst beendet das Handy den Dienst.
+6. Mit **„Testnachricht ans Auto schicken“** prüfen.
+
+### 3. Funktionen mit der Handy-App
+
+| Funktion | Am Handy | Im Auto |
+| --- | --- | --- |
+| Nachrichten lesen und beantworten | Schritte oben | Glocke antippen, vorlesen lassen, per Sprache antworten |
+| Adressen aus dem Telefonbuch | Punkt 6: Zugriff auf Kontakte erlauben | Navi-Pfeil lange drücken > „Adressen aus Telefonbuch laden“ |
+| Anrufen per Sprache | Punkt 7: „Anrufen erlauben“ | Mikrofon antippen, „Ruf Anna an“ oder „Anna anrufen“ sagen |
+| Hotspot automatisch (Test) | Punkt 8, siehe unten | nichts zu tun |
+
+Beim Anrufen sucht und wählt das Handy selbst, Telefonnummern werden nicht ins Auto übertragen. Dafür muss im Launcher die Spracheingabe (nicht ein Sprachassistent) gewählt sein: Mikrofon lange drücken. Alles andere, was man sagt, geht als Ziel an die Navi-App.
+
+**Hotspot automatisch einrichten:** Hotspot-Kachel in die Schnelleinstellungen legen (am besten erste Seite), in der App die Automatik einschalten, das Bluetooth-Gerät im Auto wählen und die Bedienungshilfe „MiQu Hotspot automatisch“ aktivieren. Danach mit den beiden Test-Knöpfen prüfen.
+
+Probleme? Einstellungen > Info und Hilfe > Protokoll teilen.
 
 ## Fehler melden
 
@@ -47,7 +71,6 @@ E-Mail: miqudev84@gmail.com. Hat die HU kein Mail-Programm, die Datei speichern 
 
 ## Noch nicht enthalten
 
-- Antworten auf Nachrichten per Sprache (in Arbeit)
 - Android-Widgets anderer Apps als Kacheln
 
 ## Datenquellen und Lizenzen

@@ -7,7 +7,7 @@ Android-Auto-style launcher for head units. Package `de.miqu.launcher`. **No roo
 ## Features
 
 - Swappable tiles: map, clock (digital/analog), weather, music, speed, status; eight home screen layouts (long-press a tile to swap)
-- Dock at the bottom, left or right: favorites, app grid, phone, voice search, navigation, settings
+- Dock at the bottom, left or right: favorites, app grid, phone, voice input (destination or call), navigation, settings
 - Own navigation map (MapLibre + OpenFreeMap, © OpenStreetMap): 3D buildings, tilted view, selectable position symbol (arrow, car, …), speed-limit sign that blinks when you are too fast, hazard signs (level crossings, danger zones)
 - Turn-by-turn hints from Google Maps and OsmAnd shown in the map, plus a warning icon for one-off alerts (roadworks, traffic jams)
 - Music tile with cover, title and controls
@@ -23,22 +23,46 @@ The map needs an internet connection (tiles are only partly cached, there is no 
 
 > **Google Play Protect:** The APKs are self-signed and not on the Play Store, so Play Protect may warn or block the installation on some Android versions. Choose "Install anyway", or briefly turn it off: Play Store > profile picture > Play Protect > gear > "Scan apps with Play Protect". Turn it back on afterwards. The app is not harmful.
 
-1. Install the APK, open the launcher, set it as the default launcher.
-2. Allow location (map, speed, weather).
-3. Allow notification access for "MiQu Car Launcher" (music tile, navi hints). If asked, first allow "restricted settings" in the app info (three dots, top right).
-4. Choose your navigation app (Settings > Map).
-5. After an app update, switch notification access off and on once if needed.
+### 1. Launcher on the head unit
 
-Problems? Settings > Help > Share log (creates a TXT file).
+1. Install `MiQu-Car-Launcher-….apk` from the [latest release](https://github.com/Miqu84/Launcher_HU/releases/latest) and open it. The setup wizard guides you, every step can be skipped. Run it again later: Settings > Setup.
+2. **Default home screen:** choose MiQu Car Launcher and tap "Always".
+3. Allow **location** (map, speed, weather).
+4. Switch on **notification access** (music tile, navi hints). If the switch is greyed out: app info, three dots top right, "Allow restricted settings".
+5. Choose your **navigation app and music app**.
+6. After an update, switch notification access off and on once if needed.
 
-## Messages from your phone (MiQu Nachrichten)
+**Optional:**
 
-The companion app runs on your phone and forwards messages (WhatsApp, SMS, Telegram, …) encrypted to the launcher over the phone's hotspot. Everything stays between phone and car, nothing goes through the internet.
+- **Autostart** (Settings > Autostart): apps that open one after another after switching on.
+- **Usage access** (Settings > Autostart > allow exact waiting): autostart waits until an app is really in front, and the media tile recognizes the FM radio even if it was not opened from the launcher.
+- **Layout, tiles, dock:** long-press a tile to swap, everything else under Settings > Home screen.
 
-1. Install "MiQu Nachrichten" on the phone (attached to the launcher release and to its own `phone-v…` release).
-2. Allow notification access. **After every phone app update, switch it off and on once.**
-3. Enter the 8-digit pairing code in the launcher: Settings > Apps > "Phone for messages" (or in the setup wizard).
-4. Check with "Send test message to car" in the phone app.
+### 2. Phone app "MiQu Nachrichten" (optional)
+
+Needed for messages, replies, calls and contact addresses. Everything goes encrypted and directly between phone and car, nothing through the internet. The phone app is currently in German; its sections are numbered:
+
+1. Install `MiQu-Nachrichten-….apk` from the same release on the phone.
+2. Allow **notification access** (greyed out: see above). **After every phone app update, switch it off and on once.**
+3. Enter the **pairing code** in the launcher: Settings > Apps > "Phone for messages".
+4. **Connection:** via Bluetooth (head unit paired with the phone, allow the Bluetooth permission) or the phone's Wi-Fi hotspot. Map and traffic need the hotspot.
+5. Set **battery** to unrestricted and allow autostart, otherwise the phone stops the service.
+6. Check with **"Testnachricht ans Auto schicken"** (send test message).
+
+### 3. Features with the phone app
+
+| Feature | On the phone | In the car |
+| --- | --- | --- |
+| Read and answer messages | steps above | tap the bell, have it read aloud, reply by voice |
+| Addresses from your contacts | section 6: allow contacts access | long-press the navigation arrow, load addresses from the phone book |
+| Call by voice | section 7: "Anrufen erlauben" (allow calls) | tap the microphone, say "call Anna" |
+| Automatic hotspot (test) | section 8, see below | nothing to do |
+
+For calls the phone looks up and dials the contact itself, phone numbers are not sent to the car. The launcher must use speech input, not a voice assistant (long-press the microphone). Anything else you say goes to the navigation app as destination.
+
+**Automatic hotspot:** put the hotspot tile into the quick settings (preferably first page), switch on the automation in the app, choose the car's Bluetooth device and enable the accessibility service "MiQu Hotspot automatisch". Then check with the two test buttons.
+
+Problems? Settings > Info and Help > Share log.
 
 ## Report a bug
 
@@ -47,7 +71,6 @@ E-mail: miqudev84@gmail.com. If the head unit has no mail app, save the file and
 
 ## Not included yet
 
-- Replying to messages by voice (in progress)
 - Widgets from other apps as tiles
 
 ## Data sources and licenses
