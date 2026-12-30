@@ -50,6 +50,27 @@ fun bigButton(activity: Activity, text: String, accent: Boolean = false, onClick
     return tv
 }
 
+/** Offene Auswahlfenster, damit die Home-Taste sie mit den Einstellungen schließen kann. */
+object OpenDialogs {
+    private val list = ArrayList<java.lang.ref.WeakReference<Dialog>>()
+
+    fun add(d: Dialog) {
+        list.removeAll { it.get()?.isShowing != true }
+        list.add(java.lang.ref.WeakReference(d))
+    }
+
+    fun closeAll() {
+        list.asReversed().forEach { ref ->
+            try {
+                ref.get()?.takeIf { it.isShowing }?.dismiss()
+            } catch (e: Exception) {
+                // Fenster ist schon weg
+            }
+        }
+        list.clear()
+    }
+}
+
 /** Dunkler, abgerundeter Dialog mit grosser Ueberschrift und optionalem Schliessen-Button. */
 fun styledDialog(
     activity: Activity,
@@ -83,6 +104,7 @@ fun styledDialog(
     dialog.setContentView(root)
     dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
     dialog.show()
+    OpenDialogs.add(dialog)
     dialog.window?.setLayout(activity.dialogWidth(widthDp), WRAP)
     return dialog
 }

@@ -124,7 +124,18 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        // Home-Taste: offene Launcher-Einstellungen samt Auswahlfenstern schließen
+        if (intent?.hasCategory(Intent.CATEGORY_HOME) == true && settings != null) {
+            OpenDialogs.closeAll()
+            settings?.close()
+        }
         handleWakeIntent(intent)
+    }
+
+    /** Nur fürs Protokoll: merkt auch Fenster, die sich vor den Launcher legen, ohne ihn anzuhalten */
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        Logger.log(this, "Launcher oberstes Fenster: " + yesNo(isTopResumedActivity))
     }
 
     /** Der Aufwach-Dienst meldet, dass die HU aus war (auch nach kurzer Pause ohne Tiefschlaf) */

@@ -62,7 +62,10 @@ class WakeService : Service() {
         val power = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
         val displays = getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager
         val display = displays.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.state ?: 0
-        val state = "Anzeige=" + display + ", aktiv=" + (if (power.isInteractive) "ja" else "nein")
+        val audio = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        val sound = android.media.AudioManager.STREAM_MUSIC
+        val state = "Anzeige=" + display + ", aktiv=" + (if (power.isInteractive) "ja" else "nein") +
+            ", Lautstärke=" + audio.getStreamVolume(sound) + (if (audio.isStreamMute(sound)) " (stumm)" else "")
         if (state == lastState) return
         lastState = state
         Logger.log(this, "Aufwach-Dienst: " + reason + " " + state)
@@ -73,6 +76,32 @@ class WakeService : Service() {
         override fun onDisplayRemoved(displayId: Int) {}
         override fun onDisplayChanged(displayId: Int) {
             if (displayId == android.view.Display.DEFAULT_DISPLAY) logState("Anzeige geändert:")
+        }
+    }
+
+    // Geänderte Systemwerte: Vielleicht setzt die Firmware beim Ausschalten einen davon
+    private val lastChange = HashMap<String, Long>()
+
+    private val settingsObserver = object : android.database.ContentObserver(handler) {
+        override fun onChange(selfChange: Boolean, uri: android.net.Uri?) {
+            val key = uri?.lastPathSegment ?: return
+            val table = uri.pathSegments.firstOrNull() ?: return
+            val now = SystemClock.elapsedRealtime()
+            // Werte, die sich ständig ändern, höchstens alle 10 s
+            if (now - (lastChange[key] ?: -10000L) < 10000L) return
+            lastChange[key] = now
+            // Nur kurze Zahlen mitschreiben, keine Texte
+            val value = try {
+                when (table) {
+                    "system" -> android.provider.Settings.System.getString(contentResolver, key)
+                    "global" -> android.provider.Settings.Global.getString(contentResolver, key)
+                    else -> null
+                }
+            } catch (e: Exception) {
+                null
+            }
+            val shown = if (value != null && value.length <= 6 && value.toIntOrNull() != null) "=" + value else ""
+            Logger.log(this@WakeService, "Aufwach-Dienst: Systemwert " + table + "/" + key + shown)
         }
     }
 
@@ -169,6 +198,8 @@ class WakeService : Service() {
             lastTick = 0L
             (getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager)
                 .registerDisplayListener(displayListener, handler)
+            contentResolver.registerContentObserver(android.provider.Settings.System.CONTENT_URI, true, settingsObserver)
+            contentResolver.registerContentObserver(android.provider.Settings.Global.CONTENT_URI, true, settingsObserver)
             handler.postDelayed(tick, TICK_MS)
             // Dienst nach einem Abbruch neu gestartet: Launcher holen, damit er den Autostart nachholt
             handler.postDelayed({
@@ -191,6 +222,7 @@ class WakeService : Service() {
         try { unregisterReceiver(screenOn) } catch (e: Exception) { }
         (getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager)
             .unregisterDisplayListener(displayListener)
+        contentResolver.unregisterContentObserver(settingsObserver)
         super.onDestroy()
     }
 }
