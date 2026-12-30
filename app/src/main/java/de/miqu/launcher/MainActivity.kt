@@ -957,7 +957,7 @@ class MainActivity : Activity() {
                 android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                 android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
             )
-            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, tr("Ziel sprechen"))
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, tr("Ziel oder Anruf sprechen"))
         return try {
             startActivityForResult(i, REQ_SPEECH)
             Logger.log(this, "Spracheingabe gestartet")
@@ -974,8 +974,51 @@ class MainActivity : Activity() {
         } else {
             null
         }
-        Logger.log(this, "Spracheingabe Ergebnis: " + (text ?: "nichts"))
-        if (!text.isNullOrBlank()) handleSpokenText(text.trim())
+        val name = text?.let { callName(it) }
+        // Kontaktnamen kommen nicht ins Protokoll
+        Logger.log(this, "Spracheingabe Ergebnis: " + (if (name != null) "Anruf" else text ?: "nichts"))
+        if (name != null) callContact(name, null)
+        else if (!text.isNullOrBlank()) handleSpokenText(text.trim())
+    }
+
+    /** "Ruf Anna an", "Anna anrufen" und Ähnliches: der gesprochene Name, sonst null (dann ist es ein Ziel) */
+    private fun callName(spoken: String): String? {
+        val text = spoken.trim().trimEnd('.', '!', '?').trim()
+        val patterns = listOf(
+            "(?:bitte )?rufe? (?:bitte |mal )*an bei (.+)",
+            "(?:bitte )?rufe? (?:bitte |mal |doch )*(.+?) an(?: bitte)?",
+            "(?:bitte )?(.+?) anrufen(?: bitte)?",
+            "(?:bitte )?(?:anrufen|anruf bei|anruf an|telefoniere mit|telefonieren mit) (.+)",
+            "(?:please )?(?:call|phone|dial) (.+?)(?: please)?",
+            "(?:por favor )?(?:llama|llamar|llame) (?:a|al) (.+?)(?: por favor)?"
+        )
+        for (p in patterns) {
+            val m = Regex(p, RegexOption.IGNORE_CASE).matchEntire(text) ?: continue
+            return m.groupValues[1].trim().ifEmpty { null }
+        }
+        return null
+    }
+
+    /** Anruf über die Nachrichten-App auf dem Handy; bei mehreren Treffern erst auswählen */
+    private fun callContact(name: String?, key: String?) {
+        PhoneBridge.requestCall(name, key) { res ->
+            if (res.ok) {
+                Toast.makeText(this, tr("Anruf an") + " " + res.who, Toast.LENGTH_LONG).show()
+            } else if (res.choices.isNotEmpty() && !isFinishing) {
+                showBigMenu(this, tr("Wen anrufen?"), res.choices.map { (k, title) ->
+                    MenuItemDef(title) { callContact(null, k) }
+                })
+            } else {
+                val msg = when (res.why) {
+                    "offline" -> tr("Handy nicht verbunden.")
+                    "perm" -> tr("Bitte in MiQu Nachrichten am Handy das Anrufen aus dem Auto erlauben.")
+                    "none" -> tr("Kontakt nicht gefunden") + (name?.let { ": $it" } ?: "")
+                    "old" -> tr("Keine Antwort vom Handy. Bitte MiQu Nachrichten am Handy aktualisieren.")
+                    else -> tr("Anruf nicht möglich") + " (${res.why})"
+                }
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private var replyCallback: ((String?) -> Unit)? = null
@@ -1023,7 +1066,7 @@ class MainActivity : Activity() {
     /** Beschriftung der gewählten Sprachsuche für die Einstellungen. */
     fun voiceLabel(): String {
         val saved = prefs.voiceChoice?.split("|") ?: return tr("Automatisch")
-        if (saved.size == 2 && saved[0] == "speech") return tr("Spracheingabe: Ziel an Navi")
+        if (saved.size == 2 && saved[0] == "speech") return tr("Spracheingabe: Ziel oder Anruf")
         if (saved.size == 2) return appLabel(saved[1]) + " (" + saved[0].substringAfterLast('.') + ")"
         return tr("Automatisch")
     }
@@ -1047,7 +1090,7 @@ class MainActivity : Activity() {
     /** Dienst für die Sprachsuche wählen (Dock-Mikrofon lange tippen oder Einstellungen > Apps). */
     fun chooseVoice() {
         val items = ArrayList<MenuItemDef>()
-        items.add(MenuItemDef(tr("Spracheingabe: Ziel an Navi"), accent = true) {
+        items.add(MenuItemDef(tr("Spracheingabe: Ziel oder Anruf"), accent = true) {
             prefs.voiceChoice = "speech|"
             settings?.refresh()
             startSpeechSearch()

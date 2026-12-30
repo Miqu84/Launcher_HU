@@ -317,6 +317,17 @@ object PhoneBridge {
                         else tr("Senden nicht möglich, bitte in der App antworten") + (if (why.isEmpty()) "" else " ($why)")
                     )
                 }
+                "callres" -> {
+                    val a = o.optJSONArray("choices")
+                    val choices = (0 until (a?.length() ?: 0)).map {
+                        val x = a!!.getJSONObject(it)
+                        x.optString("key") to x.optString("title")
+                    }
+                    val res = CallResult(o.optBoolean("ok"), o.optString("who"), o.optString("why"), choices)
+                    // Keine Namen ins Protokoll
+                    appCtx?.let { Logger.log(it, "Handy: Anruf " + if (res.ok) "gestartet" else if (choices.isNotEmpty()) "braucht Auswahl (${choices.size})" else "nicht möglich (${res.why})") }
+                    finishCall(res)
+                }
                 "addr" -> {
                     val a = o.optJSONArray("list")
                     val list = (0 until (a?.length() ?: 0)).map {
@@ -405,6 +416,41 @@ object PhoneBridge {
                 finishAddresses(null, tr("Keine Antwort vom Handy. Bitte MiQu Nachrichten am Handy aktualisieren."))
             }
         }, 15_000L)
+    }
+
+    /** Antwort des Handys auf einen Anrufwunsch. choices: Schlüssel und Beschriftung, Nummern bleiben auf dem Handy */
+    class CallResult(val ok: Boolean, val who: String, val why: String, val choices: List<Pair<String, String>>)
+
+    private var callDone: ((CallResult) -> Unit)? = null
+
+    private fun finishCall(res: CallResult) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            val done = callDone
+            callDone = null
+            done?.invoke(res)
+        }
+    }
+
+    /** Das Handy soll anrufen: nach gesprochenem Namen oder mit dem Schlüssel aus der Auswahl */
+    fun requestCall(name: String?, key: String?, done: (CallResult) -> Unit) {
+        // Ein Anruf wird nie vorgemerkt: er käme sonst irgendwann später
+        if (!connected || out == null) {
+            done(CallResult(false, "", "offline", emptyList()))
+            return
+        }
+        callDone = done
+        appCtx?.let { Logger.log(it, "Handy: Anruf angefordert") }
+        val msg = JSONObject().put("t", "call")
+        if (name != null) msg.put("name", name)
+        if (key != null) msg.put("key", key)
+        kotlin.concurrent.thread { send(msg) }
+        // Eine ältere Nachrichten-App kennt die Anfrage nicht und antwortet nie
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (callDone === done) {
+                appCtx?.let { Logger.log(it, "Handy: keine Antwort auf den Anrufwunsch") }
+                finishCall(CallResult(false, "", "old", emptyList()))
+            }
+        }, 10_000L)
     }
 
     private val noticeDue = mutableSetOf<String>()

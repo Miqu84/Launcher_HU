@@ -724,12 +724,27 @@ object Dict {
         e("Sprachassistent in Android einstellen",
           "Set voice assistant in Android",
           "Ajustar asistente de voz en Android")
-        e("Spracheingabe: Ziel an Navi",
-          "Voice input: destination to navigation",
-          "Entrada de voz: destino a navegación")
-        e("Ziel sprechen",
-          "Say your destination",
-          "Di tu destino")
+        e("Spracheingabe: Ziel oder Anruf",
+          "Voice input: destination or call",
+          "Entrada de voz: destino o llamada")
+        e("Ziel oder Anruf sprechen",
+          "Say a destination or whom to call",
+          "Di un destino o a quién llamar")
+        e("Anruf an",
+          "Calling",
+          "Llamando a")
+        e("Wen anrufen?",
+          "Whom to call?",
+          "¿A quién llamar?")
+        e("Bitte in MiQu Nachrichten am Handy das Anrufen aus dem Auto erlauben.",
+          "Please allow calls from the car in MiQu Nachrichten on your phone.",
+          "Permite las llamadas desde el coche en MiQu Nachrichten en el móvil.")
+        e("Kontakt nicht gefunden",
+          "Contact not found",
+          "Contacto no encontrado")
+        e("Anruf nicht möglich",
+          "Call not possible",
+          "No se puede llamar")
         e("Ziel",
           "Destination",
           "Destino")

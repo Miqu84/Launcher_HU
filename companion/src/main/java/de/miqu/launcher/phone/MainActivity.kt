@@ -132,6 +132,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 8) render()
+        if (requestCode == 10) render()
         if (requestCode == 9) {
             // Fragt Android nicht mehr nach, hilft nur noch die App-Info
             if (grantResults.firstOrNull() != android.content.pm.PackageManager.PERMISSION_GRANTED &&
@@ -182,7 +183,7 @@ class MainActivity : Activity() {
         val auto = p.getBoolean("hs_auto", false)
         val off = p.getBoolean("hs_off", true)
         val service = Hotspot.serviceEnabled(this)
-        add(label("7. Hotspot automatisch (Test)", 17f, Color.WHITE, true), 24)
+        add(label("8. Hotspot automatisch (Test)", 17f, Color.WHITE, true), 24)
         add(label("Schaltet den Hotspot ein, sobald sich das gewählte Bluetooth-Gerät verbindet. Die Hotspot-Kachel muss in den Schnelleinstellungen liegen, am besten auf der ersten Seite.", 13f, dim), 6)
         add(button("Automatik: " + if (auto) "AN" else "AUS") {
             p.edit().putBoolean("hs_auto", !auto).apply()
@@ -256,6 +257,14 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 9)
         })
         add(label("Nur dann kann der Launcher im Auto Namen und Anschriften aus dem Telefonbuch laden. Telefonnummern werden nicht übertragen.", 13f, dim), 6)
+
+        val callOk = Caller.allowed(this)
+        add(label("7. Anrufen aus dem Auto (freiwillig)", 17f, Color.WHITE, true), 24)
+        add(label("Anrufen: " + if (callOk) "erlaubt" else "nicht erlaubt", 16f, if (callOk) good else dim, true), 8)
+        if (!callOk) add(button("Anrufen erlauben") {
+            requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.CALL_PHONE), 10)
+        })
+        add(label("Im Launcher auf das Mikrofon tippen und „Ruf … an“ sagen. Dieses Handy sucht den Kontakt und wählt. Telefonnummern werden nicht ins Auto übertragen.", 13f, dim), 6)
 
         renderHotspot(good, bad, dim)
 

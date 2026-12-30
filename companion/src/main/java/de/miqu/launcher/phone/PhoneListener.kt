@@ -242,6 +242,7 @@ class PhoneListener : NotificationListenerService() {
                 }
                 "dismiss" -> cancelNotification(id)
                 "getaddr" -> send(addresses())
+                "call" -> send(Caller.handle(this, o))
             }
         } catch (e: Exception) {
             // ungültige Zeile ignorieren

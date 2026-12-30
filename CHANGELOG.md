@@ -1,5 +1,15 @@
 # Änderungen
 
+## 1.80
+
+**Wichtig:** Für das Anrufen muss auch die App "MiQu Nachrichten" auf dem Handy auf 1.10 aktualisiert werden.
+
+### Neu
+- Spracheingabe: "Ruf Anna an" oder "Anna anrufen" wählt den Kontakt über das Handy. Alles andere geht wie bisher als Ziel an die Navi-App. Bei mehreren Treffern wählst du auf der HU aus.
+
+### Nachrichten-App 1.10
+- Neu: "Anrufen aus dem Auto" (Punkt 7, freiwillig). Das Handy sucht den Kontakt und wählt selbst, Telefonnummern werden nicht ins Auto übertragen.
+
 ## 1.79
 
 ### Neu
