@@ -142,6 +142,67 @@ class MainActivity : Activity() {
         if (requestCode == 7 && grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) sendTest()
     }
 
+    /** Gekoppelte Geräte zur Auswahl anbieten */
+    private fun chooseDevice() {
+        val list = try {
+            (getSystemService(BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter?.bondedDevices
+                ?.map { (it.name ?: it.address) to it.address }.orEmpty().sortedBy { it.first.lowercase() }
+        } catch (e: SecurityException) {
+            emptyList()
+        }
+        if (list.isEmpty()) {
+            android.widget.Toast.makeText(this, "Keine Geräte: Bluetooth einschalten und Recht erlauben (Punkt 3)",
+                android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Bluetooth-Gerät im Auto")
+            .setItems(list.map { it.first }.toTypedArray()) { _, i ->
+                Hotspot.prefs(this).edit().putString("hs_dev", list[i].second).putString("hs_name", list[i].first).apply()
+                render()
+            }
+            .show()
+    }
+
+    /** Test mit Wartezeit, damit man das Handy vorher sperren kann */
+    private fun testHotspot(on: Boolean) {
+        if (!Hotspot.serviceEnabled(this)) {
+            android.widget.Toast.makeText(this, "Erst die Bedienungshilfe einschalten",
+                android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        Hotspot.log(this, "Test: " + if (on) "einschalten" else "ausschalten")
+        HotspotService.request(this, on, 10000L)
+        android.widget.Toast.makeText(this, "Startet in 10 Sekunden, du kannst das Handy jetzt sperren",
+            android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    private fun renderHotspot(good: Int, bad: Int, dim: Int) {
+        val p = Hotspot.prefs(this)
+        val auto = p.getBoolean("hs_auto", false)
+        val off = p.getBoolean("hs_off", true)
+        val service = Hotspot.serviceEnabled(this)
+        add(label("7. Hotspot automatisch (Test)", 17f, Color.WHITE, true), 24)
+        add(label("Schaltet den Hotspot ein, sobald sich das gewählte Bluetooth-Gerät verbindet. Die Hotspot-Kachel muss in den Schnelleinstellungen liegen, am besten auf der ersten Seite.", 13f, dim), 6)
+        add(button("Automatik: " + if (auto) "AN" else "AUS") {
+            p.edit().putBoolean("hs_auto", !auto).apply()
+            render()
+        })
+        add(button("Beim Trennen ausschalten (nach 30 s): " + if (off) "AN" else "AUS") {
+            p.edit().putBoolean("hs_off", !off).apply()
+            render()
+        })
+        add(button("Gerät: " + p.getString("hs_name", "noch keins gewählt")) { chooseDevice() })
+        add(label("Bedienungshilfe: " + if (service) "aktiv" else "AUS", 16f, if (service) good else bad, true), 12)
+        add(button("Bedienungshilfen öffnen") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+        add(label("Dort „MiQu Hotspot automatisch“ einschalten. Ist der Schalter grau: App-Info, drei Punkte, „Eingeschränkte Einstellungen zulassen“.", 13f, dim), 6)
+        add(button("Test: Hotspot einschalten") { testHotspot(true) })
+        add(button("Test: Hotspot ausschalten") { testHotspot(false) })
+        add(label("Verlauf (zum Aktualisieren antippen):\n" + p.getString("hs_log", "noch leer"), 13f, dim).apply {
+            setOnClickListener { render() }
+        }, 12)
+    }
+
     private fun render() {
         box.removeAllViews()
         val good = 0xFF2EE6C5.toInt()
@@ -195,6 +256,8 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 9)
         })
         add(label("Nur dann kann der Launcher im Auto Namen und Anschriften aus dem Telefonbuch laden. Telefonnummern werden nicht übertragen.", 13f, dim), 6)
+
+        renderHotspot(good, bad, dim)
 
         add(label("Status: " + PhoneListener.status, 16f, Color.WHITE), 28)
         if (PhoneListener.btStatus.isNotEmpty()) add(label(PhoneListener.btStatus, 13f, dim), 4)

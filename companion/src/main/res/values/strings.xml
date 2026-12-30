@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">MiQu Nachrichten</string>
+    <string name="hotspot_desc">Öffnet die Schnelleinstellungen und tippt auf die Hotspot-Kachel, wenn sich das gewählte Bluetooth-Gerät verbindet oder trennt. Es wird sonst nichts gelesen oder gespeichert.</string>
 </resources>

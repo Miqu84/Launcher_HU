@@ -9,6 +9,10 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
+    <!-- Für "Hotspot automatisch" -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -35,5 +39,25 @@
             </intent-filter>
         </service>
         <receiver android:name=".TestReceiver" android:exported="false" />
+
+        <!-- Hotspot automatisch: Bluetooth meldet Verbinden/Trennen, die Bedienungshilfe tippt die Kachel -->
+        <receiver android:name=".BtReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
+        <service
+            android:name=".HotspotService"
+            android:exported="true"
+            android:label="MiQu Hotspot automatisch"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/hotspot_service" />
+        </service>
     </application>
 </manifest>
