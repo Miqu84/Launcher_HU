@@ -59,30 +59,6 @@ class WakeService : Service() {
 
     private fun sleepMs() = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis()
 
-    // Nur fürs Protokoll: Was macht die HU beim Ausschalten, wenn "Bildschirm aus" nicht ankommt?
-    private var lastState = ""
-
-    private fun logState(reason: String) {
-        val power = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
-        val displays = getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager
-        val display = displays.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.state ?: 0
-        val audio = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-        val sound = android.media.AudioManager.STREAM_MUSIC
-        val state = "Anzeige=" + display + ", aktiv=" + (if (power.isInteractive) "ja" else "nein") +
-            ", Lautstärke=" + audio.getStreamVolume(sound) + (if (audio.isStreamMute(sound)) " (stumm)" else "")
-        if (state == lastState) return
-        lastState = state
-        Logger.log(this, "Aufwach-Dienst: " + reason + " " + state)
-    }
-
-    private val displayListener = object : android.hardware.display.DisplayManager.DisplayListener {
-        override fun onDisplayAdded(displayId: Int) {}
-        override fun onDisplayRemoved(displayId: Int) {}
-        override fun onDisplayChanged(displayId: Int) {
-            if (displayId == android.view.Display.DEFAULT_DISPLAY) logState("Anzeige geändert:")
-        }
-    }
-
     // Seit wann die Firmware "aus" meldet, 0 = an. Android selbst merkt bei der Taste der HU nichts davon
     private var huOffSince = 0L
 
@@ -108,47 +84,14 @@ class WakeService : Service() {
         }
     }
 
-    // Geänderte Systemwerte: Vielleicht setzt die Firmware beim Ausschalten einen davon
-    private val lastChange = HashMap<String, Long>()
-
-    private val settingsObserver = object : android.database.ContentObserver(handler) {
-        override fun onChange(selfChange: Boolean, uri: android.net.Uri?) {
-            val key = uri?.lastPathSegment ?: return
-            val table = uri.pathSegments.firstOrNull() ?: return
-            if (table == "system" && key == HU_KEY) {
-                onHuState()
-                return
-            }
-            val now = SystemClock.elapsedRealtime()
-            // Werte, die sich ständig ändern, höchstens alle 10 s
-            if (now - (lastChange[key] ?: -10000L) < 10000L) return
-            lastChange[key] = now
-            // Nur kurze Zahlen mitschreiben, keine Texte
-            val value = try {
-                when (table) {
-                    "system" -> android.provider.Settings.System.getString(contentResolver, key)
-                    "global" -> android.provider.Settings.Global.getString(contentResolver, key)
-                    else -> null
-                }
-            } catch (e: Exception) {
-                null
-            }
-            val shown = if (value != null && value.length <= 6 && value.toIntOrNull() != null) "=" + value else ""
-            Logger.log(this@WakeService, "Aufwach-Dienst: Systemwert " + table + "/" + key + shown)
+    private val huObserver = object : android.database.ContentObserver(handler) {
+        override fun onChange(selfChange: Boolean) {
+            onHuState()
         }
     }
 
-    private var lastTick = 0L
-
     private val tick = object : Runnable {
         override fun run() {
-            // Lücke im Takt: die HU hat den Dienst angehalten, ohne Tiefschlaf zu melden
-            val now = SystemClock.elapsedRealtime()
-            if (lastTick > 0L && now - lastTick > TICK_MS + 4000L) {
-                Logger.log(this@WakeService, "Aufwach-Dienst: angehalten für " + (now - lastTick) / 1000 + " s")
-            }
-            lastTick = now
-            logState("Zustand")
             check()
             handler.postDelayed(this, TICK_MS)
         }
@@ -228,12 +171,8 @@ class WakeService : Service() {
             Logger.log(this, "Aufwach-Dienst: gestartet")
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOn, f, Context.RECEIVER_NOT_EXPORTED)
             else registerReceiver(screenOn, f)
-            lastTick = 0L
             huOffSince = if (huState() == "0") SystemClock.elapsedRealtime() else 0L
-            (getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager)
-                .registerDisplayListener(displayListener, handler)
-            contentResolver.registerContentObserver(android.provider.Settings.System.CONTENT_URI, true, settingsObserver)
-            contentResolver.registerContentObserver(android.provider.Settings.Global.CONTENT_URI, true, settingsObserver)
+            contentResolver.registerContentObserver(android.provider.Settings.System.getUriFor(HU_KEY), false, huObserver)
             handler.postDelayed(tick, TICK_MS)
             // Dienst nach einem Abbruch neu gestartet: Launcher holen, damit er den Autostart nachholt
             handler.postDelayed({
@@ -254,9 +193,7 @@ class WakeService : Service() {
         running = false
         handler.removeCallbacksAndMessages(null)
         try { unregisterReceiver(screenOn) } catch (e: Exception) { }
-        (getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager)
-            .unregisterDisplayListener(displayListener)
-        contentResolver.unregisterContentObserver(settingsObserver)
+        contentResolver.unregisterContentObserver(huObserver)
         super.onDestroy()
     }
 }

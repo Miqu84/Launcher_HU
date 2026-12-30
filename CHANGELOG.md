@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.78
+
+### Sonstiges
+- Protokoll aufgeräumt: Die vorübergehenden Diagnosezeilen aus 1.77 sind entfernt. Wichtige Einträge bleiben dadurch länger erhalten.
+
 ## 1.77
 
 ### Neu

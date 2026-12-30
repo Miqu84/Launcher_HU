@@ -132,12 +132,6 @@ class MainActivity : Activity() {
         handleWakeIntent(intent)
     }
 
-    /** Nur fürs Protokoll: merkt auch Fenster, die sich vor den Launcher legen, ohne ihn anzuhalten */
-    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
-        super.onTopResumedActivityChanged(isTopResumedActivity)
-        Logger.log(this, "Launcher oberstes Fenster: " + yesNo(isTopResumedActivity))
-    }
-
     /** Der Aufwach-Dienst meldet, dass die HU aus war (auch nach kurzer Pause ohne Tiefschlaf) */
     private fun handleWakeIntent(i: Intent?) {
         if (i?.getBooleanExtra(WakeService.EXTRA_WAKE, false) != true) return
@@ -181,7 +175,6 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         saveSleepMark()
-        Logger.log(this, "Launcher nicht mehr vorn")
         NavInfo.homeVisible = false
         MediaListener.instance?.restoreNow()
         super.onPause()
