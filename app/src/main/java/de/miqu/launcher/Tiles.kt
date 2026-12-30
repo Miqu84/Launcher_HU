@@ -487,9 +487,60 @@ class MediaTile(ctx: Context) : Tile(ctx) {
         }
 
         override fun onPlaybackStateChanged(state: PlaybackState?) {
+            controller?.let { notePlayback(it.packageName, state) }
             render()
         }
     }
+
+    // Welche Apps gerade spielen: nur ein neuer Start der Wiedergabe beendet den Radio-Modus.
+    // Manche Apps melden weiter "spielt", während längst das FM-Radio läuft
+    private val playingNow = HashMap<String, Boolean>()
+    private var sessionsSeen = false
+
+    private fun notePlayback(pkg: String, state: PlaybackState?) {
+        val playing = state?.state == PlaybackState.STATE_PLAYING
+        val before = playingNow.put(pkg, playing)
+        if (playing && (before == false || (before == null && sessionsSeen))) endRadio("Wiedergabe von $pkg")
+    }
+
+    private fun endRadio(why: String) {
+        if (prefs.radioOpenedAt == 0L) return
+        prefs.radioOpenedAt = 0L
+        Logger.log(ctx, "Media-Kachel: Radio-Symbol aus ($why)")
+    }
+
+    /**
+     * Mit Nutzungszugriff: War das FM-Radio oder zuletzt eine Musik-App vorn? So zählt auch das Radio,
+     * das über die Radio-Taste oder aus einer anderen App heraus geöffnet wurde.
+     */
+    private fun checkRadioInFront() {
+        try {
+            val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+            val now = System.currentTimeMillis()
+            val events = usm.queryEvents(maxOf(radioChecked, now - RADIO_MAX_AGE), now)
+            val e = android.app.usage.UsageEvents.Event()
+            val music = playingNow.keys + setOfNotNull(prefs.mediaPackage) - RADIO_PKG
+            var radioAt = 0L
+            var musicAt = 0L
+            while (events.hasNextEvent()) {
+                events.getNextEvent(e)
+                @Suppress("DEPRECATION")
+                if (e.eventType != android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND) continue
+                if (e.packageName == RADIO_PKG) radioAt = e.timeStamp
+                else if (e.packageName in music) musicAt = e.timeStamp
+            }
+            radioChecked = now
+            if (radioAt > musicAt) {
+                if (prefs.radioOpenedAt == 0L) Logger.log(ctx, "Media-Kachel: FM-Radio war vorn, Radio-Symbol an")
+                prefs.radioOpenedAt = radioAt
+            } else if (musicAt > 0L && musicAt > prefs.radioOpenedAt) {
+                endRadio("Musik-App war vorn")
+            }
+        } catch (e: Exception) {
+            // ohne Nutzungszugriff bleibt es beim Öffnen über den Launcher
+        }
+    }
+    private var radioChecked = 0L
 
     private val sessionsChanged =
         MediaSessionManager.OnActiveSessionsChangedListener { list -> pick(list) }
@@ -650,6 +701,13 @@ class MediaTile(ctx: Context) : Tile(ctx) {
 
     private fun togglePlay() {
         val c = controller ?: return
+        if (radioMode()) {
+            // Taste in der Radio-Ansicht: zurück zur Musik-App
+            endRadio("Wiedergabe-Taste")
+            c.transportControls.play()
+            render()
+            return
+        }
         if (c.playbackState?.state == PlaybackState.STATE_PLAYING) {
             c.transportControls.pause()
         } else {
@@ -673,6 +731,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             if (c.sessionToken == controller?.sessionToken) continue
             val cb = object : MediaController.Callback() {
                 override fun onPlaybackStateChanged(state: PlaybackState?) {
+                    notePlayback(c.packageName, state)
                     if (state?.state == PlaybackState.STATE_PLAYING &&
                         controller?.playbackState?.state != PlaybackState.STATE_PLAYING
                     ) pick(list)
@@ -693,6 +752,8 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             lastSessionLog = summary
             Logger.log(ctx, "Medien-Sitzungen: $summary")
         }
+        for (c in list.orEmpty()) notePlayback(c.packageName, c.playbackState)
+        sessionsSeen = true
         controller?.unregisterCallback(callback)
         // Nur eine spielende App darf die gewählte Musik-App ablösen. Ruhende Sitzungen
         // (z. B. Android Auto, das auf eine Verbindung wartet) zählen nicht
@@ -724,17 +785,13 @@ class MediaTile(ctx: Context) : Tile(ctx) {
     }
 
     /**
-     * Radio-Modus: das FM-Radio wurde vom Launcher aus geöffnet und es läuft keine andere Wiedergabe.
-     * Startet eine Musik-App, endet der Modus.
+     * Radio-Modus: zuletzt wurde das FM-Radio geöffnet.
+     * Startet eine Musik-App neu die Wiedergabe oder kommt sie nach vorn, endet der Modus.
      */
     private fun radioMode(): Boolean {
         val t = prefs.radioOpenedAt
         if (t == 0L) return false
         if (System.currentTimeMillis() - t > RADIO_MAX_AGE) {
-            prefs.radioOpenedAt = 0L
-            return false
-        }
-        if (controller?.playbackState?.state == PlaybackState.STATE_PLAYING) {
             prefs.radioOpenedAt = 0L
             return false
         }
@@ -832,6 +889,7 @@ class MediaTile(ctx: Context) : Tile(ctx) {
             render()
             return
         }
+        checkRadioInFront()
         try {
             msm.addOnActiveSessionsChangedListener(sessionsChanged, listenerName)
             pick(msm.getActiveSessions(listenerName))

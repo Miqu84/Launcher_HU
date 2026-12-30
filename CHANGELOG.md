@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.81
+
+### Behoben
+- Media-Kachel: Läuft das FM-Radio, zeigt sie jetzt das Radio-Symbol statt des letzten Senders der Musik-App, auch wenn das Radio nicht über den Launcher geöffnet wurde (dafür ist der Nutzungszugriff nötig).
+
 ## 1.80
 
 **Wichtig:** Für das Anrufen muss auch die App "MiQu Nachrichten" auf dem Handy auf 1.10 aktualisiert werden.
