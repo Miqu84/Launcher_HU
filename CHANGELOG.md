@@ -14,6 +14,9 @@
 ### Nachrichten-App 1.8
 - Neu (Test): "Hotspot automatisch". Der Hotspot geht an, sobald sich das gewählte Bluetooth-Gerät im Auto verbindet, und auf Wunsch nach dem Trennen wieder aus. Freiwillig, braucht eine Bedienungshilfe und die Hotspot-Kachel in den Schnelleinstellungen.
 
+### Nachrichten-App 1.9
+- Behoben (Hotspot automatisch): Die Schnelleinstellungen schließen sich nach dem Ein- und Ausschalten wieder.
+
 ## 1.76
 
 **Wichtig: Bitte auch die Nachrichten-App auf dem Handy auf 1.7 aktualisieren.** Danach dort den Benachrichtigungszugriff einmal aus- und wieder einschalten.

@@ -229,9 +229,41 @@ class HotspotService : AccessibilityService() {
         )
     }
 
+    /** Schnelleinstellungen schließen und nachsehen, ob es geklappt hat: Manche Handys ignorieren einzelne Befehle */
     private fun close() {
         if (Build.VERSION.SDK_INT >= 31) performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
         else performGlobalAction(GLOBAL_ACTION_BACK)
-        release()
+        handler.postDelayed({ checkClosed(0) }, 800)
+    }
+
+    private fun checkClosed(step: Int) {
+        // Der Sperrbildschirm ist selbst ein Fenster der Systemoberfläche: nur einmal "Zurück", nicht prüfen
+        if ((getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked) {
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            release()
+            return
+        }
+        if (!shadeOpen()) {
+            release()
+            return
+        }
+        if (step >= 3) {
+            Hotspot.log(this, "Schnelleinstellungen ließen sich nicht schließen")
+            release()
+            return
+        }
+        // Erst zweimal "Zurück" (Schnelleinstellungen haben oft zwei Stufen), zuletzt "Home"
+        performGlobalAction(if (step < 2) GLOBAL_ACTION_BACK else GLOBAL_ACTION_HOME)
+        handler.postDelayed({ checkClosed(step + 1) }, 800)
+    }
+
+    /** Offen, solange ein Fenster der Systemoberfläche mehr als den halben Bildschirm bedeckt */
+    private fun shadeOpen(): Boolean {
+        val half = resources.displayMetrics.heightPixels / 2
+        val r = Rect()
+        return windows.any { w ->
+            w.getBoundsInScreen(r)
+            r.height() > half && w.root?.packageName?.contains("systemui") == true
+        }
     }
 }
