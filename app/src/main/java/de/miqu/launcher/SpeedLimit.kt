@@ -366,6 +366,13 @@ class SpeedSign(ctx: Context) : View(ctx) {
             visibility = if (v == null) GONE else VISIBLE
             invalidate()
         }
+    /** Zahl in mph zeigen; [limit] selbst bleibt immer in km/h */
+    var mph = false
+        set(v) {
+            if (field == v) return
+            field = v
+            invalidate()
+        }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private var blinker: android.animation.ObjectAnimator? = null
 
@@ -424,7 +431,7 @@ class SpeedSign(ctx: Context) : View(ctx) {
         p.color = Color.BLACK
         p.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         p.textAlign = Paint.Align.CENTER
-        val t = v.toString()
+        val t = (if (mph) Math.round(v * 0.621371).toInt() else v).toString()
         p.textSize = r * if (t.length >= 3) 0.78f else 1.0f
         c.drawText(t, cx, cy - (p.ascent() + p.descent()) / 2f, p)
     }

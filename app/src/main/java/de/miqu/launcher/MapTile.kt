@@ -289,7 +289,10 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
 
     /** Tempolimit der aktuellen Straße, oben rechts */
     private val limitSign = SpeedSign(ctx)
-    private val limitFinder = SpeedLimitFinder(ctx) { limitSign.limit = if (prefs.showSpeedLimit) it else null }
+    private val limitFinder = SpeedLimitFinder(ctx) {
+        limitSign.mph = prefs.speedUnit == "mph"
+        limitSign.limit = if (prefs.showSpeedLimit) it else null
+    }
     private val hazardSign = HazardSign(ctx)
 
     /** Warnsymbol für einmalige Hinweise der Navi-App (Baustelle, Stau), über der Leiste unten rechts */
@@ -814,6 +817,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
         if (!prefs.showSpeedLimit && limitSign.limit != null) limitSign.limit = null
         if (!prefs.showHazards) hazardSign.show(null, 0)
         // Zu schnell: Schild blinkt (ab 3 km/h drüber, bis die Geschwindigkeit wieder passt)
+        limitSign.mph = prefs.speedUnit == "mph"
         val lim = limitSign.limit
         val kmhNow = if (loc.hasSpeed()) {
             // Wie im Tacho angezeigt (mit Korrektur), in km/h umgerechnet

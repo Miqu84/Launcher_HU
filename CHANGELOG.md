@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.82
+
+### Behoben
+- Das Tempolimit-Schild auf der Karte zeigt bei der Einheit "mph" jetzt auch mph an (vorher immer km/h).
+
 ## 1.81
 
 ### Behoben
