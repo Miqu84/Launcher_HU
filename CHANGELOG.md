@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.83
+
+### Geändert
+- Die Einstellung "Dock-Position" entfällt: Das Dock liegt unten, nur bei der Anordnung "Karte als Hintergrund" steht es links hochkant.
+- Dunkle Karte: Wald, Wiesen und Parks sind nur noch leicht grün, damit die Karte unterwegs keinen Grünstich mehr bekommt.
+
 ## 1.82
 
 ### Behoben

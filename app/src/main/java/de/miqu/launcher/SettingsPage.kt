@@ -296,14 +296,6 @@ class SettingsPage(private val a: MainActivity, startPage: Int = -1, private val
         row("Anordnung ändern", Layouts.names[mode]) { a.chooseLayout() }
         val dockNames = mapOf(48 to "Klein", 64 to "Mittel", 72 to "Mittel-groß", 80 to "Groß", 96 to "Sehr groß")
         row("Dock-Symbolgröße", dockNames[a.prefs.dockIcon] ?: "Mittel") { a.chooseDockSize() }
-        val sides = listOf("bottom" to "Unten", "left" to "Links, hochkant", "right" to "Rechts, hochkant")
-        row("Dock-Position", sides.first { it.first == a.prefs.dockSide }.second) {
-            choose("Dock-Position", sides, a.prefs.dockSide) {
-                a.prefs.dockSide = it
-                a.applyBackground()
-                refresh()
-            }
-        }
         if (a.prefs.dockVertical) note("Beim senkrechten Dock liegen die Favoriten hinter dem Herz-Symbol, dort kannst du sie auch hinzufügen. Das Navi-Symbol öffnet die Navi-App, langer Tipp wählt eine andere.")
         // Bei der Karte als Hintergrund gilt für alle Kacheln der eigene Wert
         if (a.prefs.layoutMode == 9) row("Kachel-Transparenz", "${a.prefs.topTransp} %") { a.chooseTopTransp() }

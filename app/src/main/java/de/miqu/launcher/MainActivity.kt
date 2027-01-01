@@ -359,15 +359,10 @@ class MainActivity : Activity() {
         }
 
         if (prefs.dockVertical) {
-            // Dock senkrecht am linken oder rechten Rand
+            // Dock senkrecht am linken Rand
             val outer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            if (prefs.dockSide == "right") {
-                outer.addView(content, lp(0, MATCH, 1f, m, m, m, m))
-                outer.addView(buildDock(), lp(dp(prefs.dockIcon) + dp(20), MATCH, 0f, 0, m, m, m))
-            } else {
-                outer.addView(buildDock(), lp(dp(prefs.dockIcon) + dp(20), MATCH, 0f, m, m, 0, m))
-                outer.addView(content, lp(0, MATCH, 1f, m, m, m, m))
-            }
+            outer.addView(buildDock(), lp(dp(prefs.dockIcon) + dp(20), MATCH, 0f, m, m, 0, m))
+            outer.addView(content, lp(0, MATCH, 1f, m, m, m, m))
             root.addView(outer, lp(MATCH, 0, 1f))
         } else {
             root.addView(content, lp(MATCH, 0, 1f, m, m, m, 0))
@@ -440,7 +435,6 @@ class MainActivity : Activity() {
                     prefs.setSlot(1, TileType.STATUS)
                     prefs.setSlot(2, TileType.CLOCKWEATHER)
                     prefs.setSlot(3, TileType.MEDIA)
-                    prefs.dockSide = "left"
                 }
                 applyLayout()
             }

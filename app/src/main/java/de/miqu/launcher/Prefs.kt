@@ -374,12 +374,8 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("top_transp", 65).coerceIn(0, 90)
         set(v) { sp.edit().putInt("top_transp", v.coerceIn(0, 90)).apply() }
 
-    /** Lage des Docks: bottom (unten), left oder right (senkrecht am Rand) */
-    var dockSide: String
-        get() = sp.getString("dock_side", null) ?: if (sp.getBoolean("dock_left", false)) "left" else "bottom"
-        set(v) { sp.edit().putString("dock_side", v).apply() }
-
-    val dockVertical: Boolean get() = dockSide != "bottom"
+    /** Senkrecht am linken Rand nur bei der Anordnung "Karte als Hintergrund", sonst liegt das Dock unten */
+    val dockVertical: Boolean get() = layoutMode == 9
 
     /** Symbolgröße im Dock in dp */
     var dockIcon: Int

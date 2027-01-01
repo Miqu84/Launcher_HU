@@ -558,7 +558,7 @@ class MapTile(ctx: Context, onOpenNav: () -> Unit, onChoose: () -> Unit) : Tile(
                     paint.remove("fill-pattern")
                     val c = when {
                         Regex("water").containsMatchIn(id) -> "#123049"
-                        Regex("park|wood|forest|grass|landcover|nature|garden|golf|pitch").containsMatchIn(id) -> "#12301F"
+                        Regex("park|wood|forest|grass|landcover|nature|garden|golf|pitch").containsMatchIn(id) -> "#142221"
                         Regex("building").containsMatchIn(id) -> "#26364A"
                         Regex("aeroway|runway|taxiway").containsMatchIn(id) -> "#1A2430"
                         else -> "#141D27"

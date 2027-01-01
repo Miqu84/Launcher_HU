@@ -7,7 +7,7 @@ Android-Auto-style launcher for head units. Package `de.miqu.launcher`. **No roo
 ## Features
 
 - Swappable tiles: map, clock (digital/analog), weather, music, speed, status; eight home screen layouts (long-press a tile to swap)
-- Dock at the bottom, left or right: favorites, app grid, phone, voice input (destination or call), navigation, settings
+- Dock at the bottom (vertical on the left with the map as background): favorites, app grid, phone, voice input (destination or call), navigation, settings
 - Own navigation map (MapLibre + OpenFreeMap, © OpenStreetMap): 3D buildings, tilted view, selectable position symbol (arrow, car, …), speed-limit sign that blinks when you are too fast, hazard signs (level crossings, danger zones)
 - Turn-by-turn hints from Google Maps and OsmAnd shown in the map, plus a warning icon for one-off alerts (roadworks, traffic jams)
 - Music tile with cover, title and controls

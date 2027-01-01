@@ -7,7 +7,7 @@ Android-Auto-ähnlicher Launcher für Head Units. Paketname `de.miqu.launcher`. 
 ## Funktionen
 
 - Frei tauschbare Kacheln: Karte, Uhr (digital/analog), Wetter, Musik, km/h, Status; acht Anordnungen des Startbildschirms (Kachel lange drücken zum Tauschen)
-- Dock unten, links oder rechts: Favoriten, App-Übersicht, Telefon, Spracheingabe (Ziel oder Anruf), Navigation, Einstellungen
+- Dock unten (bei „Karte als Hintergrund“ links hochkant): Favoriten, App-Übersicht, Telefon, Spracheingabe (Ziel oder Anruf), Navigation, Einstellungen
 - Eigene Navi-Karte (MapLibre + OpenFreeMap, © OpenStreetMap): 3D-Gebäude, gekippte Ansicht, wählbares Standort-Symbol (Pfeil, Auto, …), Tempolimit-Schild, das bei zu schneller Fahrt blinkt, Gefahrenschilder (Bahnübergänge, Gefahrenstellen)
 - Abbiege-Hinweise aus Google Maps und OsmAnd in der Karte, dazu ein Warnsymbol für einmalige Hinweise (Baustelle, Stau)
 - Musik-Kachel mit Cover, Titel und Tasten
